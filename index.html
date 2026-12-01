@@ -3,60 +3,74 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Discipleship Monitoring System</title>
+  <title>CBC Cavite Discipleship Monitoring System</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="./styles.css" />
 </head>
 <body class="bg-slate-50 text-slate-800 font-sans">
 
   <!-- Navbar -->
-  <nav class="bg-indigo-700 text-white px-6 py-4 shadow-md flex justify-between items-center">
-    <h1 class="text-xl font-bold tracking-wide">Discipleship Tracker</h1>
-    <div id="auth-section">
-      <button id="login-btn" class="bg-white text-indigo-700 px-4 py-1.5 rounded-md font-medium text-sm hover:bg-indigo-50">
+  <nav class="bg-indigo-800 text-white px-6 py-4 shadow-md flex flex-wrap justify-between items-center gap-4">
+    <div>
+      <h1 class="text-xl font-bold tracking-wide">CBC Cavite Discipleship</h1>
+      <p class="text-xs text-indigo-200">Masterlist & Mentoring Monitoring System</p>
+    </div>
+    <div class="flex items-center gap-3">
+      <label for="csv-upload" class="cursor-pointer bg-indigo-600 hover:bg-indigo-500 text-white px-3.5 py-1.5 rounded-md text-xs font-medium border border-indigo-400 transition">
+        ↑ Import Sheet (CSV)
+      </label>
+      <input type="file" id="csv-upload" accept=".csv" class="hidden" />
+      <button id="login-btn" class="bg-white text-indigo-800 px-4 py-1.5 rounded-md font-medium text-sm hover:bg-indigo-50">
         Sign In with Google
       </button>
-      <button id="logout-btn" class="hidden bg-indigo-900 text-white px-4 py-1.5 rounded-md text-sm">
+      <button id="logout-btn" class="hidden bg-indigo-950 text-white px-4 py-1.5 rounded-md text-sm">
         Sign Out
       </button>
     </div>
   </nav>
 
   <!-- Main Content -->
-  <main class="max-w-6xl mx-auto p-6">
+  <main class="max-w-7xl mx-auto p-6">
     <!-- Stats Row -->
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
       <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
-        <p class="text-sm text-slate-500">Total Disciples</p>
-        <p id="stat-total" class="text-3xl font-bold text-indigo-600">0</p>
+        <p class="text-xs uppercase tracking-wider text-slate-500">Total Masterlist</p>
+        <p id="stat-total" class="text-3xl font-bold text-indigo-600 mt-1">0</p>
       </div>
       <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
-        <p class="text-sm text-slate-500">Active Growth</p>
-        <p id="stat-active" class="text-3xl font-bold text-emerald-600">0</p>
+        <p class="text-xs uppercase tracking-wider text-slate-500">DMDs & Disciplers</p>
+        <p id="stat-leaders" class="text-3xl font-bold text-emerald-600 mt-1">0</p>
       </div>
       <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
-        <p class="text-sm text-slate-500">Needs Follow-Up</p>
-        <p id="stat-followup" class="text-3xl font-bold text-amber-500">0</p>
+        <p class="text-xs uppercase tracking-wider text-slate-500">Disciples & Kids</p>
+        <p id="stat-disciples" class="text-3xl font-bold text-sky-600 mt-1">0</p>
+      </div>
+      <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+        <p class="text-xs uppercase tracking-wider text-slate-500">Conditional / Follow-Up</p>
+        <p id="stat-followup" class="text-3xl font-bold text-amber-500 mt-1">0</p>
       </div>
     </div>
 
     <!-- Add Disciple Form -->
     <section class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 mb-8">
-      <h2 class="text-lg font-semibold mb-4">Add / Register Disciple</h2>
-      <form id="disciple-form" class="grid grid-cols-1 md:grid-cols-5 gap-4">
-        <input type="text" id="fullName" placeholder="Full Name" required class="border p-2.5 rounded-lg text-sm" />
-        <input type="text" id="mentorName" placeholder="Mentor / Discipler" required class="border p-2.5 rounded-lg text-sm" />
-        <select id="stage" class="border p-2.5 rounded-lg text-sm">
-          <option value="New Believer">New Believer</option>
-          <option value="Foundations">Foundations</option>
-          <option value="Growing">Growing</option>
-          <option value="Leader-in-Training">Leader-in-Training</option>
+      <h2 class="text-base font-semibold mb-4 text-slate-800">Add / Register Member</h2>
+      <form id="disciple-form" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
+        <input type="text" id="fullName" placeholder="Full Name (Last, First)" required class="border p-2.5 rounded-lg text-sm lg:col-span-2" />
+        <input type="text" id="nickname" placeholder="Nickname (e.g. Ptr. Lito)" required class="border p-2.5 rounded-lg text-sm" />
+        <input type="text" id="discipler" placeholder="Discipler (e.g. Jhoy)" required class="border p-2.5 rounded-lg text-sm" />
+        <select id="involvement" class="border p-2.5 rounded-lg text-sm">
+          <option value="Disciple">Disciple</option>
+          <option value="Kids Disciple">Kids Disciple</option>
+          <option value="Discipler">Discipler</option>
+          <option value="Disciple Making Disciple">Disciple Making Disciple</option>
         </select>
-        <select id="status" class="border p-2.5 rounded-lg text-sm">
+        <select id="activity" class="border p-2.5 rounded-lg text-sm">
           <option value="Active">Active</option>
-          <option value="Needs Follow-up">Needs Follow-up</option>
-          <option value="Inactive">Inactive</option>
+          <option value="Conditional">Conditional</option>
+          <option value="Follow-up">Follow-up</option>
+          <option value="For Release">For Release</option>
         </select>
-        <button type="submit" class="bg-indigo-600 text-white rounded-lg font-medium text-sm hover:bg-indigo-700 transition">
+        <button type="submit" class="bg-indigo-600 text-white rounded-lg font-medium text-sm py-2.5 hover:bg-indigo-700 transition">
           + Save Record
         </button>
       </form>
@@ -64,19 +78,28 @@
 
     <!-- Discipleship Table -->
     <section class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-      <div class="p-5 border-b border-slate-200 flex justify-between items-center">
-        <h2 class="text-lg font-semibold">Discipleship Directory</h2>
-        <input type="text" id="search-input" placeholder="Search name or mentor..." class="border px-3 py-1.5 rounded-lg text-sm w-64" />
+      <div class="p-5 border-b border-slate-200 flex flex-wrap justify-between items-center gap-4">
+        <div class="flex items-center gap-3">
+          <h2 class="text-lg font-semibold">Discipleship Masterlist</h2>
+          <select id="filter-involvement" class="border px-3 py-1.5 rounded-lg text-xs bg-slate-50">
+            <option value="ALL">All Roles</option>
+            <option value="Disciple Making Disciple">Disciple Making Disciple</option>
+            <option value="Discipler">Discipler</option>
+            <option value="Disciple">Disciple</option>
+            <option value="Kids Disciple">Kids Disciple</option>
+          </select>
+        </div>
+        <input type="text" id="search-input" placeholder="Search name, nickname, or discipler..." class="border px-3 py-1.5 rounded-lg text-sm w-72" />
       </div>
       <div class="overflow-x-auto">
         <table class="w-full text-left border-collapse">
           <thead class="bg-slate-100 text-slate-600 text-xs uppercase">
             <tr>
-              <th class="p-4">Disciple Name</th>
-              <th class="p-4">Discipler / Mentor</th>
-              <th class="p-4">Current Stage</th>
-              <th class="p-4">Status</th>
-              <th class="p-4">Last Updated</th>
+              <th class="p-4">Full Name & Nickname</th>
+              <th class="p-4">Discipler</th>
+              <th class="p-4">Involvement</th>
+              <th class="p-4">Lessons</th>
+              <th class="p-4">Activity / Status</th>
               <th class="p-4 text-right">Actions</th>
             </tr>
           </thead>
