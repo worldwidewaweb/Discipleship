@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Discipleship Monitoring System</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans">
+
+  <!-- Navbar -->
+  <nav class="bg-indigo-700 text-white px-6 py-4 shadow-md flex justify-between items-center">
+    <h1 class="text-xl font-bold tracking-wide">Discipleship Tracker</h1>
+    <div id="auth-section">
+      <button id="login-btn" class="bg-white text-indigo-700 px-4 py-1.5 rounded-md font-medium text-sm hover:bg-indigo-50">
+        Sign In with Google
+      </button>
+      <button id="logout-btn" class="hidden bg-indigo-900 text-white px-4 py-1.5 rounded-md text-sm">
+        Sign Out
+      </button>
+    </div>
+  </nav>
+
+  <!-- Main Content -->
+  <main class="max-w-6xl mx-auto p-6">
+    <!-- Stats Row -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+      <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+        <p class="text-sm text-slate-500">Total Disciples</p>
+        <p id="stat-total" class="text-3xl font-bold text-indigo-600">0</p>
+      </div>
+      <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+        <p class="text-sm text-slate-500">Active Growth</p>
+        <p id="stat-active" class="text-3xl font-bold text-emerald-600">0</p>
+      </div>
+      <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+        <p class="text-sm text-slate-500">Needs Follow-Up</p>
+        <p id="stat-followup" class="text-3xl font-bold text-amber-500">0</p>
+      </div>
+    </div>
+
+    <!-- Add Disciple Form -->
+    <section class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 mb-8">
+      <h2 class="text-lg font-semibold mb-4">Add / Register Disciple</h2>
+      <form id="disciple-form" class="grid grid-cols-1 md:grid-cols-5 gap-4">
+        <input type="text" id="fullName" placeholder="Full Name" required class="border p-2.5 rounded-lg text-sm" />
+        <input type="text" id="mentorName" placeholder="Mentor / Discipler" required class="border p-2.5 rounded-lg text-sm" />
+        <select id="stage" class="border p-2.5 rounded-lg text-sm">
+          <option value="New Believer">New Believer</option>
+          <option value="Foundations">Foundations</option>
+          <option value="Growing">Growing</option>
+          <option value="Leader-in-Training">Leader-in-Training</option>
+        </select>
+        <select id="status" class="border p-2.5 rounded-lg text-sm">
+          <option value="Active">Active</option>
+          <option value="Needs Follow-up">Needs Follow-up</option>
+          <option value="Inactive">Inactive</option>
+        </select>
+        <button type="submit" class="bg-indigo-600 text-white rounded-lg font-medium text-sm hover:bg-indigo-700 transition">
+          + Save Record
+        </button>
+      </form>
+    </section>
+
+    <!-- Discipleship Table -->
+    <section class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+      <div class="p-5 border-b border-slate-200 flex justify-between items-center">
+        <h2 class="text-lg font-semibold">Discipleship Directory</h2>
+        <input type="text" id="search-input" placeholder="Search name or mentor..." class="border px-3 py-1.5 rounded-lg text-sm w-64" />
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead class="bg-slate-100 text-slate-600 text-xs uppercase">
+            <tr>
+              <th class="p-4">Disciple Name</th>
+              <th class="p-4">Discipler / Mentor</th>
+              <th class="p-4">Current Stage</th>
+              <th class="p-4">Status</th>
+              <th class="p-4">Last Updated</th>
+              <th class="p-4 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="disciples-table-body" class="divide-y divide-slate-200 text-sm">
+            <!-- Dynamic rows injected by app.js -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
