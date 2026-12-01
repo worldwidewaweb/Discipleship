@@ -6,14 +6,15 @@ import {
   getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged 
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
-// 1. Replace with your Firebase Console config
+// CBC Cavite Discipleship Firebase Config
 const firebaseConfig = {
-  apiKey: "YOUR_API_KEY",
-  authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
-  projectId: "YOUR_PROJECT_ID",
-  storageBucket: "YOUR_PROJECT_ID.appspot.com",
-  messagingSenderId: "YOUR_SENDER_ID",
-  appId: "YOUR_APP_ID"
+  apiKey: "AIzaSyDO-TCxY0FTUtCoFFRw41qhMIIClOCXEgE",
+  authDomain: "cbc-cavite-discipleship.firebaseapp.com",
+  projectId: "cbc-cavite-discipleship",
+  storageBucket: "cbc-cavite-discipleship.firebasestorage.app",
+  messagingSenderId: "603239193095",
+  appId: "1:603239193095:web:4f48bd3e5d3c3d854b28a2",
+  measurementId: "G-XWSJVES3TL"
 };
 
 // Initialize Firebase
