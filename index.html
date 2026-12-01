@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CBC Cavite Discipleship Monitoring System</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="./styles.css?v=3" />
+  <link rel="stylesheet" href="./styles.css?v=4" />
 </head>
 <body class="bg-slate-50 text-slate-800 font-sans">
 
@@ -13,7 +13,7 @@
   <nav class="bg-indigo-800 text-white px-6 py-4 shadow-md flex flex-wrap justify-between items-center gap-4">
     <div>
       <h1 class="text-xl font-bold tracking-wide">CBC Cavite Discipleship</h1>
-      <p class="text-xs text-indigo-200">Masterlist & Notion-Style Monitoring System</p>
+      <p class="text-xs text-indigo-200">Masterlist, Notion Board & Meetup Calendar</p>
     </div>
     <div class="flex items-center gap-3">
       <label for="csv-upload" class="cursor-pointer bg-indigo-600 hover:bg-indigo-500 text-white px-3.5 py-1.5 rounded-md text-xs font-medium border border-indigo-400 transition">
@@ -31,12 +31,15 @@
 
   <!-- Main Navigation Tabs -->
   <div class="bg-white border-b border-slate-200 px-6">
-    <div class="max-w-7xl mx-auto flex gap-6">
-      <button id="tab-btn-masterlist" class="tab-btn active-tab py-3.5 text-sm font-semibold border-b-2 border-indigo-600 text-indigo-700 flex items-center gap-2">
+    <div class="max-w-7xl mx-auto flex flex-wrap gap-6">
+      <button id="tab-btn-masterlist" class="tab-btn py-3.5 text-sm font-semibold border-b-2 border-indigo-600 text-indigo-700 flex items-center gap-2">
         <span>📋</span> Masterlist Table
       </button>
       <button id="tab-btn-notion" class="tab-btn py-3.5 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-2">
         <span>🗂️</span> Notion Monitoring View
+      </button>
+      <button id="tab-btn-calendar" class="tab-btn py-3.5 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-2">
+        <span>📅</span> Meetup Calendar
       </button>
     </div>
   </div>
@@ -55,8 +58,8 @@
         <p id="stat-leaders" class="text-2xl font-bold text-emerald-600 mt-1">0</p>
       </div>
       <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
-        <p class="text-xs uppercase tracking-wider text-slate-500">Disciples & Kids</p>
-        <p id="stat-disciples" class="text-2xl font-bold text-sky-600 mt-1">0</p>
+        <p class="text-xs uppercase tracking-wider text-slate-500">Meetups This Month</p>
+        <p id="stat-meetups" class="text-2xl font-bold text-sky-600 mt-1">0</p>
       </div>
       <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
         <p class="text-xs uppercase tracking-wider text-slate-500">Conditional / Follow-Up</p>
@@ -147,7 +150,6 @@
     <!-- TAB 2: NOTION-STYLE MONITORING VIEW        -->
     <!-- ========================================== -->
     <div id="view-notion" class="hidden">
-      <!-- Notion Sub-view Bar -->
       <div class="flex flex-wrap justify-between items-center gap-3 mb-4">
         <div class="inline-flex bg-slate-200/70 p-1 rounded-lg">
           <button id="notion-sub-board" class="px-3 py-1.5 rounded-md text-xs font-semibold bg-white text-slate-900 shadow-xs">
@@ -160,42 +162,146 @@
         <p class="text-xs text-slate-500">Click any card to open Notion Side-Peek & Session Logs</p>
       </div>
 
-      <!-- Sub-view A: Kanban Board -->
-      <div id="notion-board-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-start">
-        <!-- Columns injected by app.js -->
+      <div id="notion-board-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-start"></div>
+      <div id="notion-grouped-container" class="hidden space-y-4"></div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- TAB 3: MEETUP CALENDAR & SIMPLIFIED VIEW   -->
+    <!-- ========================================== -->
+    <div id="view-calendar" class="hidden">
+      <!-- Calendar Controls Header -->
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 mb-6 flex flex-wrap justify-between items-center gap-4">
+        <!-- Month Navigation -->
+        <div class="flex items-center gap-3">
+          <button id="cal-prev-month" class="px-3 py-1.5 border border-slate-200 rounded-lg text-sm hover:bg-slate-50 font-medium">&larr;</button>
+          <h2 id="cal-month-label" class="text-lg font-bold text-slate-900 min-w-[170px] text-center">December 2026</h2>
+          <button id="cal-next-month" class="px-3 py-1.5 border border-slate-200 rounded-lg text-sm hover:bg-slate-50 font-medium">&rarr;</button>
+          <button id="cal-today-btn" class="text-xs text-indigo-600 hover:underline font-medium ml-1">Today</button>
+        </div>
+
+        <!-- View Mode Toggle & Quick Log Button -->
+        <div class="flex flex-wrap items-center gap-3">
+          <div class="inline-flex bg-slate-200/70 p-1 rounded-lg">
+            <button id="cal-sub-grid" class="px-3 py-1.5 rounded-md text-xs font-semibold bg-white text-slate-900 shadow-xs">
+              📅 Calendar Grid
+            </button>
+            <button id="cal-sub-simple" class="px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900">
+              ✨ Simplified View
+            </button>
+          </div>
+          <button id="open-meetup-modal-btn" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-xs font-semibold shadow-2xs transition">
+            + Schedule / Log Meetup
+          </button>
+        </div>
       </div>
 
-      <!-- Sub-view B: Grouped by Discipler -->
-      <div id="notion-grouped-container" class="hidden space-y-4">
-        <!-- Discipler groups injected by app.js -->
+      <!-- Sub-view A: Full Monthly Calendar Grid -->
+      <div id="calendar-grid-wrapper" class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="grid grid-cols-7 bg-slate-100 border-b border-slate-200 text-center text-xs font-bold uppercase text-slate-500 py-2.5">
+          <div>Sun</div>
+          <div>Mon</div>
+          <div>Tue</div>
+          <div>Wed</div>
+          <div>Thu</div>
+          <div>Fri</div>
+          <div>Sat</div>
+        </div>
+        <div id="calendar-days-grid" class="grid grid-cols-7 divide-x divide-y divide-slate-200">
+          <!-- Calendar cells injected by app.js -->
+        </div>
+      </div>
+
+      <!-- Sub-view B: Simplified View (Clean List + Monthly Check-in Matrix) -->
+      <div id="calendar-simple-wrapper" class="hidden grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+        <!-- Left: Clean Chronological Meetup List for Selected Month -->
+        <div class="lg:col-span-1 bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+          <div class="flex justify-between items-center mb-4">
+            <h3 class="font-bold text-slate-900 text-sm">Meetups in <span id="simple-month-name" class="text-indigo-600">December</span></h3>
+            <span id="simple-month-count" class="text-xs bg-indigo-50 text-indigo-700 font-semibold px-2.5 py-0.5 rounded-full">0</span>
+          </div>
+          <div id="simple-meetups-list" class="space-y-2.5">
+            <!-- Simplified meetup items -->
+          </div>
+        </div>
+
+        <!-- Right: Simplified Member Check-in Status (Who met this month vs Pending) -->
+        <div class="lg:col-span-2 bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+          <div class="flex flex-wrap justify-between items-center gap-2 mb-4">
+            <div>
+              <h3 class="font-bold text-slate-900 text-sm">Monthly Check-In Status (Simplified)</h3>
+              <p class="text-xs text-slate-500">Click "+ Log" next to any member to mark their meetup date for this month</p>
+            </div>
+            <select id="simple-status-filter" class="border px-2.5 py-1 rounded-lg text-xs bg-slate-50">
+              <option value="ALL">All Members</option>
+              <option value="MET">Met This Month (✓)</option>
+              <option value="PENDING">Not Yet Met (•)</option>
+            </select>
+          </div>
+          <div id="simple-checklist-container" class="divide-y divide-slate-100 max-h-[540px] overflow-y-auto">
+            <!-- Simplified member rows -->
+          </div>
+        </div>
       </div>
     </div>
 
   </main>
 
   <!-- ========================================== -->
+  <!-- SCHEDULE / LOG MEETUP MODAL                -->
+  <!-- ========================================== -->
+  <div id="meetup-modal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-6 border border-slate-200">
+      <div class="flex justify-between items-center mb-4">
+        <h3 class="text-lg font-bold text-slate-900">Log Discipleship Meetup</h3>
+        <button id="close-meetup-modal-btn" class="text-slate-400 hover:text-slate-600 text-xl leading-none">&times;</button>
+      </div>
+      <form id="calendar-meetup-form" class="space-y-3">
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Disciple / Member</label>
+          <select id="meetup-disciple-select" required class="w-full border p-2.5 rounded-lg text-sm bg-white">
+            <!-- Populated dynamically from masterlist -->
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Meetup Date</label>
+          <input type="date" id="meetup-date-input" required class="w-full border p-2.5 rounded-lg text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Topic / Lesson / Activity</label>
+          <input type="text" id="meetup-topic-input" placeholder="e.g. 1-on-1 Catch Up, White Lesson 2" required class="w-full border p-2.5 rounded-lg text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Notes / Prayer Requests (Optional)</label>
+          <textarea id="meetup-notes-input" rows="2" placeholder="Key takeaways or prayer items..." class="w-full border p-2.5 rounded-lg text-sm"></textarea>
+        </div>
+        <div class="flex justify-end gap-2 pt-3">
+          <button type="button" id="cancel-meetup-modal-btn" class="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-lg">Cancel</button>
+          <button type="submit" class="px-4 py-2 text-sm bg-indigo-600 text-white font-semibold rounded-lg hover:bg-indigo-700">Save Meetup</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
   <!-- NOTION SIDE-PEEK DRAWER (EDIT + LOGS)      -->
   <!-- ========================================== -->
   <div id="notion-drawer-backdrop" class="hidden fixed inset-0 bg-slate-900/30 z-40 transition-opacity"></div>
   <aside id="notion-drawer" class="fixed top-0 right-0 h-full w-full max-w-lg bg-white shadow-2xl border-l border-slate-200 z-50 transform translate-x-full transition-transform duration-200 flex flex-col">
-    <!-- Drawer Header -->
     <div class="px-6 py-4 border-b border-slate-200 flex justify-between items-center bg-slate-50">
       <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Member Page & Properties</span>
       <button id="close-drawer-btn" class="text-slate-500 hover:text-slate-800 text-lg px-2 py-0.5 rounded hover:bg-slate-200">&times;</button>
     </div>
 
-    <!-- Drawer Body -->
     <div class="p-6 overflow-y-auto flex-1 space-y-6">
       <form id="drawer-edit-form" class="space-y-4">
         <input type="hidden" id="drawer-id" />
 
-        <!-- Editable Title / Nickname -->
         <div>
           <label class="block text-xs font-medium text-slate-400 mb-1">Nickname / Display Title</label>
           <input type="text" id="drawer-nickname" class="w-full text-2xl font-bold text-slate-900 border-b border-transparent focus:border-indigo-500 focus:outline-none pb-1" />
         </div>
 
-        <!-- Notion Property Rows -->
         <div class="space-y-3 pt-2 border-t border-slate-100 text-sm">
           <div class="grid grid-cols-3 items-center gap-2">
             <span class="text-slate-500 text-xs">First Name</span>
@@ -247,7 +353,6 @@
         </div>
       </form>
 
-      <!-- 1-on-1 Session & Prayer Notes inside Drawer -->
       <div class="border-t border-slate-200 pt-5">
         <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">1-on-1 Session & Mentoring Notes</h4>
         <form id="session-log-form" class="space-y-2 mb-4 bg-slate-50 p-3 rounded-lg border border-slate-200">
@@ -261,13 +366,11 @@
           </button>
         </form>
 
-        <div id="session-logs-list" class="space-y-2.5">
-          <!-- Session logs injected here -->
-        </div>
+        <div id="session-logs-list" class="space-y-2.5"></div>
       </div>
     </div>
   </aside>
 
-  <script type="module" src="./app.js?v=3"></script>
+  <script type="module" src="./app.js?v=4"></script>
 </body>
 </html>
