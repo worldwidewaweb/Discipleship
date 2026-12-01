@@ -1,6 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { 
-  getFirestore, collection, addDoc, onSnapshot, deleteDoc, doc, updateDoc, serverTimestamp, query, orderBy, where, enableIndexedDbPersistence, writeBatch 
+  getFirestore, collection, addDoc, onSnapshot, deleteDoc, doc, updateDoc, serverTimestamp, query, orderBy, enableIndexedDbPersistence, writeBatch 
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { 
   getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged 
@@ -26,11 +26,14 @@ enableIndexedDbPersistence(db).catch((err) => {
   console.warn("Offline persistence warning:", err.code);
 });
 
-// State
+// Global State
 let allDisciples = [];
+let allSessions = [];
 let activeTab = "masterlist";
 let notionSubView = "board";
-let unsubscribeSessions = null;
+let calendarSubView = "grid";
+let currentCalDate = new Date(); // Tracks viewed month/year
+let currentDrawerDiscipleId = null;
 
 // DOM Elements
 const form = document.getElementById("disciple-form");
@@ -45,12 +48,31 @@ const logoutBtn = document.getElementById("logout-btn");
 // Tabs & Views
 const tabBtnMasterlist = document.getElementById("tab-btn-masterlist");
 const tabBtnNotion = document.getElementById("tab-btn-notion");
+const tabBtnCalendar = document.getElementById("tab-btn-calendar");
 const viewMasterlist = document.getElementById("view-masterlist");
 const viewNotion = document.getElementById("view-notion");
+const viewCalendar = document.getElementById("view-calendar");
+
+// Notion Sub-views
 const notionSubBoardBtn = document.getElementById("notion-sub-board");
 const notionSubDisciplerBtn = document.getElementById("notion-sub-discipler");
 const notionBoardContainer = document.getElementById("notion-board-container");
 const notionGroupedContainer = document.getElementById("notion-grouped-container");
+
+// Calendar Elements
+const calMonthLabel = document.getElementById("cal-month-label");
+const calDaysGrid = document.getElementById("calendar-days-grid");
+const calGridWrapper = document.getElementById("calendar-grid-wrapper");
+const calSimpleWrapper = document.getElementById("calendar-simple-wrapper");
+const calSubGridBtn = document.getElementById("cal-sub-grid");
+const calSubSimpleBtn = document.getElementById("cal-sub-simple");
+const simpleStatusFilter = document.getElementById("simple-status-filter");
+
+// Meetup Modal Elements
+const meetupModal = document.getElementById("meetup-modal");
+const meetupForm = document.getElementById("calendar-meetup-form");
+const meetupDiscipleSelect = document.getElementById("meetup-disciple-select");
+const meetupDateInput = document.getElementById("meetup-date-input");
 
 // Drawer Elements
 const drawer = document.getElementById("notion-drawer");
@@ -68,7 +90,7 @@ onAuthStateChanged(auth, (user) => {
   if (user) {
     loginBtn.classList.add("hidden");
     logoutBtn.classList.remove("hidden");
-    listenToDisciples();
+    listenToData();
   } else {
     loginBtn.classList.remove("hidden");
     logoutBtn.classList.add("hidden");
@@ -76,24 +98,28 @@ onAuthStateChanged(auth, (user) => {
   }
 });
 
-// Tab Switching Logic
-tabBtnMasterlist.addEventListener("click", () => {
-  activeTab = "masterlist";
-  viewMasterlist.classList.remove("hidden");
-  viewNotion.classList.add("hidden");
-  tabBtnMasterlist.className = "tab-btn py-3.5 text-sm font-semibold border-b-2 border-indigo-600 text-indigo-700 flex items-center gap-2";
-  tabBtnNotion.className = "tab-btn py-3.5 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-2";
-  applyFilters();
-});
+// ==========================================
+// MAIN TAB NAVIGATION
+// ==========================================
+function switchMainTab(tab) {
+  activeTab = tab;
+  viewMasterlist.classList.toggle("hidden", tab !== "masterlist");
+  viewNotion.classList.toggle("hidden", tab !== "notion");
+  viewCalendar.classList.toggle("hidden", tab !== "calendar");
 
-tabBtnNotion.addEventListener("click", () => {
-  activeTab = "notion";
-  viewNotion.classList.remove("hidden");
-  viewMasterlist.classList.add("hidden");
-  tabBtnNotion.className = "tab-btn py-3.5 text-sm font-semibold border-b-2 border-indigo-600 text-indigo-700 flex items-center gap-2";
-  tabBtnMasterlist.className = "tab-btn py-3.5 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-2";
+  const activeClass = "tab-btn py-3.5 text-sm font-semibold border-b-2 border-indigo-600 text-indigo-700 flex items-center gap-2";
+  const inactiveClass = "tab-btn py-3.5 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-2";
+
+  tabBtnMasterlist.className = tab === "masterlist" ? activeClass : inactiveClass;
+  tabBtnNotion.className = tab === "notion" ? activeClass : inactiveClass;
+  tabBtnCalendar.className = tab === "calendar" ? activeClass : inactiveClass;
+
   applyFilters();
-});
+}
+
+tabBtnMasterlist.addEventListener("click", () => switchMainTab("masterlist"));
+tabBtnNotion.addEventListener("click", () => switchMainTab("notion"));
+tabBtnCalendar.addEventListener("click", () => switchMainTab("calendar"));
 
 // Notion Sub-view Switching
 notionSubBoardBtn.addEventListener("click", () => {
@@ -114,7 +140,43 @@ notionSubDisciplerBtn.addEventListener("click", () => {
   applyFilters();
 });
 
-// Name Parsing & Formatting Helper
+// Calendar Sub-view Switching (Grid vs Simplified)
+calSubGridBtn.addEventListener("click", () => {
+  calendarSubView = "grid";
+  calGridWrapper.classList.remove("hidden");
+  calSimpleWrapper.classList.add("hidden");
+  calSubGridBtn.className = "px-3 py-1.5 rounded-md text-xs font-semibold bg-white text-slate-900 shadow-xs";
+  calSubSimpleBtn.className = "px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900";
+  applyFilters();
+});
+
+calSubSimpleBtn.addEventListener("click", () => {
+  calendarSubView = "simple";
+  calSimpleWrapper.classList.remove("hidden");
+  calGridWrapper.classList.add("hidden");
+  calSubSimpleBtn.className = "px-3 py-1.5 rounded-md text-xs font-semibold bg-white text-slate-900 shadow-xs";
+  calSubGridBtn.className = "px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900";
+  applyFilters();
+});
+
+// Calendar Month Navigation
+document.getElementById("cal-prev-month").addEventListener("click", () => {
+  currentCalDate = new Date(currentCalDate.getFullYear(), currentCalDate.getMonth() - 1, 1);
+  applyFilters();
+});
+document.getElementById("cal-next-month").addEventListener("click", () => {
+  currentCalDate = new Date(currentCalDate.getFullYear(), currentCalDate.getMonth() + 1, 1);
+  applyFilters();
+});
+document.getElementById("cal-today-btn").addEventListener("click", () => {
+  currentCalDate = new Date();
+  applyFilters();
+});
+simpleStatusFilter.addEventListener("change", applyFilters);
+
+// ==========================================
+// NAME PARSING & FORMATTING HELPERS
+// ==========================================
 function getParsedNames(d) {
   let first = (d.firstName || "").trim();
   let last = (d.lastName || "").trim();
@@ -134,6 +196,7 @@ function getParsedNames(d) {
 }
 
 function formatDisplayName(d) {
+  if (!d) return { primary: "Unknown Member", secondary: "" };
   const format = nameFormatSelect.value;
   const { first, last, nick } = getParsedNames(d);
   const firstLast = `${first} ${last}`.trim();
@@ -152,7 +215,49 @@ function formatDisplayName(d) {
   }
 }
 
-// Create Record
+// ==========================================
+// FIRESTORE REAL-TIME LISTENERS & CRUD
+// ==========================================
+function listenToData() {
+  onSnapshot(query(collection(db, "disciples"), orderBy("fullName", "asc")), (snapshot) => {
+    allDisciples = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    populateMemberDropdown();
+    updateStats();
+    applyFilters();
+  });
+
+  onSnapshot(collection(db, "sessions"), (snapshot) => {
+    allSessions = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    updateStats();
+    applyFilters();
+    if (currentDrawerDiscipleId) renderDrawerSessions(currentDrawerDiscipleId);
+  });
+}
+
+function updateStats() {
+  document.getElementById("stat-total").textContent = allDisciples.length;
+  document.getElementById("stat-leaders").textContent = allDisciples.filter(d => 
+    d.involvement === "Disciple Making Disciple" || d.involvement === "Discipler"
+  ).length;
+  document.getElementById("stat-followup").textContent = allDisciples.filter(d => 
+    d.activity && d.activity !== "Active"
+  ).length;
+
+  // Count meetups in currently viewed month
+  const year = currentCalDate.getFullYear();
+  const monthPrefix = `${year}-${String(currentCalDate.getMonth() + 1).padStart(2, "0")}`;
+  const monthMeetups = allSessions.filter(s => (s.date || "").startsWith(monthPrefix));
+  document.getElementById("stat-meetups").textContent = monthMeetups.length;
+}
+
+function populateMemberDropdown() {
+  meetupDiscipleSelect.innerHTML = allDisciples.map(d => {
+    const { primary } = formatDisplayName(d);
+    return `<option value="${d.id}">${primary} (${d.discipler || "No Discipler"})</option>`;
+  }).join("");
+}
+
+// Create Member Record
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
   if (!auth.currentUser) return alert("Please sign in first.");
@@ -245,35 +350,13 @@ csvUpload.addEventListener("change", (e) => {
       csvUpload.value = "";
     } catch (err) {
       console.error("Batch import failed:", err);
-      alert("Import failed. Check console.");
+      alert("Import failed.");
     }
   };
   reader.readAsText(file);
 });
 
-// Real-time Listener
-function listenToDisciples() {
-  const q = query(collection(db, "disciples"), orderBy("fullName", "asc"));
-  onSnapshot(q, (snapshot) => {
-    allDisciples = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-    updateStats(allDisciples);
-    applyFilters();
-  });
-}
-
-function updateStats(list) {
-  document.getElementById("stat-total").textContent = list.length;
-  document.getElementById("stat-leaders").textContent = list.filter(d => 
-    d.involvement === "Disciple Making Disciple" || d.involvement === "Discipler"
-  ).length;
-  document.getElementById("stat-disciples").textContent = list.filter(d => 
-    d.involvement === "Disciple" || d.involvement === "Kids Disciple" || d.involvement?.includes("Kids")
-  ).length;
-  document.getElementById("stat-followup").textContent = list.filter(d => 
-    d.activity && d.activity !== "Active"
-  ).length;
-}
-
+// Filter & Render Router
 function applyFilters() {
   const term = searchInput.value.toLowerCase();
   const role = roleFilter.value;
@@ -289,10 +372,15 @@ function applyFilters() {
     return matchesSearch && matchesRole;
   });
 
+  populateMemberDropdown();
+  updateStats();
+
   if (activeTab === "masterlist") {
     renderMasterlistTable(filtered);
-  } else {
+  } else if (activeTab === "notion") {
     renderNotionView(filtered);
+  } else if (activeTab === "calendar") {
+    renderCalendarTab(filtered);
   }
 }
 
@@ -301,7 +389,7 @@ roleFilter.addEventListener("change", applyFilters);
 nameFormatSelect.addEventListener("change", applyFilters);
 
 // ==========================================
-// RENDER TAB 1: MASTERLIST TABLE
+// TAB 1: MASTERLIST TABLE
 // ==========================================
 function renderMasterlistTable(list) {
   tableBody.innerHTML = "";
@@ -342,7 +430,7 @@ function renderMasterlistTable(list) {
 }
 
 // ==========================================
-// RENDER TAB 2: NOTION MONITORING VIEW
+// TAB 2: NOTION MONITORING VIEW
 // ==========================================
 function renderNotionView(list) {
   if (notionSubView === "board") {
@@ -386,7 +474,6 @@ function renderNotionView(list) {
       `;
     }).join("");
   } else {
-    // Grouped by Discipler
     const groups = {};
     list.forEach(d => {
       const key = d.discipler || "Unassigned";
@@ -429,6 +516,174 @@ function renderNotionView(list) {
 }
 
 // ==========================================
+// TAB 3: MEETUP CALENDAR & SIMPLIFIED VIEW
+// ==========================================
+function renderCalendarTab(filteredMembers) {
+  const year = currentCalDate.getFullYear();
+  const month = currentCalDate.getMonth();
+  const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  calMonthLabel.textContent = `${monthNames[month]} ${year}`;
+  document.getElementById("simple-month-name").textContent = `${monthNames[month]} ${year}`;
+
+  const monthPrefix = `${year}-${String(month + 1).padStart(2, "0")}`;
+  const filteredIds = new Set(filteredMembers.map(m => m.id));
+  const monthSessions = allSessions
+    .filter(s => (s.date || "").startsWith(monthPrefix) && filteredIds.has(s.discipleId))
+    .sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+
+  if (calendarSubView === "grid") {
+    const firstDayIndex = new Date(year, month, 1).getDay();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const todayStr = new Date().toISOString().split("T")[0];
+
+    let cellsHtml = "";
+    // Leading blank days
+    for (let i = 0; i < firstDayIndex; i++) {
+      cellsHtml += `<div class="min-h-[115px] bg-slate-50/60 p-2"></div>`;
+    }
+
+    // Month days
+    for (let day = 1; day <= daysInMonth; day++) {
+      const dateStr = `${monthPrefix}-${String(day).padStart(2, "0")}`;
+      const dayEvents = monthSessions.filter(s => s.date === dateStr);
+      const isToday = dateStr === todayStr;
+
+      const pillsHtml = dayEvents.map(ev => {
+        const member = allDisciples.find(d => d.id === ev.discipleId);
+        const { primary } = formatDisplayName(member);
+        return `
+          <div data-action="open-drawer" data-id="${ev.discipleId}" title="${primary} — ${ev.topic}" class="cursor-pointer bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-900 rounded px-1.5 py-0.5 text-[11px] truncate font-medium">
+            <span class="font-bold">${primary}:</span> ${ev.topic}
+          </div>
+        `;
+      }).join("");
+
+      cellsHtml += `
+        <div class="min-h-[115px] bg-white p-2 flex flex-col justify-between group hover:bg-slate-50/70 transition">
+          <div>
+            <div class="flex justify-between items-center mb-1.5">
+              <span class="text-xs font-semibold ${isToday ? 'bg-indigo-600 text-white w-6 h-6 rounded-full flex items-center justify-center' : 'text-slate-600'}">${day}</span>
+              <button data-action="add-meetup-date" data-date="${dateStr}" class="opacity-0 group-hover:opacity-100 text-[11px] bg-indigo-600 text-white px-1.5 py-0.5 rounded hover:bg-indigo-700 transition">
+                + Add
+              </button>
+            </div>
+            <div class="space-y-1 max-h-[82px] overflow-y-auto">
+              ${pillsHtml}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+    calDaysGrid.innerHTML = cellsHtml;
+  } else {
+    // Simplified View
+    document.getElementById("simple-month-count").textContent = `${monthSessions.length} meetups`;
+
+    // Left panel: Clean chronological list
+    const simpleListEl = document.getElementById("simple-meetups-list");
+    if (monthSessions.length === 0) {
+      simpleListEl.innerHTML = `<p class="text-xs text-slate-400 italic py-4 text-center">No meetups scheduled or logged for ${monthNames[month]}.</p>`;
+    } else {
+      simpleListEl.innerHTML = monthSessions.map(ev => {
+        const member = allDisciples.find(d => d.id === ev.discipleId);
+        const { primary } = formatDisplayName(member);
+        const dayNum = ev.date.split("-")[2];
+        return `
+          <div class="flex items-start justify-between gap-2 p-2.5 rounded-lg border border-slate-200 bg-slate-50/60 hover:bg-white transition">
+            <div data-action="open-drawer" data-id="${ev.discipleId}" class="cursor-pointer flex items-start gap-2.5">
+              <div class="bg-indigo-100 text-indigo-800 font-bold text-xs px-2 py-1 rounded text-center shrink-0">
+                ${monthNames[month].slice(0, 3)} ${dayNum}
+              </div>
+              <div>
+                <p class="text-xs font-bold text-slate-900">${primary}</p>
+                <p class="text-[11px] text-slate-600">${ev.topic}</p>
+              </div>
+            </div>
+            <button data-action="delete-session" data-id="${ev.id}" class="text-slate-400 hover:text-rose-600 text-xs px-1" title="Remove meetup">&times;</button>
+          </div>
+        `;
+      }).join("");
+    }
+
+    // Right panel: Simplified Member Check-in Status (Met vs Not Yet Met)
+    const statusMode = simpleStatusFilter.value;
+    const checklistEl = document.getElementById("simple-checklist-container");
+
+    const rows = filteredMembers.map(member => {
+      const memberSessions = monthSessions.filter(s => s.discipleId === member.id);
+      const hasMet = memberSessions.length > 0;
+      if (statusMode === "MET" && !hasMet) return "";
+      if (statusMode === "PENDING" && hasMet) return "";
+
+      const { primary } = formatDisplayName(member);
+      const datesText = memberSessions.map(s => s.date.slice(5)).join(", "); // e.g., "12-04, 12-18"
+
+      return `
+        <div class="py-2.5 px-2 flex items-center justify-between gap-3 hover:bg-slate-50">
+          <div data-action="open-drawer" data-id="${member.id}" class="cursor-pointer flex items-center gap-2.5">
+            <span class="w-2.5 h-2.5 rounded-full ${hasMet ? 'bg-emerald-500' : 'bg-slate-300'}"></span>
+            <div>
+              <p class="text-sm font-medium text-slate-900">${primary}</p>
+              <p class="text-[11px] text-slate-500">Discipler: ${member.discipler || "-"}</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            ${hasMet 
+              ? `<span class="text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">✓ ${datesText}</span>` 
+              : `<span class="text-xs text-slate-400">Pending</span>`
+            }
+            <button data-action="quick-log-member" data-id="${member.id}" class="text-xs bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold px-2.5 py-1 rounded-md">
+              + Log
+            </button>
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    checklistEl.innerHTML = rows || `<p class="text-xs text-slate-400 text-center py-6">No matching members.</p>`;
+  }
+}
+
+// ==========================================
+// MEETUP MODAL CONTROLS
+// ==========================================
+function openMeetupModal({ date = "", discipleId = "" } = {}) {
+  if (allDisciples.length === 0) return alert("Please add or import members first.");
+  populateMemberDropdown();
+  if (discipleId) meetupDiscipleSelect.value = discipleId;
+  meetupDateInput.value = date || new Date().toISOString().split("T")[0];
+  meetupModal.classList.remove("hidden");
+}
+
+function closeMeetupModal() {
+  meetupModal.classList.add("hidden");
+  meetupForm.reset();
+}
+
+document.getElementById("open-meetup-modal-btn").addEventListener("click", () => openMeetupModal());
+document.getElementById("close-meetup-modal-btn").addEventListener("click", closeMeetupModal);
+document.getElementById("cancel-meetup-modal-btn").addEventListener("click", closeMeetupModal);
+
+meetupForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!auth.currentUser) return alert("Please sign in first.");
+
+  try {
+    await addDoc(collection(db, "sessions"), {
+      discipleId: meetupDiscipleSelect.value,
+      date: meetupDateInput.value,
+      topic: document.getElementById("meetup-topic-input").value.trim(),
+      notes: document.getElementById("meetup-notes-input").value.trim(),
+      createdAt: serverTimestamp()
+    });
+    closeMeetupModal();
+  } catch (err) {
+    console.error("Failed to save meetup:", err);
+    alert("Could not save meetup.");
+  }
+});
+
+// ==========================================
 // EVENT DELEGATION FOR ALL BUTTONS & CARDS
 // ==========================================
 document.addEventListener("click", async (e) => {
@@ -440,6 +695,14 @@ document.addEventListener("click", async (e) => {
 
   if (action === "open-drawer") {
     openNotionDrawer(id);
+  } else if (action === "add-meetup-date") {
+    openMeetupModal({ date: target.dataset.date });
+  } else if (action === "quick-log-member") {
+    openMeetupModal({ discipleId: id });
+  } else if (action === "delete-session") {
+    if (confirm("Delete this meetup entry?")) {
+      await deleteDoc(doc(db, "sessions", id));
+    }
   } else if (action === "toggle-white") {
     const member = allDisciples.find(d => d.id === id);
     if (member) {
@@ -462,6 +725,7 @@ function openNotionDrawer(id) {
   const member = allDisciples.find(d => d.id === id);
   if (!member) return;
 
+  currentDrawerDiscipleId = id;
   const { first, last, nick } = getParsedNames(member);
   document.getElementById("drawer-id").value = member.id;
   document.getElementById("drawer-nickname").value = nick;
@@ -472,11 +736,9 @@ function openNotionDrawer(id) {
   document.getElementById("drawer-activity").value = member.activity || "Active";
   document.getElementById("drawer-whiteLesson").checked = !!member.whiteLesson;
   document.getElementById("drawer-massDiscipleship").value = member.massDiscipleship || "";
-
-  // Set default date to today for session log
   document.getElementById("session-date").valueAsDate = new Date();
 
-  loadMemberSessions(id);
+  renderDrawerSessions(id);
 
   drawerBackdrop.classList.remove("hidden");
   drawer.classList.remove("translate-x-full");
@@ -485,7 +747,7 @@ function openNotionDrawer(id) {
 function closeNotionDrawer() {
   drawer.classList.add("translate-x-full");
   drawerBackdrop.classList.add("hidden");
-  if (unsubscribeSessions) unsubscribeSessions();
+  currentDrawerDiscipleId = null;
 }
 
 closeDrawerBtn.addEventListener("click", closeNotionDrawer);
@@ -518,28 +780,25 @@ drawerEditForm.addEventListener("submit", async (e) => {
   }
 });
 
-function loadMemberSessions(discipleId) {
-  if (unsubscribeSessions) unsubscribeSessions();
-  const q = query(collection(db, "sessions"), where("discipleId", "==", discipleId));
-  unsubscribeSessions = onSnapshot(q, (snapshot) => {
-    const logs = snapshot.docs.map(d => ({ id: d.id, ...d.data() }))
-      .sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+function renderDrawerSessions(discipleId) {
+  const logs = allSessions
+    .filter(s => s.discipleId === discipleId)
+    .sort((a, b) => (b.date || "").localeCompare(a.date || ""));
 
-    if (logs.length === 0) {
-      sessionLogsList.innerHTML = `<p class="text-xs text-slate-400 italic">No 1-on-1 sessions logged yet.</p>`;
-      return;
-    }
+  if (logs.length === 0) {
+    sessionLogsList.innerHTML = `<p class="text-xs text-slate-400 italic">No 1-on-1 sessions logged yet.</p>`;
+    return;
+  }
 
-    sessionLogsList.innerHTML = logs.map(log => `
-      <div class="p-3 rounded-lg border border-slate-200 bg-white text-xs space-y-1">
-        <div class="flex justify-between font-semibold text-slate-800">
-          <span>${log.topic}</span>
-          <span class="text-indigo-600">${log.date}</span>
-        </div>
-        ${log.notes ? `<p class="text-slate-600 leading-relaxed">${log.notes}</p>` : ""}
+  sessionLogsList.innerHTML = logs.map(log => `
+    <div class="p-3 rounded-lg border border-slate-200 bg-white text-xs space-y-1">
+      <div class="flex justify-between font-semibold text-slate-800">
+        <span>${log.topic}</span>
+        <span class="text-indigo-600">${log.date}</span>
       </div>
-    `).join("");
-  });
+      ${log.notes ? `<p class="text-slate-600 leading-relaxed">${log.notes}</p>` : ""}
+    </div>
+  `).join("");
 }
 
 sessionLogForm.addEventListener("submit", async (e) => {
@@ -548,17 +807,4 @@ sessionLogForm.addEventListener("submit", async (e) => {
   if (!discipleId) return;
 
   try {
-    await addDoc(collection(db, "sessions"), {
-      discipleId,
-      date: document.getElementById("session-date").value,
-      topic: document.getElementById("session-topic").value.trim(),
-      notes: document.getElementById("session-notes").value.trim(),
-      createdAt: serverTimestamp()
-    });
-    document.getElementById("session-topic").value = "";
-    document.getElementById("session-notes").value = "";
-  } catch (err) {
-    console.error("Error logging session:", err);
-    alert("Failed to save session note.");
-  }
-});
+    await
