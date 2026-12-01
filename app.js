@@ -1,6 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { 
-  getFirestore, collection, addDoc, onSnapshot, deleteDoc, doc, updateDoc, serverTimestamp, query, orderBy, enableIndexedDbPersistence, writeBatch 
+  getFirestore, collection, addDoc, onSnapshot, deleteDoc, doc, updateDoc, serverTimestamp, query, orderBy, where, enableIndexedDbPersistence, writeBatch 
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { 
   getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged 
@@ -26,6 +26,12 @@ enableIndexedDbPersistence(db).catch((err) => {
   console.warn("Offline persistence warning:", err.code);
 });
 
+// State
+let allDisciples = [];
+let activeTab = "masterlist";
+let notionSubView = "board";
+let unsubscribeSessions = null;
+
 // DOM Elements
 const form = document.getElementById("disciple-form");
 const tableBody = document.getElementById("disciples-table-body");
@@ -36,13 +42,23 @@ const csvUpload = document.getElementById("csv-upload");
 const loginBtn = document.getElementById("login-btn");
 const logoutBtn = document.getElementById("logout-btn");
 
-// Modal Elements
-const editModal = document.getElementById("edit-modal");
-const editForm = document.getElementById("edit-form");
-const closeModalBtn = document.getElementById("close-modal-btn");
-const cancelEditBtn = document.getElementById("cancel-edit-btn");
+// Tabs & Views
+const tabBtnMasterlist = document.getElementById("tab-btn-masterlist");
+const tabBtnNotion = document.getElementById("tab-btn-notion");
+const viewMasterlist = document.getElementById("view-masterlist");
+const viewNotion = document.getElementById("view-notion");
+const notionSubBoardBtn = document.getElementById("notion-sub-board");
+const notionSubDisciplerBtn = document.getElementById("notion-sub-discipler");
+const notionBoardContainer = document.getElementById("notion-board-container");
+const notionGroupedContainer = document.getElementById("notion-grouped-container");
 
-let allDisciples = [];
+// Drawer Elements
+const drawer = document.getElementById("notion-drawer");
+const drawerBackdrop = document.getElementById("notion-drawer-backdrop");
+const closeDrawerBtn = document.getElementById("close-drawer-btn");
+const drawerEditForm = document.getElementById("drawer-edit-form");
+const sessionLogForm = document.getElementById("session-log-form");
+const sessionLogsList = document.getElementById("session-logs-list");
 
 // Auth Listeners
 loginBtn.addEventListener("click", () => signInWithPopup(auth, provider));
@@ -60,7 +76,45 @@ onAuthStateChanged(auth, (user) => {
   }
 });
 
-// Helper: Extract firstName and lastName even for older records that only saved fullName
+// Tab Switching Logic
+tabBtnMasterlist.addEventListener("click", () => {
+  activeTab = "masterlist";
+  viewMasterlist.classList.remove("hidden");
+  viewNotion.classList.add("hidden");
+  tabBtnMasterlist.className = "tab-btn py-3.5 text-sm font-semibold border-b-2 border-indigo-600 text-indigo-700 flex items-center gap-2";
+  tabBtnNotion.className = "tab-btn py-3.5 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-2";
+  applyFilters();
+});
+
+tabBtnNotion.addEventListener("click", () => {
+  activeTab = "notion";
+  viewNotion.classList.remove("hidden");
+  viewMasterlist.classList.add("hidden");
+  tabBtnNotion.className = "tab-btn py-3.5 text-sm font-semibold border-b-2 border-indigo-600 text-indigo-700 flex items-center gap-2";
+  tabBtnMasterlist.className = "tab-btn py-3.5 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-2";
+  applyFilters();
+});
+
+// Notion Sub-view Switching
+notionSubBoardBtn.addEventListener("click", () => {
+  notionSubView = "board";
+  notionBoardContainer.classList.remove("hidden");
+  notionGroupedContainer.classList.add("hidden");
+  notionSubBoardBtn.className = "px-3 py-1.5 rounded-md text-xs font-semibold bg-white text-slate-900 shadow-xs";
+  notionSubDisciplerBtn.className = "px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900";
+  applyFilters();
+});
+
+notionSubDisciplerBtn.addEventListener("click", () => {
+  notionSubView = "grouped";
+  notionGroupedContainer.classList.remove("hidden");
+  notionBoardContainer.classList.add("hidden");
+  notionSubDisciplerBtn.className = "px-3 py-1.5 rounded-md text-xs font-semibold bg-white text-slate-900 shadow-xs";
+  notionSubBoardBtn.className = "px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900";
+  applyFilters();
+});
+
+// Name Parsing & Formatting Helper
 function getParsedNames(d) {
   let first = (d.firstName || "").trim();
   let last = (d.lastName || "").trim();
@@ -79,7 +133,6 @@ function getParsedNames(d) {
   return { first, last, nick: (d.nickname || "").trim() };
 }
 
-// Format display name based on dropdown selection
 function formatDisplayName(d) {
   const format = nameFormatSelect.value;
   const { first, last, nick } = getParsedNames(d);
@@ -88,30 +141,18 @@ function formatDisplayName(d) {
 
   switch (format) {
     case "firstLast":
-      return {
-        primary: firstLast || lastFirst,
-        secondary: nick ? `Nickname: ${nick}` : ""
-      };
+      return { primary: firstLast || lastFirst, secondary: nick ? `Nickname: ${nick}` : "" };
     case "nicknameOnly":
-      return {
-        primary: nick || first || lastFirst,
-        secondary: firstLast ? `Full Name: ${firstLast}` : ""
-      };
+      return { primary: nick || first || lastFirst, secondary: firstLast ? `${firstLast}` : "" };
     case "nicknameFull":
-      return {
-        primary: nick ? `${nick} (${firstLast})` : firstLast,
-        secondary: ""
-      };
+      return { primary: nick ? `${nick} (${firstLast})` : firstLast, secondary: "" };
     case "lastFirst":
     default:
-      return {
-        primary: lastFirst,
-        secondary: nick ? `Nickname: ${nick}` : ""
-      };
+      return { primary: lastFirst, secondary: nick ? `Nickname: ${nick}` : "" };
   }
 }
 
-// Create Single Record
+// Create Record
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
   if (!auth.currentUser) return alert("Please sign in first.");
@@ -120,29 +161,27 @@ form.addEventListener("submit", async (e) => {
   const lastName = document.getElementById("lastName").value.trim();
   const nickname = document.getElementById("nickname").value.trim();
 
-  const data = {
-    firstName,
-    lastName,
-    fullName: `${lastName}, ${firstName}`,
-    nickname: nickname || firstName,
-    discipler: document.getElementById("discipler").value.trim(),
-    involvement: document.getElementById("involvement").value,
-    whiteLesson: false,
-    massDiscipleship: "Pending",
-    activity: document.getElementById("activity").value,
-    updatedAt: serverTimestamp()
-  };
-
   try {
-    await addDoc(collection(db, "disciples"), data);
+    await addDoc(collection(db, "disciples"), {
+      firstName,
+      lastName,
+      fullName: `${lastName}, ${firstName}`,
+      nickname: nickname || firstName,
+      discipler: document.getElementById("discipler").value.trim(),
+      involvement: document.getElementById("involvement").value,
+      whiteLesson: false,
+      massDiscipleship: "Pending",
+      activity: document.getElementById("activity").value,
+      updatedAt: serverTimestamp()
+    });
     form.reset();
   } catch (error) {
     console.error("Error adding record:", error);
-    alert("Failed to save record. Check Firestore permissions.");
+    alert("Failed to save record.");
   }
 });
 
-// Bulk CSV Import from Google Sheets
+// CSV Import
 csvUpload.addEventListener("change", (e) => {
   const file = e.target.files[0];
   if (!file || !auth.currentUser) return alert("Please sign in before importing a CSV.");
@@ -206,7 +245,7 @@ csvUpload.addEventListener("change", (e) => {
       csvUpload.value = "";
     } catch (err) {
       console.error("Batch import failed:", err);
-      alert("Import failed. Check console for details.");
+      alert("Import failed. Check console.");
     }
   };
   reader.readAsText(file);
@@ -250,14 +289,21 @@ function applyFilters() {
     return matchesSearch && matchesRole;
   });
 
-  renderTable(filtered);
+  if (activeTab === "masterlist") {
+    renderMasterlistTable(filtered);
+  } else {
+    renderNotionView(filtered);
+  }
 }
 
 searchInput.addEventListener("input", applyFilters);
 roleFilter.addEventListener("change", applyFilters);
 nameFormatSelect.addEventListener("change", applyFilters);
 
-function renderTable(list) {
+// ==========================================
+// RENDER TAB 1: MASTERLIST TABLE
+// ==========================================
+function renderMasterlistTable(list) {
   tableBody.innerHTML = "";
   list.forEach((d) => {
     const { primary, secondary } = formatDisplayName(d);
@@ -275,55 +321,182 @@ function renderTable(list) {
         <div class="font-semibold text-slate-900">${primary}</div>
         ${secondary ? `<div class="text-xs text-slate-500">${secondary}</div>` : ""}
       </td>
-      <td class="p-4 text-slate-700 font-medium">${d.discipler}</td>
+      <td class="p-4 text-slate-700 font-medium">${d.discipler || "-"}</td>
       <td class="p-4">
-        <span class="px-2.5 py-1 ${roleColor} rounded-md text-xs font-medium">${d.involvement}</span>
+        <span class="px-2.5 py-1 ${roleColor} rounded-md text-xs font-medium">${d.involvement || "Disciple"}</span>
       </td>
       <td class="p-4 text-xs space-y-1">
-        <div>
-          <button onclick="toggleWhiteLesson('${d.id}', ${!!d.whiteLesson})" class="hover:underline ${d.whiteLesson ? 'text-emerald-600 font-semibold' : 'text-slate-400'}">
-            ${d.whiteLesson ? '☑ White Lesson' : '☐ White Lesson'}
-          </button>
-        </div>
+        <button data-action="toggle-white" data-id="${d.id}" class="hover:underline ${d.whiteLesson ? 'text-emerald-600 font-semibold' : 'text-slate-400'}">
+          ${d.whiteLesson ? '☑ White Lesson' : '☐ White Lesson'}
+        </button>
         <div class="text-slate-500">Mass Disc: <span class="font-medium text-slate-700">${d.massDiscipleship || 'Pending'}</span></div>
       </td>
       <td class="p-4">${statusBadge}</td>
       <td class="p-4 text-right space-x-2">
-        <button onclick="openEditModal('${d.id}')" class="text-slate-600 hover:text-indigo-700 hover:underline text-xs font-medium">Edit</button>
-        <button onclick="promoteRole('${d.id}', '${d.involvement}')" class="text-indigo-600 hover:underline text-xs font-medium">Promote</button>
-        <button onclick="deleteRecord('${d.id}')" class="text-rose-600 hover:underline text-xs font-medium">Delete</button>
+        <button data-action="open-drawer" data-id="${d.id}" class="text-indigo-600 hover:underline text-xs font-semibold">Edit / Notes</button>
+        <button data-action="delete" data-id="${d.id}" class="text-rose-600 hover:underline text-xs font-medium">Delete</button>
       </td>
     `;
     tableBody.appendChild(row);
   });
 }
 
-// Edit Modal Controls
-window.openEditModal = (id) => {
+// ==========================================
+// RENDER TAB 2: NOTION MONITORING VIEW
+// ==========================================
+function renderNotionView(list) {
+  if (notionSubView === "board") {
+    const columns = [
+      { title: "Kids Disciple", badge: "bg-teal-100 text-teal-800" },
+      { title: "Disciple", badge: "bg-sky-100 text-sky-800" },
+      { title: "Discipler", badge: "bg-indigo-100 text-indigo-800" },
+      { title: "Disciple Making Disciple", badge: "bg-purple-100 text-purple-800" }
+    ];
+
+    notionBoardContainer.innerHTML = columns.map(col => {
+      const items = list.filter(d => (d.involvement || "Disciple") === col.title);
+      const cardsHtml = items.map(d => {
+        const { primary, secondary } = formatDisplayName(d);
+        const statusDot = d.activity && d.activity !== "Active" ? "bg-amber-400" : "bg-emerald-500";
+        return `
+          <div data-action="open-drawer" data-id="${d.id}" class="notion-card cursor-pointer bg-white p-3.5 rounded-lg border border-slate-200 shadow-2xs space-y-2">
+            <div class="flex justify-between items-start gap-2">
+              <p class="font-semibold text-sm text-slate-900 leading-snug">${primary}</p>
+              <span class="w-2 h-2 rounded-full ${statusDot} mt-1.5 shrink-0" title="${d.activity || 'Active'}"></span>
+            </div>
+            ${secondary ? `<p class="text-xs text-slate-500">${secondary}</p>` : ""}
+            <div class="flex flex-wrap items-center justify-between gap-1 pt-1 border-t border-slate-100 text-[11px] text-slate-500">
+              <span>Discipler: <strong class="text-slate-700">${d.discipler || "-"}</strong></span>
+              <span>${d.whiteLesson ? "☑ White" : "☐ White"}</span>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      return `
+        <div class="bg-slate-100/80 p-3 rounded-xl border border-slate-200/80 space-y-2.5">
+          <div class="flex items-center justify-between px-1">
+            <span class="px-2 py-0.5 rounded text-xs font-semibold ${col.badge}">${col.title}</span>
+            <span class="text-xs font-bold text-slate-400">${items.length}</span>
+          </div>
+          <div class="space-y-2.5">
+            ${cardsHtml || `<p class="text-xs text-slate-400 text-center py-4">No members</p>`}
+          </div>
+        </div>
+      `;
+    }).join("");
+  } else {
+    // Grouped by Discipler
+    const groups = {};
+    list.forEach(d => {
+      const key = d.discipler || "Unassigned";
+      if (!groups[key]) groups[key] = [];
+      groups[key].push(d);
+    });
+
+    notionGroupedContainer.innerHTML = Object.keys(groups).sort().map(disciplerName => {
+      const members = groups[disciplerName];
+      const rowsHtml = members.map(d => {
+        const { primary } = formatDisplayName(d);
+        return `
+          <div data-action="open-drawer" data-id="${d.id}" class="cursor-pointer flex items-center justify-between px-4 py-2.5 hover:bg-slate-50 border-t border-slate-100 text-sm">
+            <div class="flex items-center gap-3">
+              <span class="font-medium text-slate-900">${primary}</span>
+              <span class="text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-600">${d.involvement}</span>
+            </div>
+            <div class="flex items-center gap-4 text-xs text-slate-500">
+              <span>${d.whiteLesson ? "☑ White Lesson" : "☐ White Lesson"}</span>
+              <span class="${d.activity && d.activity !== 'Active' ? 'text-amber-600 font-semibold' : 'text-emerald-600'}">${d.activity || 'Active'}</span>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      return `
+        <div class="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-2xs">
+          <div class="bg-slate-50 px-4 py-2.5 flex justify-between items-center">
+            <div class="flex items-center gap-2">
+              <span class="text-xs uppercase tracking-wider text-slate-400 font-bold">Discipler:</span>
+              <span class="font-bold text-slate-800 text-sm">${disciplerName}</span>
+            </div>
+            <span class="text-xs bg-indigo-100 text-indigo-700 font-semibold px-2 py-0.5 rounded-full">${members.length} disciples</span>
+          </div>
+          <div>${rowsHtml}</div>
+        </div>
+      `;
+    }).join("");
+  }
+}
+
+// ==========================================
+// EVENT DELEGATION FOR ALL BUTTONS & CARDS
+// ==========================================
+document.addEventListener("click", async (e) => {
+  const target = e.target.closest("[data-action]");
+  if (!target) return;
+
+  const action = target.dataset.action;
+  const id = target.dataset.id;
+
+  if (action === "open-drawer") {
+    openNotionDrawer(id);
+  } else if (action === "toggle-white") {
+    const member = allDisciples.find(d => d.id === id);
+    if (member) {
+      await updateDoc(doc(db, "disciples", id), {
+        whiteLesson: !member.whiteLesson,
+        updatedAt: serverTimestamp()
+      });
+    }
+  } else if (action === "delete") {
+    if (confirm("Remove this person from the masterlist?")) {
+      await deleteDoc(doc(db, "disciples", id));
+    }
+  }
+});
+
+// ==========================================
+// NOTION SIDE-PEEK DRAWER & SESSION LOGS
+// ==========================================
+function openNotionDrawer(id) {
   const member = allDisciples.find(d => d.id === id);
   if (!member) return;
 
   const { first, last, nick } = getParsedNames(member);
-  document.getElementById("edit-id").value = member.id;
-  document.getElementById("edit-firstName").value = first;
-  document.getElementById("edit-lastName").value = last;
-  document.getElementById("edit-nickname").value = nick;
-  document.getElementById("edit-discipler").value = member.discipler || "";
-  document.getElementById("edit-activity").value = member.activity || "Active";
+  document.getElementById("drawer-id").value = member.id;
+  document.getElementById("drawer-nickname").value = nick;
+  document.getElementById("drawer-firstName").value = first;
+  document.getElementById("drawer-lastName").value = last;
+  document.getElementById("drawer-discipler").value = member.discipler || "";
+  document.getElementById("drawer-involvement").value = member.involvement || "Disciple";
+  document.getElementById("drawer-activity").value = member.activity || "Active";
+  document.getElementById("drawer-whiteLesson").checked = !!member.whiteLesson;
+  document.getElementById("drawer-massDiscipleship").value = member.massDiscipleship || "";
 
-  editModal.classList.remove("hidden");
-};
+  // Set default date to today for session log
+  document.getElementById("session-date").valueAsDate = new Date();
 
-const closeModal = () => editModal.classList.add("hidden");
-closeModalBtn.addEventListener("click", closeModal);
-cancelEditBtn.addEventListener("click", closeModal);
+  loadMemberSessions(id);
 
-editForm.addEventListener("submit", async (e) => {
+  drawerBackdrop.classList.remove("hidden");
+  drawer.classList.remove("translate-x-full");
+}
+
+function closeNotionDrawer() {
+  drawer.classList.add("translate-x-full");
+  drawerBackdrop.classList.add("hidden");
+  if (unsubscribeSessions) unsubscribeSessions();
+}
+
+closeDrawerBtn.addEventListener("click", closeNotionDrawer);
+drawerBackdrop.addEventListener("click", closeNotionDrawer);
+
+drawerEditForm.addEventListener("submit", async (e) => {
   e.preventDefault();
-  const id = document.getElementById("edit-id").value;
-  const firstName = document.getElementById("edit-firstName").value.trim();
-  const lastName = document.getElementById("edit-lastName").value.trim();
-  const nickname = document.getElementById("edit-nickname").value.trim();
+  const id = document.getElementById("drawer-id").value;
+  const firstName = document.getElementById("drawer-firstName").value.trim();
+  const lastName = document.getElementById("drawer-lastName").value.trim();
+  const nickname = document.getElementById("drawer-nickname").value.trim();
 
   try {
     await updateDoc(doc(db, "disciples", id), {
@@ -331,39 +504,61 @@ editForm.addEventListener("submit", async (e) => {
       lastName,
       fullName: `${lastName}, ${firstName}`,
       nickname: nickname || firstName,
-      discipler: document.getElementById("edit-discipler").value.trim(),
-      activity: document.getElementById("edit-activity").value,
+      discipler: document.getElementById("drawer-discipler").value.trim(),
+      involvement: document.getElementById("drawer-involvement").value,
+      activity: document.getElementById("drawer-activity").value,
+      whiteLesson: document.getElementById("drawer-whiteLesson").checked,
+      massDiscipleship: document.getElementById("drawer-massDiscipleship").value.trim(),
       updatedAt: serverTimestamp()
     });
-    closeModal();
+    closeNotionDrawer();
   } catch (err) {
-    console.error("Update failed:", err);
+    console.error("Failed to save properties:", err);
     alert("Could not save changes.");
   }
 });
 
-// Interactive Toggles
-window.toggleWhiteLesson = async (id, currentVal) => {
-  await updateDoc(doc(db, "disciples", id), {
-    whiteLesson: !currentVal,
-    updatedAt: serverTimestamp()
+function loadMemberSessions(discipleId) {
+  if (unsubscribeSessions) unsubscribeSessions();
+  const q = query(collection(db, "sessions"), where("discipleId", "==", discipleId));
+  unsubscribeSessions = onSnapshot(q, (snapshot) => {
+    const logs = snapshot.docs.map(d => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+
+    if (logs.length === 0) {
+      sessionLogsList.innerHTML = `<p class="text-xs text-slate-400 italic">No 1-on-1 sessions logged yet.</p>`;
+      return;
+    }
+
+    sessionLogsList.innerHTML = logs.map(log => `
+      <div class="p-3 rounded-lg border border-slate-200 bg-white text-xs space-y-1">
+        <div class="flex justify-between font-semibold text-slate-800">
+          <span>${log.topic}</span>
+          <span class="text-indigo-600">${log.date}</span>
+        </div>
+        ${log.notes ? `<p class="text-slate-600 leading-relaxed">${log.notes}</p>` : ""}
+      </div>
+    `).join("");
   });
-};
+}
 
-window.promoteRole = async (id, currentRole) => {
-  const ladder = ["Kids Disciple", "Disciple", "Discipler", "Disciple Making Disciple"];
-  const idx = ladder.indexOf(currentRole);
-  const nextRole = idx >= 0 && idx < ladder.length - 1 ? ladder[idx + 1] : "Discipler";
-  if (confirm(`Update involvement role to "${nextRole}"?`)) {
-    await updateDoc(doc(db, "disciples", id), {
-      involvement: nextRole,
-      updatedAt: serverTimestamp()
+sessionLogForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const discipleId = document.getElementById("drawer-id").value;
+  if (!discipleId) return;
+
+  try {
+    await addDoc(collection(db, "sessions"), {
+      discipleId,
+      date: document.getElementById("session-date").value,
+      topic: document.getElementById("session-topic").value.trim(),
+      notes: document.getElementById("session-notes").value.trim(),
+      createdAt: serverTimestamp()
     });
+    document.getElementById("session-topic").value = "";
+    document.getElementById("session-notes").value = "";
+  } catch (err) {
+    console.error("Error logging session:", err);
+    alert("Failed to save session note.");
   }
-};
-
-window.deleteRecord = async (id) => {
-  if (confirm("Remove this person from the masterlist?")) {
-    await deleteDoc(doc(db, "disciples", id));
-  }
-};
+});
