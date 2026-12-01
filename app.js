@@ -31,9 +31,16 @@ const form = document.getElementById("disciple-form");
 const tableBody = document.getElementById("disciples-table-body");
 const searchInput = document.getElementById("search-input");
 const roleFilter = document.getElementById("filter-involvement");
+const nameFormatSelect = document.getElementById("name-format");
 const csvUpload = document.getElementById("csv-upload");
 const loginBtn = document.getElementById("login-btn");
 const logoutBtn = document.getElementById("logout-btn");
+
+// Modal Elements
+const editModal = document.getElementById("edit-modal");
+const editForm = document.getElementById("edit-form");
+const closeModalBtn = document.getElementById("close-modal-btn");
+const cancelEditBtn = document.getElementById("cancel-edit-btn");
 
 let allDisciples = [];
 
@@ -53,14 +60,71 @@ onAuthStateChanged(auth, (user) => {
   }
 });
 
+// Helper: Extract firstName and lastName even for older records that only saved fullName
+function getParsedNames(d) {
+  let first = (d.firstName || "").trim();
+  let last = (d.lastName || "").trim();
+
+  if ((!first || !last) && d.fullName) {
+    if (d.fullName.includes(",")) {
+      const parts = d.fullName.split(",");
+      last = last || parts[0].trim();
+      first = first || parts.slice(1).join(" ").trim();
+    } else {
+      const parts = d.fullName.trim().split(/\s+/);
+      first = first || parts[0] || "";
+      last = last || parts.slice(1).join(" ") || "";
+    }
+  }
+  return { first, last, nick: (d.nickname || "").trim() };
+}
+
+// Format display name based on dropdown selection
+function formatDisplayName(d) {
+  const format = nameFormatSelect.value;
+  const { first, last, nick } = getParsedNames(d);
+  const firstLast = `${first} ${last}`.trim();
+  const lastFirst = last && first ? `${last}, ${first}` : (d.fullName || firstLast);
+
+  switch (format) {
+    case "firstLast":
+      return {
+        primary: firstLast || lastFirst,
+        secondary: nick ? `Nickname: ${nick}` : ""
+      };
+    case "nicknameOnly":
+      return {
+        primary: nick || first || lastFirst,
+        secondary: firstLast ? `Full Name: ${firstLast}` : ""
+      };
+    case "nicknameFull":
+      return {
+        primary: nick ? `${nick} (${firstLast})` : firstLast,
+        secondary: ""
+      };
+    case "lastFirst":
+    default:
+      return {
+        primary: lastFirst,
+        secondary: nick ? `Nickname: ${nick}` : ""
+      };
+  }
+}
+
 // Create Single Record
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
   if (!auth.currentUser) return alert("Please sign in first.");
 
+  const firstName = document.getElementById("firstName").value.trim();
+  const lastName = document.getElementById("lastName").value.trim();
+  const nickname = document.getElementById("nickname").value.trim();
+
   const data = {
-    fullName: document.getElementById("fullName").value.trim(),
-    nickname: document.getElementById("nickname").value.trim(),
+    firstName,
+    lastName,
+    fullName: `${lastName}, ${firstName}`,
+    nickname: nickname || firstName,
     discipler: document.getElementById("discipler").value.trim(),
     involvement: document.getElementById("involvement").value,
     whiteLesson: false,
@@ -88,7 +152,6 @@ csvUpload.addEventListener("change", (e) => {
     const lines = event.target.result.split(/\r?\n/).filter(line => line.trim() !== "");
     if (lines.length < 2) return alert("CSV file appears empty.");
 
-    // Parse CSV headers cleanly (handles quoted commas like "Lipata, Lolito")
     const parseCSVRow = (row) => {
       const result = [];
       let current = "";
@@ -113,14 +176,20 @@ csvUpload.addEventListener("change", (e) => {
         return idx !== -1 && cols[idx] ? cols[idx] : "";
       };
 
-      const fullName = getCol("full name") || `${getCol("last name")}, ${getCol("first name")}`.replace(/^,\s*/, "");
+      const lastName = getCol("last name");
+      const firstName = getCol("first name");
+      const fullName = getCol("full name") || (lastName && firstName ? `${lastName}, ${firstName}` : "");
       if (!fullName) continue;
 
+      const parsed = getParsedNames({ firstName, lastName, fullName });
       const newDocRef = doc(collection(db, "disciples"));
+
       batch.set(newDocRef, {
-        fullName: fullName,
+        firstName: parsed.first,
+        lastName: parsed.last,
+        fullName: `${parsed.last}, ${parsed.first}`.replace(/^,\s*/, ""),
         sex: getCol("sex") || "",
-        nickname: getCol("nickname") || fullName.split(",")[0],
+        nickname: getCol("nickname") || parsed.first,
         discipler: getCol("discipler") || "Unassigned",
         involvement: getCol("involvement") || "Disciple",
         whiteLesson: getCol("white lesson").toUpperCase() === "TRUE",
@@ -133,7 +202,7 @@ csvUpload.addEventListener("change", (e) => {
 
     try {
       await batch.commit();
-      alert(`Successfully imported ${count} records from your Google Sheet into Firestore!`);
+      alert(`Successfully imported ${count} records into Firestore!`);
       csvUpload.value = "";
     } catch (err) {
       console.error("Batch import failed:", err);
@@ -173,6 +242,8 @@ function applyFilters() {
   const filtered = allDisciples.filter(d => {
     const matchesSearch = 
       (d.fullName || "").toLowerCase().includes(term) ||
+      (d.firstName || "").toLowerCase().includes(term) ||
+      (d.lastName || "").toLowerCase().includes(term) ||
       (d.nickname || "").toLowerCase().includes(term) ||
       (d.discipler || "").toLowerCase().includes(term);
     const matchesRole = role === "ALL" || d.involvement === role;
@@ -184,10 +255,12 @@ function applyFilters() {
 
 searchInput.addEventListener("input", applyFilters);
 roleFilter.addEventListener("change", applyFilters);
+nameFormatSelect.addEventListener("change", applyFilters);
 
 function renderTable(list) {
   tableBody.innerHTML = "";
   list.forEach((d) => {
+    const { primary, secondary } = formatDisplayName(d);
     const isConditional = d.activity && d.activity !== "Active";
     const statusBadge = isConditional 
       ? `<span class="px-2.5 py-1 bg-amber-100 text-amber-800 rounded-full text-xs font-medium">${d.activity}</span>`
@@ -199,8 +272,8 @@ function renderTable(list) {
     const row = document.createElement("tr");
     row.innerHTML = `
       <td class="p-4">
-        <div class="font-semibold text-slate-900">${d.fullName}</div>
-        <div class="text-xs text-slate-500">Nickname: <span class="font-medium text-slate-700">${d.nickname || "-"}</span></div>
+        <div class="font-semibold text-slate-900">${primary}</div>
+        ${secondary ? `<div class="text-xs text-slate-500">${secondary}</div>` : ""}
       </td>
       <td class="p-4 text-slate-700 font-medium">${d.discipler}</td>
       <td class="p-4">
@@ -216,6 +289,7 @@ function renderTable(list) {
       </td>
       <td class="p-4">${statusBadge}</td>
       <td class="p-4 text-right space-x-2">
+        <button onclick="openEditModal('${d.id}')" class="text-slate-600 hover:text-indigo-700 hover:underline text-xs font-medium">Edit</button>
         <button onclick="promoteRole('${d.id}', '${d.involvement}')" class="text-indigo-600 hover:underline text-xs font-medium">Promote</button>
         <button onclick="deleteRecord('${d.id}')" class="text-rose-600 hover:underline text-xs font-medium">Delete</button>
       </td>
@@ -223,6 +297,50 @@ function renderTable(list) {
     tableBody.appendChild(row);
   });
 }
+
+// Edit Modal Controls
+window.openEditModal = (id) => {
+  const member = allDisciples.find(d => d.id === id);
+  if (!member) return;
+
+  const { first, last, nick } = getParsedNames(member);
+  document.getElementById("edit-id").value = member.id;
+  document.getElementById("edit-firstName").value = first;
+  document.getElementById("edit-lastName").value = last;
+  document.getElementById("edit-nickname").value = nick;
+  document.getElementById("edit-discipler").value = member.discipler || "";
+  document.getElementById("edit-activity").value = member.activity || "Active";
+
+  editModal.classList.remove("hidden");
+};
+
+const closeModal = () => editModal.classList.add("hidden");
+closeModalBtn.addEventListener("click", closeModal);
+cancelEditBtn.addEventListener("click", closeModal);
+
+editForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const id = document.getElementById("edit-id").value;
+  const firstName = document.getElementById("edit-firstName").value.trim();
+  const lastName = document.getElementById("edit-lastName").value.trim();
+  const nickname = document.getElementById("edit-nickname").value.trim();
+
+  try {
+    await updateDoc(doc(db, "disciples", id), {
+      firstName,
+      lastName,
+      fullName: `${lastName}, ${firstName}`,
+      nickname: nickname || firstName,
+      discipler: document.getElementById("edit-discipler").value.trim(),
+      activity: document.getElementById("edit-activity").value,
+      updatedAt: serverTimestamp()
+    });
+    closeModal();
+  } catch (err) {
+    console.error("Update failed:", err);
+    alert("Could not save changes.");
+  }
+});
 
 // Interactive Toggles
 window.toggleWhiteLesson = async (id, currentVal) => {
