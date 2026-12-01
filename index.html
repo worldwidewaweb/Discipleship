@@ -55,8 +55,9 @@
     <section class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 mb-8">
       <h2 class="text-base font-semibold mb-4 text-slate-800">Add / Register Member</h2>
       <form id="disciple-form" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
-        <input type="text" id="fullName" placeholder="Full Name (Last, First)" required class="border p-2.5 rounded-lg text-sm lg:col-span-2" />
-        <input type="text" id="nickname" placeholder="Nickname (e.g. Ptr. Lito)" required class="border p-2.5 rounded-lg text-sm" />
+        <input type="text" id="lastName" placeholder="Last Name" required class="border p-2.5 rounded-lg text-sm" />
+        <input type="text" id="firstName" placeholder="First Name" required class="border p-2.5 rounded-lg text-sm" />
+        <input type="text" id="nickname" placeholder="Nickname (e.g. Ptr. Lito)" class="border p-2.5 rounded-lg text-sm" />
         <input type="text" id="discipler" placeholder="Discipler (e.g. Jhoy)" required class="border p-2.5 rounded-lg text-sm" />
         <select id="involvement" class="border p-2.5 rounded-lg text-sm">
           <option value="Disciple">Disciple</option>
@@ -79,23 +80,38 @@
     <!-- Discipleship Table -->
     <section class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
       <div class="p-5 border-b border-slate-200 flex flex-wrap justify-between items-center gap-4">
-        <div class="flex items-center gap-3">
+        <div class="flex flex-wrap items-center gap-3">
           <h2 class="text-lg font-semibold">Discipleship Masterlist</h2>
-          <select id="filter-involvement" class="border px-3 py-1.5 rounded-lg text-xs bg-slate-50">
+          
+          <!-- Role Filter -->
+          <select id="filter-involvement" class="border px-3 py-1.5 rounded-lg text-xs bg-slate-50 font-medium">
             <option value="ALL">All Roles</option>
             <option value="Disciple Making Disciple">Disciple Making Disciple</option>
             <option value="Discipler">Discipler</option>
             <option value="Disciple">Disciple</option>
             <option value="Kids Disciple">Kids Disciple</option>
           </select>
+
+          <!-- Name Format Toggle -->
+          <div class="flex items-center gap-1.5 bg-indigo-50 border border-indigo-200 px-2.5 py-1 rounded-lg">
+            <span class="text-xs text-indigo-700 font-medium">Name View:</span>
+            <select id="name-format" class="bg-transparent text-xs font-semibold text-indigo-900 focus:outline-none cursor-pointer">
+              <option value="lastFirst">Last, First</option>
+              <option value="firstLast">First Last</option>
+              <option value="nicknameOnly">Nickname Only</option>
+              <option value="nicknameFull">Nickname (First Last)</option>
+            </select>
+          </div>
         </div>
+
         <input type="text" id="search-input" placeholder="Search name, nickname, or discipler..." class="border px-3 py-1.5 rounded-lg text-sm w-72" />
       </div>
+
       <div class="overflow-x-auto">
         <table class="w-full text-left border-collapse">
           <thead class="bg-slate-100 text-slate-600 text-xs uppercase">
             <tr>
-              <th class="p-4">Full Name & Nickname</th>
+              <th class="p-4">Member Name</th>
               <th class="p-4">Discipler</th>
               <th class="p-4">Involvement</th>
               <th class="p-4">Lessons</th>
@@ -110,6 +126,48 @@
       </div>
     </section>
   </main>
+
+  <!-- Edit Name / Member Modal -->
+  <div id="edit-modal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-6 border border-slate-200">
+      <div class="flex justify-between items-center mb-4">
+        <h3 class="text-lg font-bold text-slate-900">Edit Member Details</h3>
+        <button id="close-modal-btn" class="text-slate-400 hover:text-slate-600 text-xl leading-none">&times;</button>
+      </div>
+      <form id="edit-form" class="space-y-3">
+        <input type="hidden" id="edit-id" />
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">First Name</label>
+          <input type="text" id="edit-firstName" required class="w-full border p-2 rounded-lg text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Last Name</label>
+          <input type="text" id="edit-lastName" required class="w-full border p-2 rounded-lg text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Nickname</label>
+          <input type="text" id="edit-nickname" class="w-full border p-2 rounded-lg text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Discipler</label>
+          <input type="text" id="edit-discipler" required class="w-full border p-2 rounded-lg text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Activity / Status</label>
+          <select id="edit-activity" class="w-full border p-2 rounded-lg text-sm">
+            <option value="Active">Active</option>
+            <option value="Conditional">Conditional</option>
+            <option value="Follow-up">Follow-up</option>
+            <option value="For Release">For Release</option>
+          </select>
+        </div>
+        <div class="flex justify-end gap-2 pt-3">
+          <button type="button" id="cancel-edit-btn" class="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-lg">Cancel</button>
+          <button type="submit" class="px-4 py-2 text-sm bg-indigo-600 text-white font-medium rounded-lg hover:bg-indigo-700">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
 
   <script type="module" src="./app.js"></script>
 </body>
