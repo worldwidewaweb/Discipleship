@@ -807,4 +807,17 @@ sessionLogForm.addEventListener("submit", async (e) => {
   if (!discipleId) return;
 
   try {
-    await
+    await addDoc(collection(db, "sessions"), {
+      discipleId,
+      date: document.getElementById("session-date").value,
+      topic: document.getElementById("session-topic").value.trim(),
+      notes: document.getElementById("session-notes").value.trim(),
+      createdAt: serverTimestamp()
+    });
+    document.getElementById("session-topic").value = "";
+    document.getElementById("session-notes").value = "";
+  } catch (err) {
+    console.error("Error logging session:", err);
+    alert("Failed to save session note.");
+  }
+});
