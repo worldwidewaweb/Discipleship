@@ -3,44 +3,72 @@
   width: 6px;
   height: 6px;
 }
-
 ::-webkit-scrollbar-track {
   background: #f1f5f9;
 }
-
 ::-webkit-scrollbar-thumb {
   background: #cbd5e1;
   border-radius: 9999px;
 }
 
-::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
-}
-
-tbody tr {
-  transition: background-color 0.15s ease-in-out;
-}
-
-tbody tr:hover {
-  background-color: #f8fafc;
-}
-
-/* Notion Card Hover */
+/* Notion Card Styling */
 .notion-card {
-  transition: transform 0.12s ease, box-shadow 0.12s ease;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
 }
-
 .notion-card:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.08);
 }
 
+/* FullCalendar Apple/Google Calendar Polish */
+.fc {
+  font-family: inherit;
+  font-size: 0.85rem;
+}
+.fc .fc-toolbar-title {
+  font-size: 1.15rem !important;
+  font-weight: 700;
+  color: #0f172a;
+}
+.fc .fc-button-primary {
+  background-color: #4f46e5 !important;
+  border-color: #4f46e5 !important;
+  font-size: 0.75rem !important;
+  font-weight: 600 !important;
+  text-transform: capitalize;
+  border-radius: 0.5rem !important;
+}
+.fc .fc-button-primary:hover {
+  background-color: #4338ca !important;
+}
+.fc .fc-button-active {
+  background-color: #312e81 !important;
+}
+.fc-event {
+  border-radius: 6px !important;
+  padding: 2px 5px !important;
+  font-size: 0.75rem !important;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+/* Clean Print / PDF Export for Analytics */
 @media print {
+  .no-print,
   nav,
-  #disciple-form,
-  #search-input,
-  td:last-child,
-  th:last-child {
+  button,
+  select {
     display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  main {
+    max-width: 100% !important;
+    padding: 0 !important;
+  }
+  section {
+    box-shadow: none !important;
   }
 }
