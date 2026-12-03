@@ -93,27 +93,74 @@ let masterListViewMode = "table"; // "table" | "cards"
 let trendChart = null;
 let pieChart = null;
 let calendarInstance = null;
+let hasStartedSync = false;
 
 // Core DOM Refs
 const nameFormatSelect = document.getElementById("name-format");
-const loginBtn = document.getElementById("login-btn");
+const loginGate = document.getElementById("login-gate");
+const appShell = document.getElementById("app-shell");
+const gateLoginBtn = document.getElementById("gate-login-btn");
+const gateLoadingState = document.getElementById("gate-loading-state");
+const loginErrorBox = document.getElementById("login-error-box");
 const logoutBtn = document.getElementById("logout-btn");
-const authBanner = document.getElementById("auth-warning-banner");
+const loginBtn = document.getElementById("login-btn");
 
-// Auth Listeners
-loginBtn.addEventListener("click", () => signInWithPopup(auth, provider));
-logoutBtn.addEventListener("click", () => signOut(auth));
+function showLoginError(message) {
+  if (!loginErrorBox) return;
+  if (!message) {
+    loginErrorBox.classList.add("hidden");
+    loginErrorBox.textContent = "";
+    return;
+  }
+  loginErrorBox.textContent = message;
+  loginErrorBox.classList.remove("hidden");
+}
+
+async function handleGoogleSignIn() {
+  showLoginError("");
+  if (gateLoginBtn) gateLoginBtn.disabled = true;
+  if (gateLoadingState) gateLoadingState.classList.remove("hidden");
+
+  try {
+    await signInWithPopup(auth, provider);
+  } catch (err) {
+    console.error("Login error:", err);
+    if (err.code !== "auth/popup-closed-by-user") {
+      showLoginError(err.message || "Sign-in failed. Please try again.");
+    }
+  } finally {
+    if (gateLoginBtn) gateLoginBtn.disabled = false;
+    if (gateLoadingState) gateLoadingState.classList.add("hidden");
+  }
+}
+
+if (gateLoginBtn) gateLoginBtn.addEventListener("click", handleGoogleSignIn);
+if (loginBtn) loginBtn.addEventListener("click", handleGoogleSignIn);
+
+if (logoutBtn) {
+  logoutBtn.addEventListener("click", async () => {
+    await signOut(auth);
+  });
+}
 
 onAuthStateChanged(auth, (user) => {
   if (user) {
-    loginBtn.classList.add("hidden");
-    logoutBtn.classList.remove("hidden");
-    authBanner.classList.add("hidden");
-    startRealtimeSync();
+    if (loginGate) loginGate.classList.add("hidden");
+    if (appShell) appShell.classList.remove("hidden");
+    if (loginBtn) loginBtn.classList.add("hidden");
+    if (logoutBtn) logoutBtn.classList.remove("hidden");
+
+    if (!hasStartedSync) {
+      hasStartedSync = true;
+      startRealtimeSync();
+    } else {
+      renderCurrentView();
+    }
   } else {
-    loginBtn.classList.remove("hidden");
-    logoutBtn.classList.add("hidden");
-    authBanner.classList.remove("hidden");
+    if (appShell) appShell.classList.add("hidden");
+    if (loginGate) loginGate.classList.remove("hidden");
+    if (loginBtn) loginBtn.classList.remove("hidden");
+    if (logoutBtn) logoutBtn.classList.add("hidden");
   }
 });
 
