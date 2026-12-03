@@ -7,9 +7,12 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Chart.js for Analytics -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <!-- jsPDF & AutoTable for Executive PDF Report Generation -->
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.3/dist/jspdf.plugin.autotable.min.js"></script>
   <!-- FullCalendar for Google/Apple Calendar Experience -->
   <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
-  <link rel="stylesheet" href="./styles.css?v=5" />
+  <link rel="stylesheet" href="./styles.css?v=8" />
 </head>
 <body class="bg-slate-50 text-slate-800 font-sans min-h-screen flex flex-col">
 
@@ -81,7 +84,6 @@
     <!-- TAB 1: DASHBOARD                                             -->
     <!-- ============================================================ -->
     <section id="view-dashboard" class="space-y-6">
-      <!-- Summary of the Analytics -->
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div class="bg-white p-5 rounded-xl shadow-2xs border border-slate-200">
           <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Total Master List</p>
@@ -105,9 +107,7 @@
         </div>
       </div>
 
-      <!-- Two-Column Dashboard Body: Add New Meeting + Recent Meetings -->
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <!-- Add New Discipleship Meeting -->
         <div class="lg:col-span-5 bg-white p-6 rounded-xl shadow-2xs border border-slate-200">
           <h2 class="text-base font-bold text-slate-900 mb-1">Add New Discipleship Meeting</h2>
           <p class="text-xs text-slate-500 mb-4">Log a completed or upcoming meetup—updates Last Meeting & Calendar automatically.</p>
@@ -145,7 +145,6 @@
           </form>
         </div>
 
-        <!-- Recent Discipleship Meetings -->
         <div class="lg:col-span-7 bg-white p-6 rounded-xl shadow-2xs border border-slate-200">
           <div class="flex justify-between items-center mb-4">
             <div>
@@ -167,7 +166,6 @@
     <!-- TAB 2: ANALYTICS (DOWNLOADABLE)                              -->
     <!-- ============================================================ -->
     <section id="view-analytics" class="hidden space-y-6">
-      <!-- Analytics Controls & Download Bar -->
       <div class="bg-white p-4 rounded-xl shadow-2xs border border-slate-200 flex flex-wrap justify-between items-center gap-4">
         <div class="flex flex-wrap items-center gap-2">
           <span class="text-xs font-bold uppercase tracking-wider text-slate-400 mr-1">Timeframe:</span>
@@ -180,7 +178,6 @@
           </div>
         </div>
 
-        <!-- Download Buttons -->
         <div class="flex flex-wrap items-center gap-2 no-print">
           <button id="export-analytics-pdf" class="bg-rose-600 hover:bg-rose-700 text-white px-3.5 py-1.5 rounded-lg text-xs font-semibold transition">
             ⬇ Download PDF
@@ -194,12 +191,11 @@
         </div>
       </div>
 
-      <!-- Period Summary Banner -->
       <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-2xs">
           <p class="text-xs text-slate-500 uppercase font-semibold">Meetings in Selected Period</p>
           <p id="ana-period-count" class="text-3xl font-bold text-indigo-600 mt-1">0</p>
-          <p id="ana-period-label" class="text-xs text-slate-400 mt-1">Current Month</p>
+          <p id="ana-period-label" class="text-xs text-slate-400 mt-1">Last 30 Days</p>
         </div>
         <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-2xs">
           <p class="text-xs text-slate-500 uppercase font-semibold">Active Participation Rate</p>
@@ -213,7 +209,6 @@
         </div>
       </div>
 
-      <!-- Charts Row -->
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div class="lg:col-span-2 bg-white p-5 rounded-xl border border-slate-200 shadow-2xs">
           <h3 class="text-sm font-bold text-slate-800 mb-3">Discipleship Meetings Trend</h3>
@@ -229,9 +224,7 @@
         </div>
       </div>
 
-      <!-- Top 10 Leaderboards -->
       <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <!-- Most Active Discipler (Top 10) -->
         <div class="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
           <div class="px-5 py-4 border-b border-slate-200 bg-slate-50 flex justify-between items-center">
             <h3 class="text-sm font-bold text-slate-900">🏆 Most Active Disciplers (Top 10)</h3>
@@ -240,7 +233,6 @@
           <div id="top-disciplers-list" class="divide-y divide-slate-100"></div>
         </div>
 
-        <!-- Most Active Disciples (Top 10) -->
         <div class="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
           <div class="px-5 py-4 border-b border-slate-200 bg-slate-50 flex justify-between items-center">
             <h3 class="text-sm font-bold text-slate-900">🌟 Most Active Disciples (Top 10)</h3>
@@ -255,7 +247,6 @@
     <!-- TAB 3: MASTER LIST (TABLE + NOTION CARDS, FULLY EDITABLE)    -->
     <!-- ============================================================ -->
     <section id="view-masterlist" class="hidden space-y-6">
-      <!-- Add Member Form -->
       <div class="bg-white p-5 rounded-xl shadow-2xs border border-slate-200">
         <h2 class="text-sm font-bold text-slate-800 mb-3">Add New Member to Master List</h2>
         <form id="member-add-form" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-2.5">
@@ -280,10 +271,8 @@
         </form>
       </div>
 
-      <!-- Master List Toolbar (Table vs Notion Cards + Filters) -->
       <div class="bg-white p-4 rounded-xl shadow-2xs border border-slate-200 flex flex-wrap justify-between items-center gap-3">
         <div class="flex flex-wrap items-center gap-3">
-          <!-- Table vs Notion Card Switcher -->
           <div class="inline-flex bg-slate-100 p-1 rounded-lg">
             <button id="ml-view-table" class="px-3 py-1.5 rounded-md text-xs font-semibold bg-white text-indigo-700 shadow-2xs">
               📋 Table View
@@ -311,7 +300,6 @@
         <input type="text" id="ml-search-input" placeholder="Search name, nickname, or discipler..." class="border border-slate-300 px-3 py-1.5 rounded-lg text-xs w-72" />
       </div>
 
-      <!-- Master List Table View (Inline Editable) -->
       <div id="ml-table-container" class="bg-white rounded-xl shadow-2xs border border-slate-200 overflow-hidden">
         <div class="overflow-x-auto">
           <table class="w-full text-left border-collapse">
@@ -330,12 +318,11 @@
         </div>
       </div>
 
-      <!-- Master List Notion Cards View -->
       <div id="ml-cards-container" class="hidden grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-start"></div>
     </section>
 
     <!-- ============================================================ -->
-    <!-- TAB 4: CALENDAR OF MEETINGS (GOOGLE / APPLE CALENDAR STYLE)  -->
+    <!-- TAB 4: CALENDAR OF MEETINGS (INDIGO & SLATE COHESIVE THEME)  -->
     <!-- ============================================================ -->
     <section id="view-calendar" class="hidden space-y-4">
       <div class="bg-white p-4 rounded-xl shadow-2xs border border-slate-200 flex flex-wrap justify-between items-center gap-3">
@@ -343,12 +330,20 @@
           <h2 class="text-base font-bold text-slate-900">Calendar of Discipleship Meetings</h2>
           <p class="text-xs text-slate-500">Click any date or drag across hours to schedule a meetup. Drag events to reschedule.</p>
         </div>
-        <button id="cal-new-event-btn" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-xs font-semibold shadow-2xs">
-          + New Discipleship Event
-        </button>
+        <div class="flex flex-wrap items-center gap-4">
+          <div class="hidden sm:flex items-center gap-3 text-[11px] text-slate-600 font-medium bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-200/80">
+            <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-purple-600"></span>DMD</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-indigo-600"></span>Discipler</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-sky-600"></span>Disciple</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-teal-600"></span>Kids</span>
+          </div>
+          <button id="cal-new-event-btn" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-xs font-semibold shadow-2xs transition">
+            + New Discipleship Event
+          </button>
+        </div>
       </div>
 
-      <div class="bg-white p-4 rounded-xl shadow-2xs border border-slate-200">
+      <div class="bg-white p-5 rounded-xl shadow-2xs border border-slate-200">
         <div id="fullcalendar-el"></div>
       </div>
     </section>
@@ -469,7 +464,6 @@
         </div>
       </form>
 
-      <!-- Session History inside Drawer -->
       <div class="border-t border-slate-200 pt-5">
         <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">Discipleship Meeting History</h4>
         <div id="drawer-sessions-list" class="space-y-2.5"></div>
@@ -477,6 +471,6 @@
     </div>
   </aside>
 
-  <script type="module" src="./app.js?v=5"></script>
+  <script type="module" src="./app.js?v=8"></script>
 </body>
 </html>
