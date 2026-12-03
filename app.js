@@ -126,19 +126,21 @@ function formatDisplayName(d) {
   }
 }
 
-// Single Source of Truth: Pulls the latest meeting date directly from Calendar `sessions`
+// Single Source of Truth: Latest meeting date strictly from Calendar `sessions`
 function getEffectiveLastMeeting(member) {
   const memberSessions = allSessions
     .filter(s => s.discipleId === member.id && s.date)
     .map(s => s.date)
     .sort((a, b) => b.localeCompare(a));
 
-  return memberSessions[0] || member.lastMeeting || "";
+  return memberSessions[0] || "";
 }
 
-// Exact Notion `dateBetween(now(), Recent Meetings, "months")` + human-readable duration
+// Human-readable elapsed duration + 3-month threshold check
 function getTimeSinceLastMeet(dateStr) {
-  if (!dateStr) return { months: null, text: "No meetings yet", isAutoInactive: false };
+  if (!dateStr) {
+    return { months: null, text: "No meetings yet", isInactive: true };
+  }
 
   const [y, m, d] = dateStr.split("-").map(Number);
   const meetDate = new Date(y, m - 1, d);
@@ -150,7 +152,7 @@ function getTimeSinceLastMeet(dateStr) {
     return {
       months: 0,
       text: diffDays === 1 ? "Tomorrow (Scheduled)" : `In ${diffDays} days`,
-      isAutoInactive: false
+      isInactive: false
     };
   }
 
@@ -183,28 +185,34 @@ function getTimeSinceLastMeet(dateStr) {
   return {
     months: totalMonths,
     text: formatted,
-    isAutoInactive: totalMonths >= 3
+    isInactive: totalMonths >= 3
   };
 }
 
-// Replicates Notion Formula:
-// if(and(Status == "Active", dateBetween(now(), Recent Meetings, "months") >= 3), "Inactive", Status)
+// Global Rule for Whole Master List:
+// - No meetings logged on Calendar -> Inactive
+// - Last meeting >= 3 months ago -> Inactive
+// - Last meeting < 3 months ago (or scheduled ahead) -> Active
 function getComputedActivity(member) {
-  const baseStatus = (member.activity || "").toLowerCase() === "inactive" ? "Inactive" : "Active";
   const lastMeet = getEffectiveLastMeeting(member);
-  const { isAutoInactive } = getTimeSinceLastMeet(lastMeet);
-
-  if (baseStatus === "Active" && isAutoInactive) {
+  if (!lastMeet) {
     return {
       effectiveStatus: "Inactive",
-      baseStatus,
-      reason: "Auto-Inactive (3+ mos since last meet)"
+      reason: "No meetings yet"
     };
   }
+
+  const { isInactive } = getTimeSinceLastMeet(lastMeet);
+  if (isInactive) {
+    return {
+      effectiveStatus: "Inactive",
+      reason: "3+ mos since last meet"
+    };
+  }
+
   return {
-    effectiveStatus: baseStatus,
-    baseStatus,
-    reason: baseStatus === "Inactive" ? "Manual Inactive" : "Active"
+    effectiveStatus: "Active",
+    reason: "Met within 3 mos"
   };
 }
 
@@ -311,7 +319,7 @@ function renderDashboard() {
 
   document.getElementById("dash-stat-total").textContent = total;
   document.getElementById("dash-stat-active").textContent = activeCount;
-  document.getElementById("dash-stat-inactive-sub").textContent = `${inactiveCount} Inactive (3+ mos rule)`;
+  document.getElementById("dash-stat-inactive-sub").textContent = `${inactiveCount} Inactive (no meet / ≥3 mos)`;
   document.getElementById("dash-stat-month-meetings").textContent = monthMeetings.length;
   document.getElementById("dash-stat-total-meetings").textContent = `${allSessions.length} all-time logged`;
   document.getElementById("dash-stat-top-discipler").textContent = topLeaderEntry ? topLeaderEntry[0] : "—";
@@ -688,7 +696,7 @@ function downloadFile(content, filename, mimeType) {
 }
 
 // ============================================================
-// 3. MASTER LIST (CALENDAR-SYNCED + NOTION AUTO-INACTIVE RULE)
+// 3. MASTER LIST (100% CALENDAR-SYNCED STATUS & DATES)
 // ============================================================
 document.getElementById("ml-view-table").addEventListener("click", () => {
   masterListViewMode = "table";
@@ -728,8 +736,6 @@ document.getElementById("member-add-form").addEventListener("submit", async (e) 
     nickname: nickname || firstName,
     discipler: document.getElementById("add-discipler").value.trim(),
     involvement: document.getElementById("add-involvement").value,
-    lastMeeting: "",
-    activity: document.getElementById("add-activity").value,
     updatedAt: serverTimestamp()
   });
   e.target.reset();
@@ -786,7 +792,7 @@ function renderMasterList() {
             </div>
           </td>
           <td class="p-3.5">
-            <span class="text-xs ${sinceInfo.isAutoInactive ? 'text-amber-700 font-medium' : 'text-slate-500'}">
+            <span class="text-xs ${sinceInfo.isInactive ? 'text-amber-700 font-medium' : 'text-slate-500'}">
               ${sinceInfo.text}
             </span>
           </td>
@@ -795,7 +801,7 @@ function renderMasterList() {
               <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${effectiveStatus === 'Active' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-600 border border-slate-300'}">
                 ${effectiveStatus}
               </span>
-              ${reason === "Auto-Inactive (3+ mos since last meet)" ? `<span class="text-[10px] text-amber-600">3+ mos inactive</span>` : ""}
+              <span class="text-[10px] text-slate-400">${reason}</span>
             </div>
           </td>
           <td class="p-3.5 text-right space-x-2">
@@ -1071,7 +1077,7 @@ function openMemberDrawer(id) {
   const { first, last, nick } = getParsedNames(m);
   const lastMeet = getEffectiveLastMeeting(m);
   const sinceInfo = getTimeSinceLastMeet(lastMeet);
-  const { baseStatus } = getComputedActivity(m);
+  const { effectiveStatus, reason } = getComputedActivity(m);
 
   document.getElementById("drawer-id").value = m.id;
   document.getElementById("drawer-nickname").value = nick;
@@ -1081,7 +1087,13 @@ function openMemberDrawer(id) {
   document.getElementById("drawer-involvement").value = m.involvement || "Disciple";
   document.getElementById("drawer-recentMeeting-display").textContent = formatReadableDate(lastMeet);
   document.getElementById("drawer-daysSince-display").textContent = sinceInfo.text;
-  document.getElementById("drawer-activity").value = baseStatus;
+
+  const statusBadge = document.getElementById("drawer-status-badge");
+  statusBadge.textContent = effectiveStatus;
+  statusBadge.className = effectiveStatus === "Active"
+    ? "px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200"
+    : "px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-300";
+  document.getElementById("drawer-status-reason").textContent = reason;
 
   const memberLogs = allSessions
     .filter(s => s.discipleId === id)
@@ -1097,7 +1109,7 @@ function openMemberDrawer(id) {
         ${l.notes ? `<p class="text-slate-600 mt-1">${l.notes}</p>` : ""}
       </div>
     `).join("")
-    : `<p class="text-xs text-slate-400 italic">No meetings logged on the Calendar for this member yet.</p>`;
+    : `<p class="text-xs text-slate-400 italic">No meetings logged on the Calendar yet — status is Inactive.</p>`;
 
   drawerBackdrop.classList.remove("hidden");
   drawer.classList.remove("translate-x-full");
@@ -1126,7 +1138,6 @@ document.getElementById("drawer-edit-form").addEventListener("submit", async (e)
     nickname: nickname || firstName,
     discipler: document.getElementById("drawer-discipler").value.trim(),
     involvement: document.getElementById("drawer-involvement").value,
-    activity: document.getElementById("drawer-activity").value,
     updatedAt: serverTimestamp()
   });
   closeMemberDrawer();
@@ -1179,8 +1190,6 @@ document.getElementById("csv-upload").addEventListener("change", (e) => {
       if (!fullName) continue;
 
       const parsed = getParsedNames({ firstName, lastName, fullName });
-      const rawAct = getCol("activity") || getCol("column 1");
-      const activity = rawAct.toLowerCase() === "inactive" ? "Inactive" : "Active";
 
       batch.set(doc(collection(db, "disciples")), {
         firstName: parsed.first,
@@ -1189,8 +1198,6 @@ document.getElementById("csv-upload").addEventListener("change", (e) => {
         nickname: getCol("nickname") || parsed.first,
         discipler: getCol("discipler") || "Unassigned",
         involvement: getCol("involvement") || "Disciple",
-        lastMeeting: "",
-        activity,
         updatedAt: serverTimestamp()
       });
       count++;
