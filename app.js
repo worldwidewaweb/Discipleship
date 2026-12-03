@@ -253,8 +253,15 @@ function formatLessonTopic(session) {
   return lesson || topic || "Discipleship Meetup";
 }
 
+function getMeetingTypeBadge(meetingType) {
+  if (meetingType === "group") {
+    return `<span class="text-[10px] font-bold uppercase tracking-wider bg-indigo-50 text-indigo-700 border border-indigo-200 px-1.5 py-0.5 rounded">Group</span>`;
+  }
+  return `<span class="text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-600 border border-slate-200 px-1.5 py-0.5 rounded">1-on-1</span>`;
+}
+
 // ============================================================
-// DISCIPLE NICKNAME AUTOCOMPLETE (SEARCH & SUGGEST)
+// 1-ON-1 DISCIPLE NICKNAME AUTOCOMPLETE (SEARCH & SUGGEST)
 // ============================================================
 function setupDiscipleAutocomplete({ searchInputId, hiddenIdInputId, disciplerInputId, suggestionsBoxId }) {
   const searchInput = document.getElementById(searchInputId);
@@ -344,6 +351,165 @@ function setupDiscipleAutocomplete({ searchInputId, hiddenIdInputId, disciplerIn
   };
 }
 
+// ============================================================
+// GROUP DISCIPLESHIP: DISCIPLER PICKER & DISCIPLES CHECKLIST
+// ============================================================
+function setupGroupDisciplerWorkflow({
+  searchInputId,
+  hiddenValueId,
+  suggestionsBoxId,
+  checklistBoxId,
+  countSpanId,
+  selectAllBtnId,
+  clearAllBtnId
+}) {
+  const searchInput = document.getElementById(searchInputId);
+  const hiddenValue = document.getElementById(hiddenValueId);
+  const suggestionsBox = document.getElementById(suggestionsBoxId);
+  const checklistBox = document.getElementById(checklistBoxId);
+  const countSpan = document.getElementById(countSpanId);
+  const selectAllBtn = document.getElementById(selectAllBtnId);
+  const clearAllBtn = document.getElementById(clearAllBtnId);
+
+  function getUniqueDisciplers() {
+    const map = new Map();
+    allDisciples.forEach(d => {
+      const leader = (d.discipler || "").trim();
+      if (!leader || leader.toLowerCase() === "unassigned") return;
+      map.set(leader, (map.get(leader) || 0) + 1);
+    });
+    return Array.from(map.entries())
+      .map(([name, discipleCount]) => ({ name, discipleCount }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  function updateSelectedCount() {
+    const checked = checklistBox.querySelectorAll("input[type='checkbox']:checked").length;
+    countSpan.textContent = `(${checked} selected)`;
+  }
+
+  function renderChecklistForDiscipler(disciplerName) {
+    if (!disciplerName) {
+      checklistBox.innerHTML = `<p class="text-xs text-slate-400 py-3 text-center">Select a discipler above to load their disciples.</p>`;
+      selectAllBtn.classList.add("hidden");
+      clearAllBtn.classList.add("hidden");
+      updateSelectedCount();
+      return;
+    }
+
+    const groupDisciples = allDisciples
+      .filter(d => (d.discipler || "").trim().toLowerCase() === disciplerName.trim().toLowerCase())
+      .sort((a, b) => {
+        const nickA = (a.nickname || a.firstName || "").toLowerCase();
+        const nickB = (b.nickname || b.firstName || "").toLowerCase();
+        return nickA.localeCompare(nickB);
+      });
+
+    if (groupDisciples.length === 0) {
+      checklistBox.innerHTML = `<p class="text-xs text-slate-400 py-3 text-center">No disciples assigned to ${disciplerName} yet.</p>`;
+      selectAllBtn.classList.add("hidden");
+      clearAllBtn.classList.add("hidden");
+      updateSelectedCount();
+      return;
+    }
+
+    selectAllBtn.classList.remove("hidden");
+    clearAllBtn.classList.remove("hidden");
+
+    checklistBox.innerHTML = groupDisciples.map(m => {
+      const { first, last, nick } = getParsedNames(m);
+      const displayNick = nick || first;
+      const fullName = `${first} ${last}`.trim();
+      return `
+        <label class="checklist-row flex items-center justify-between gap-2.5 p-2 rounded-lg border border-slate-200/80 bg-white/80 cursor-pointer select-none">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <input type="checkbox" value="${m.id}" class="w-4 h-4 rounded border-slate-300 text-slate-900 focus:ring-amber-400 accent-slate-900 cursor-pointer" />
+            <div class="truncate">
+              <span class="text-xs font-bold text-slate-900">${displayNick}</span>
+              <span class="text-[11px] text-slate-400 ml-1">(${fullName})</span>
+            </div>
+          </div>
+          <span class="text-[10px] font-medium text-slate-500 bg-slate-100 px-2 py-0.5 rounded shrink-0">${m.involvement || "Disciple"}</span>
+        </label>
+      `;
+    }).join("");
+
+    updateSelectedCount();
+  }
+
+  function selectDiscipler(name) {
+    hiddenValue.value = name;
+    searchInput.value = name;
+    suggestionsBox.classList.add("hidden");
+    renderChecklistForDiscipler(name);
+  }
+
+  function renderDisciplerSuggestions(queryText = "") {
+    const q = queryText.trim().toLowerCase();
+    const matches = getUniqueDisciplers().filter(item =>
+      item.name.toLowerCase().includes(q)
+    );
+
+    if (matches.length === 0) {
+      suggestionsBox.innerHTML = `<div class="px-3.5 py-2.5 text-xs text-slate-400">No matching discipler found.</div>`;
+    } else {
+      suggestionsBox.innerHTML = matches.map(item => `
+        <button type="button" data-pick-discipler="${item.name}" class="w-full text-left px-3.5 py-2 hover:bg-amber-50/70 transition flex items-center justify-between gap-2">
+          <span class="font-bold text-xs text-slate-900">${item.name}</span>
+          <span class="text-[10px] font-semibold text-slate-600 bg-slate-100 px-2 py-0.5 rounded">${item.discipleCount} ${item.discipleCount === 1 ? "disciple" : "disciples"}</span>
+        </button>
+      `).join("");
+    }
+    suggestionsBox.classList.remove("hidden");
+  }
+
+  searchInput.addEventListener("focus", () => renderDisciplerSuggestions(searchInput.value));
+  searchInput.addEventListener("input", () => {
+    hiddenValue.value = "";
+    renderDisciplerSuggestions(searchInput.value);
+    renderChecklistForDiscipler("");
+  });
+
+  suggestionsBox.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-pick-discipler]");
+    if (!btn) return;
+    selectDiscipler(btn.dataset.pickDiscipler);
+  });
+
+  checklistBox.addEventListener("change", updateSelectedCount);
+
+  selectAllBtn.addEventListener("click", () => {
+    checklistBox.querySelectorAll("input[type='checkbox']").forEach(cb => { cb.checked = true; });
+    updateSelectedCount();
+  });
+
+  clearAllBtn.addEventListener("click", () => {
+    checklistBox.querySelectorAll("input[type='checkbox']").forEach(cb => { cb.checked = false; });
+    updateSelectedCount();
+  });
+
+  document.addEventListener("click", (e) => {
+    if (!searchInput.contains(e.target) && !suggestionsBox.contains(e.target)) {
+      suggestionsBox.classList.add("hidden");
+    }
+  });
+
+  return {
+    getSelectedDiscipleIds() {
+      return Array.from(checklistBox.querySelectorAll("input[type='checkbox']:checked")).map(cb => cb.value);
+    },
+    getDisciplerName() {
+      return hiddenValue.value.trim();
+    },
+    reset() {
+      hiddenValue.value = "";
+      searchInput.value = "";
+      renderChecklistForDiscipler("");
+    }
+  };
+}
+
+// Initialize Dashboard Pickers
 const dashDisciplePicker = setupDiscipleAutocomplete({
   searchInputId: "dash-disciple-search",
   hiddenIdInputId: "dash-meeting-disciple",
@@ -351,11 +517,82 @@ const dashDisciplePicker = setupDiscipleAutocomplete({
   suggestionsBoxId: "dash-disciple-suggestions"
 });
 
+const dashGroupPicker = setupGroupDisciplerWorkflow({
+  searchInputId: "dash-group-discipler-search",
+  hiddenValueId: "dash-group-discipler-value",
+  suggestionsBoxId: "dash-group-discipler-suggestions",
+  checklistBoxId: "dash-group-checklist",
+  countSpanId: "dash-group-selected-count",
+  selectAllBtnId: "dash-group-select-all",
+  clearAllBtnId: "dash-group-clear-all"
+});
+
+// Initialize Calendar Modal Pickers
 const modalDisciplePicker = setupDiscipleAutocomplete({
   searchInputId: "ev-disciple-search",
   hiddenIdInputId: "ev-disciple",
   disciplerInputId: "ev-discipler",
   suggestionsBoxId: "ev-disciple-suggestions"
+});
+
+const modalGroupPicker = setupGroupDisciplerWorkflow({
+  searchInputId: "ev-group-discipler-search",
+  hiddenValueId: "ev-group-discipler-value",
+  suggestionsBoxId: "ev-group-discipler-suggestions",
+  checklistBoxId: "ev-group-checklist",
+  countSpanId: "ev-group-selected-count",
+  selectAllBtnId: "ev-group-select-all",
+  clearAllBtnId: "ev-group-clear-all"
+});
+
+// ============================================================
+// MEETUP FORMAT TOGGLE HANDLERS (DASHBOARD & MODAL)
+// ============================================================
+function setDashMeetingType(type) {
+  document.getElementById("dash-meeting-type").value = type;
+  const isOneOnOne = type === "one-on-one";
+
+  document.getElementById("dash-one-on-one-section").classList.toggle("hidden", !isOneOnOne);
+  document.getElementById("dash-group-section").classList.toggle("hidden", isOneOnOne);
+
+  document.querySelectorAll(".dash-type-btn").forEach(btn => {
+    const active = btn.dataset.dashType === type;
+    btn.className = active
+      ? "dash-type-btn py-2 px-3 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-2xs inline-flex items-center justify-center gap-1.5 transition"
+      : "dash-type-btn py-2 px-3 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 inline-flex items-center justify-center gap-1.5 transition";
+  });
+
+  document.querySelector("#dash-submit-btn span").textContent = isOneOnOne
+    ? "Save One-on-One Meeting"
+    : "Save Group Discipleship Attendance";
+}
+
+document.querySelectorAll(".dash-type-btn").forEach(btn => {
+  btn.addEventListener("click", () => setDashMeetingType(btn.dataset.dashType));
+});
+
+function setModalMeetingType(type) {
+  document.getElementById("ev-meeting-type").value = type;
+  const isOneOnOne = type === "one-on-one";
+
+  document.getElementById("ev-one-on-one-section").classList.toggle("hidden", !isOneOnOne);
+  document.getElementById("ev-group-section").classList.toggle("hidden", isOneOnOne);
+
+  document.querySelectorAll(".ev-type-btn").forEach(btn => {
+    const active = btn.dataset.evType === type;
+    btn.className = active
+      ? "ev-type-btn py-2 px-3 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-2xs inline-flex items-center justify-center gap-1.5 transition"
+      : "ev-type-btn py-2 px-3 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 inline-flex items-center justify-center gap-1.5 transition";
+  });
+
+  const isEditing = Boolean(document.getElementById("ev-id").value);
+  document.getElementById("ev-submit-btn").textContent = isEditing
+    ? "Save Changes"
+    : (isOneOnOne ? "Save Event" : "Save Group Attendance");
+}
+
+document.querySelectorAll(".ev-type-btn").forEach(btn => {
+  btn.addEventListener("click", () => setModalMeetingType(btn.dataset.evType));
 });
 
 // ============================================================
@@ -389,22 +626,54 @@ document.getElementById("dash-meeting-form").addEventListener("submit", async (e
   e.preventDefault();
   if (!auth.currentUser) return alert("Please sign in first.");
 
-  const discipleId = document.getElementById("dash-meeting-disciple").value;
-  if (!discipleId) return alert("Please select a disciple from the nickname suggestions.");
-
+  const meetingType = document.getElementById("dash-meeting-type").value;
   const date = document.getElementById("dash-meeting-date").value;
   const lesson = document.getElementById("dash-meeting-lesson").value.trim();
   const topic = document.getElementById("dash-meeting-topic").value.trim();
 
   try {
-    await addDoc(collection(db, "sessions"), {
-      discipleId,
-      date,
-      lesson,
-      topic,
-      createdAt: serverTimestamp()
-    });
-    dashDisciplePicker.setById("");
+    if (meetingType === "one-on-one") {
+      const discipleId = document.getElementById("dash-meeting-disciple").value;
+      if (!discipleId) return alert("Please select a disciple from the nickname suggestions.");
+
+      await addDoc(collection(db, "sessions"), {
+        discipleId,
+        meetingType: "one-on-one",
+        date,
+        lesson,
+        topic,
+        createdAt: serverTimestamp()
+      });
+
+      dashDisciplePicker.setById("");
+    } else {
+      const disciplerName = dashGroupPicker.getDisciplerName();
+      if (!disciplerName) return alert("Please select a discipler from the suggestions.");
+
+      const selectedIds = dashGroupPicker.getSelectedDiscipleIds();
+      if (selectedIds.length === 0) return alert("Please check at least one disciple who attended the group discipleship.");
+
+      const batch = writeBatch(db);
+      const groupBatchId = `grp_${Date.now()}`;
+
+      selectedIds.forEach(discipleId => {
+        const ref = doc(collection(db, "sessions"));
+        batch.set(ref, {
+          discipleId,
+          disciplerName,
+          meetingType: "group",
+          groupBatchId,
+          date,
+          lesson,
+          topic,
+          createdAt: serverTimestamp()
+        });
+      });
+
+      await batch.commit();
+      dashGroupPicker.reset();
+    }
+
     document.getElementById("dash-meeting-lesson").value = "";
     document.getElementById("dash-meeting-topic").value = "";
   } catch (err) {
@@ -435,7 +704,7 @@ function renderDashboard() {
   const disciplerCounts = {};
   monthMeetings.forEach(s => {
     const member = allDisciples.find(d => d.id === s.discipleId);
-    const leader = member?.discipler || "Unassigned";
+    const leader = member?.discipler || s.disciplerName || "Unassigned";
     disciplerCounts[leader] = (disciplerCounts[leader] || 0) + 1;
   });
   const topLeaderEntry = Object.entries(disciplerCounts).sort((a, b) => b[1] - a[1])[0];
@@ -466,7 +735,8 @@ function renderDashboard() {
         <div>
           <div class="flex flex-wrap items-center gap-2">
             <span class="font-semibold text-sm text-slate-900">${primary}</span>
-            <span class="text-[11px] bg-slate-100 text-slate-700 px-2 py-0.5 rounded font-medium">Discipler: ${member?.discipler || "—"}</span>
+            ${getMeetingTypeBadge(s.meetingType)}
+            <span class="text-[11px] bg-slate-100 text-slate-700 px-2 py-0.5 rounded font-medium">Discipler: ${member?.discipler || s.disciplerName || "—"}</span>
           </div>
           <div class="flex flex-wrap items-center gap-1.5 mt-1">
             ${s.lesson ? `<span class="text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200/80 px-2 py-0.5 rounded">${s.lesson}</span>` : ""}
@@ -516,7 +786,7 @@ function getAnalyticsSnapshot() {
   const disciplerMap = {};
   periodSessions.forEach(s => {
     const m = allDisciples.find(d => d.id === s.discipleId);
-    const leader = m?.discipler || "Unassigned";
+    const leader = m?.discipler || s.disciplerName || "Unassigned";
     disciplerMap[leader] = (disciplerMap[leader] || 0) + 1;
   });
   const topDisciplers = Object.entries(disciplerMap)
@@ -629,7 +899,6 @@ function renderCharts(periodSessions) {
   });
 }
 
-// Helper to embed Church Logo in PDF
 function getLogoDataUrl() {
   const img = document.getElementById("church-logo-img");
   if (!img || !img.complete || img.naturalWidth === 0) return null;
@@ -645,7 +914,6 @@ function getLogoDataUrl() {
   }
 }
 
-// Executive Multi-Page PDF Download
 document.getElementById("export-analytics-pdf").addEventListener("click", () => {
   const { jsPDF } = window.jspdf;
   const docPdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
@@ -658,7 +926,6 @@ document.getElementById("export-analytics-pdf").addEventListener("click", () => 
     year: "numeric", month: "long", day: "numeric"
   });
 
-  // Navy & Gold Header Banner
   docPdf.setFillColor(15, 23, 42);
   docPdf.rect(0, 0, pageWidth, 36, "F");
   docPdf.setFillColor(245, 184, 26);
@@ -790,23 +1057,24 @@ document.getElementById("export-analytics-pdf").addEventListener("click", () => 
   docPdf.autoTable({
     startY: nextY + 3,
     margin: { left: margin, right: margin },
-    head: [["Date", "Disciple", "Discipler", "Lesson", "Topic"]],
+    head: [["Date", "Format", "Disciple", "Discipler", "Lesson", "Topic"]],
     body: sortedSessions.length
       ? sortedSessions.map(s => {
           const m = allDisciples.find(d => d.id === s.discipleId);
           return [
             s.date || "—",
+            s.meetingType === "group" ? "Group" : "1-on-1",
             formatDisplayName(m).primary,
-            m?.discipler || "—",
+            m?.discipler || s.disciplerName || "—",
             s.lesson || "—",
             s.topic || "—"
           ];
         })
-      : [["—", "No meetings logged in this timeframe", "—", "—", "—"]],
+      : [["—", "—", "No meetings logged in this timeframe", "—", "—", "—"]],
     theme: "grid",
     headStyles: { fillColor: [30, 41, 59], textColor: 255, fontSize: 8, fontStyle: "bold" },
-    bodyStyles: { fontSize: 8, textColor: [51, 65, 85] },
-    columnStyles: { 0: { cellWidth: 24 }, 1: { cellWidth: 38 }, 2: { cellWidth: 30 } }
+    bodyStyles: { fontSize: 7.8, textColor: [51, 65, 85] },
+    columnStyles: { 0: { cellWidth: 22 }, 1: { cellWidth: 16 }, 2: { cellWidth: 34 }, 3: { cellWidth: 28 } }
   });
 
   const totalPages = docPdf.internal.getNumberOfPages();
@@ -1056,10 +1324,11 @@ function renderCalendar() {
     .map(s => {
       const member = allDisciples.find(d => d.id === s.discipleId);
       const { primary } = formatDisplayName(member);
+      const typeTag = s.meetingType === "group" ? "[Group] " : "";
 
       return {
         id: s.id,
-        title: `${primary} — ${formatLessonTopic(s)}`,
+        title: `${typeTag}${primary} — ${formatLessonTopic(s)}`,
         start: s.date,
         allDay: true,
         extendedProps: {
@@ -1096,10 +1365,13 @@ function renderCalendar() {
       eventContent: (arg) => {
         const props = arg.event.extendedProps;
         const theme = getRoleEventTheme(props.involvement);
+        const groupPrefix = props.meetingType === "group"
+          ? `<span class="text-[9px] font-extrabold uppercase tracking-wider px-1 rounded bg-white/80 mr-1">GRP</span>`
+          : "";
         const wrapper = document.createElement("div");
         wrapper.className = `w-full px-2 py-1 rounded-md text-[11px] leading-tight transition cursor-pointer shadow-2xs truncate ${theme.pillClass}`;
         wrapper.innerHTML = `
-          <div class="font-bold truncate">${props.memberName}</div>
+          <div class="font-bold truncate">${groupPrefix}${props.memberName}</div>
           <div class="text-[10px] opacity-80 truncate">${props.lessonTopicText}</div>
         `;
         return { domNodes: [wrapper] };
@@ -1134,14 +1406,22 @@ const eventModal = document.getElementById("event-modal");
 const deleteEventBtn = document.getElementById("delete-event-btn");
 
 function openEventModal(ev = {}) {
+  const isEditing = Boolean(ev.id);
   document.getElementById("ev-id").value = ev.id || "";
-  document.getElementById("event-modal-title").textContent = ev.id ? "Edit Discipleship Meetup" : "Schedule Discipleship Meetup";
+  document.getElementById("event-modal-title").textContent = isEditing ? "Edit Discipleship Meetup" : "Schedule Discipleship Meetup";
+
+  // Show format toggle on create; lock to 1-on-1 record view when editing a specific session
+  document.getElementById("ev-type-wrapper").classList.toggle("hidden", isEditing);
+  setModalMeetingType("one-on-one");
+
   modalDisciplePicker.setById(ev.discipleId || "");
+  modalGroupPicker.reset();
+
   document.getElementById("ev-date").value = ev.date || new Date().toISOString().split("T")[0];
   document.getElementById("ev-lesson").value = ev.lesson || "";
   document.getElementById("ev-topic").value = ev.topic || "";
 
-  deleteEventBtn.classList.toggle("hidden", !ev.id);
+  deleteEventBtn.classList.toggle("hidden", !isEditing);
   eventModal.classList.remove("hidden");
 }
 
@@ -1161,21 +1441,58 @@ document.getElementById("event-modal-form").addEventListener("submit", async (e)
   if (!auth.currentUser) return alert("Please sign in first.");
 
   const id = document.getElementById("ev-id").value;
-  const discipleId = document.getElementById("ev-disciple").value;
-  if (!discipleId) return alert("Please select a disciple from the nickname suggestions.");
-
-  const payload = {
-    discipleId,
-    date: document.getElementById("ev-date").value,
-    lesson: document.getElementById("ev-lesson").value.trim(),
-    topic: document.getElementById("ev-topic").value.trim()
-  };
+  const meetingType = document.getElementById("ev-meeting-type").value;
+  const date = document.getElementById("ev-date").value;
+  const lesson = document.getElementById("ev-lesson").value.trim();
+  const topic = document.getElementById("ev-topic").value.trim();
 
   if (id) {
-    await updateDoc(doc(db, "sessions", id), payload);
+    const discipleId = document.getElementById("ev-disciple").value;
+    if (!discipleId) return alert("Please select a disciple from the nickname suggestions.");
+    await updateDoc(doc(db, "sessions", id), {
+      discipleId,
+      date,
+      lesson,
+      topic
+    });
+  } else if (meetingType === "one-on-one") {
+    const discipleId = document.getElementById("ev-disciple").value;
+    if (!discipleId) return alert("Please select a disciple from the nickname suggestions.");
+    await addDoc(collection(db, "sessions"), {
+      discipleId,
+      meetingType: "one-on-one",
+      date,
+      lesson,
+      topic,
+      createdAt: serverTimestamp()
+    });
   } else {
-    await addDoc(collection(db, "sessions"), { ...payload, createdAt: serverTimestamp() });
+    const disciplerName = modalGroupPicker.getDisciplerName();
+    if (!disciplerName) return alert("Please select a discipler from the suggestions.");
+
+    const selectedIds = modalGroupPicker.getSelectedDiscipleIds();
+    if (selectedIds.length === 0) return alert("Please check at least one disciple who attended.");
+
+    const batch = writeBatch(db);
+    const groupBatchId = `grp_${Date.now()}`;
+
+    selectedIds.forEach(discipleId => {
+      const ref = doc(collection(db, "sessions"));
+      batch.set(ref, {
+        discipleId,
+        disciplerName,
+        meetingType: "group",
+        groupBatchId,
+        date,
+        lesson,
+        topic,
+        createdAt: serverTimestamp()
+      });
+    });
+
+    await batch.commit();
   }
+
   closeEventModal();
 });
 
@@ -1239,7 +1556,10 @@ function openMemberEditModal(id) {
     ? memberLogs.map(l => `
       <div class="p-3 rounded-lg border border-slate-200 bg-slate-50/70 text-xs flex justify-between items-start gap-2">
         <div>
-          <span class="font-bold text-slate-900">${l.lesson || "Lesson"}</span>
+          <div class="flex items-center gap-1.5">
+            <span class="font-bold text-slate-900">${l.lesson || "Lesson"}</span>
+            ${getMeetingTypeBadge(l.meetingType)}
+          </div>
           ${l.topic ? `<p class="text-slate-600 mt-0.5">${l.topic}</p>` : ""}
         </div>
         <span class="text-slate-700 font-semibold shrink-0">${formatReadableDate(l.date)}</span>
