@@ -90,7 +90,6 @@ let activeTab = "dashboard";
 let analyticsPeriod = "monthly";
 let masterListViewMode = "table";
 let trendChart = null;
-let pieChart = null;
 let calendarInstance = null;
 let hasStartedSync = false;
 
@@ -906,17 +905,148 @@ document.querySelectorAll(".period-btn").forEach(btn => {
   });
 });
 
+function toLocalIsoDate(dateObj) {
+  const y = dateObj.getFullYear();
+  const m = String(dateObj.getMonth() + 1).padStart(2, "0");
+  const d = String(dateObj.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
 function getPeriodCutoffDate(period) {
   const now = new Date();
   const d = new Date(now);
   switch (period) {
-    case "weekly": d.setDate(now.getDate() - 7); return { cutoff: d.toISOString().split("T")[0], label: "Last 7 Days" };
-    case "monthly": d.setMonth(now.getMonth() - 1); return { cutoff: d.toISOString().split("T")[0], label: "Last 30 Days" };
-    case "quarterly": d.setMonth(now.getMonth() - 3); return { cutoff: d.toISOString().split("T")[0], label: "Last 3 Months (Quarter)" };
-    case "halfYear": d.setMonth(now.getMonth() - 6); return { cutoff: d.toISOString().split("T")[0], label: "Last 6 Months (Half Year)" };
+    case "weekly": d.setDate(now.getDate() - 7); return { cutoff: toLocalIsoDate(d), label: "Last 7 Days" };
+    case "monthly": d.setMonth(now.getMonth() - 1); return { cutoff: toLocalIsoDate(d), label: "Last 30 Days" };
+    case "quarterly": d.setMonth(now.getMonth() - 3); return { cutoff: toLocalIsoDate(d), label: "Last 3 Months (Quarter)" };
+    case "halfYear": d.setMonth(now.getMonth() - 6); return { cutoff: toLocalIsoDate(d), label: "Last 6 Months (Half Year)" };
     case "yearly":
-    default: d.setFullYear(now.getFullYear() - 1); return { cutoff: d.toISOString().split("T")[0], label: "Last 12 Months (Yearly)" };
+    default: d.setFullYear(now.getFullYear() - 1); return { cutoff: toLocalIsoDate(d), label: "Last 12 Months (Yearly)" };
   }
+}
+
+function buildHistoricalBuckets(period) {
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const buckets = [];
+
+  if (period === "weekly") {
+    // Past 8 rolling 7-day weeks; last bar is the active 7-day period
+    for (let i = 7; i >= 0; i--) {
+      const end = new Date(today);
+      end.setDate(today.getDate() - i * 7);
+      const start = new Date(end);
+      start.setDate(end.getDate() - 6);
+
+      const startStr = toLocalIsoDate(start);
+      const endStr = toLocalIsoDate(end);
+      const count = allSessions.filter(s => s.date && s.date >= startStr && s.date <= endStr).length;
+      const shortLabel = start.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+
+      buckets.push({
+        label: i === 0 ? `${shortLabel} (Current)` : shortLabel,
+        count,
+        isSelected: i === 0
+      });
+    }
+    return {
+      title: "Weekly Discipleship History (Last 8 Weeks)",
+      subtitle: "Comparing previous 7-day periods — current 7-day window highlighted in gold",
+      buckets
+    };
+  }
+
+  if (period === "monthly") {
+    // Past 12 calendar months; current month highlighted
+    for (let i = 11; i >= 0; i--) {
+      const d = new Date(today.getFullYear(), today.getMonth() - i, 1);
+      const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+      const count = allSessions.filter(s => (s.date || "").startsWith(ym)).length;
+      const monthName = d.toLocaleDateString("en-US", { month: "short", year: "2-digit" });
+
+      buckets.push({
+        label: monthName,
+        count,
+        isSelected: i === 0
+      });
+    }
+    return {
+      title: "Monthly Discipleship History (Last 12 Months)",
+      subtitle: "Comparing previous months — current month highlighted in gold",
+      buckets
+    };
+  }
+
+  if (period === "quarterly") {
+    // Past 8 calendar quarters; current quarter highlighted
+    const curQ = Math.floor(today.getMonth() / 3);
+    for (let i = 7; i >= 0; i--) {
+      const totalQ = today.getFullYear() * 4 + curQ - i;
+      const year = Math.floor(totalQ / 4);
+      const qIdx = ((totalQ % 4) + 4) % 4;
+      const startMonth = qIdx * 3;
+
+      const startStr = toLocalIsoDate(new Date(year, startMonth, 1));
+      const endStr = toLocalIsoDate(new Date(year, startMonth + 3, 0));
+      const count = allSessions.filter(s => s.date && s.date >= startStr && s.date <= endStr).length;
+
+      buckets.push({
+        label: `Q${qIdx + 1} ${year}`,
+        count,
+        isSelected: i === 0
+      });
+    }
+    return {
+      title: "Quarterly Discipleship History (Last 8 Quarters)",
+      subtitle: "Comparing previous quarters — current quarter highlighted in gold",
+      buckets
+    };
+  }
+
+  if (period === "halfYear") {
+    // Past 6 half-year windows (H1 Jan-Jun / H2 Jul-Dec); current half highlighted
+    const curH = today.getMonth() < 6 ? 0 : 1;
+    for (let i = 5; i >= 0; i--) {
+      const totalH = today.getFullYear() * 2 + curH - i;
+      const year = Math.floor(totalH / 2);
+      const hIdx = ((totalH % 2) + 2) % 2;
+      const startMonth = hIdx * 6;
+
+      const startStr = toLocalIsoDate(new Date(year, startMonth, 1));
+      const endStr = toLocalIsoDate(new Date(year, startMonth + 6, 0));
+      const count = allSessions.filter(s => s.date && s.date >= startStr && s.date <= endStr).length;
+
+      buckets.push({
+        label: `H${hIdx + 1} ${year}`,
+        count,
+        isSelected: i === 0
+      });
+    }
+    return {
+      title: "Half-Year Discipleship History (Last 3 Years)",
+      subtitle: "Comparing previous 6-month halves — current half-year highlighted in gold",
+      buckets
+    };
+  }
+
+  // yearly: Past 5 calendar years; current year highlighted
+  const curYear = today.getFullYear();
+  for (let i = 4; i >= 0; i--) {
+    const year = curYear - i;
+    const prefix = `${year}-`;
+    const count = allSessions.filter(s => (s.date || "").startsWith(prefix)).length;
+
+    buckets.push({
+      label: String(year),
+      count,
+      isSelected: i === 0
+    });
+  }
+  return {
+    title: "Yearly Discipleship History (Last 5 Years)",
+    subtitle: "Comparing previous years — current year highlighted in gold",
+    buckets
+  };
 }
 
 function getAnalyticsSnapshot() {
@@ -990,52 +1120,57 @@ function renderAnalytics() {
     `).join("")
     : `<p class="text-xs text-slate-400 p-6 text-center">No sessions logged in this timeframe.</p>`;
 
-  renderCharts(periodSessions);
+  renderCharts();
 }
 
-function renderCharts(periodSessions) {
-  const monthBuckets = {};
-  periodSessions.forEach(s => {
-    const ym = (s.date || "").slice(0, 7) || "Unknown";
-    monthBuckets[ym] = (monthBuckets[ym] || 0) + 1;
-  });
-  const sortedKeys = Object.keys(monthBuckets).sort();
+function renderCharts() {
+  const history = buildHistoricalBuckets(analyticsPeriod);
+  const titleEl = document.getElementById("trend-chart-title");
+  const subtitleEl = document.getElementById("trend-chart-subtitle");
+  if (titleEl) titleEl.textContent = history.title;
+  if (subtitleEl) subtitleEl.textContent = history.subtitle;
+
+  const labels = history.buckets.map(b => b.label);
+  const values = history.buckets.map(b => b.count);
+  const bgColors = history.buckets.map(b => b.isSelected ? "#f59e0b" : "#0f172a");
+  const hoverColors = history.buckets.map(b => b.isSelected ? "#d97706" : "#334155");
 
   const trendCtx = document.getElementById("meetings-trend-chart");
   if (trendChart) trendChart.destroy();
   trendChart = new Chart(trendCtx, {
     type: "bar",
     data: {
-      labels: sortedKeys.length ? sortedKeys : ["No Data"],
+      labels,
       datasets: [{
         label: "Discipleship Meetings",
-        data: sortedKeys.length ? sortedKeys.map(k => monthBuckets[k]) : [0],
-        backgroundColor: "#0f172a",
-        hoverBackgroundColor: "#f59e0b",
-        borderRadius: 6
+        data: values,
+        backgroundColor: bgColors,
+        hoverBackgroundColor: hoverColors,
+        borderRadius: 6,
+        maxBarThickness: 48
       }]
     },
-    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
-  });
-
-  const roleCounts = { "Disciple Making Disciple": 0, "Discipler": 0, "Disciple": 0, "Kids Disciple": 0 };
-  allDisciples.forEach(d => {
-    const r = d.involvement || "Disciple";
-    roleCounts[r] = (roleCounts[r] || 0) + 1;
-  });
-
-  const pieCtx = document.getElementById("involvement-pie-chart");
-  if (pieChart) pieChart.destroy();
-  pieChart = new Chart(pieCtx, {
-    type: "doughnut",
-    data: {
-      labels: Object.keys(roleCounts),
-      datasets: [{
-        data: Object.values(roleCounts),
-        backgroundColor: ["#7c3aed", "#0f172a", "#0284c7", "#f59e0b"]
-      }]
-    },
-    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom", labels: { boxWidth: 12, font: { size: 11 } } } } }
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            afterLabel: (ctx) => history.buckets[ctx.dataIndex]?.isSelected ? "★ Currently Selected Period" : ""
+          }
+        }
+      },
+      scales: {
+        y: {
+          beginAtZero: true,
+          ticks: { precision: 0 }
+        },
+        x: {
+          grid: { display: false }
+        }
+      }
+    }
   });
 }
 
@@ -1051,14 +1186,15 @@ function getLogoDataUrl() {
     const tempCtx = tempCanvas.getContext("2d");
     tempCtx.drawImage(img, 0, 0);
 
-    // Auto-trim surrounding white background so the circular yellow seal fills the PDF badge
+    // Locate the yellow/gold circular seal bounding box directly so outer borders & white space are cropped out
     const pixels = tempCtx.getImageData(0, 0, w, h).data;
     let minX = w, minY = h, maxX = 0, maxY = 0;
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
         const idx = (y * w + x) * 4;
         const r = pixels[idx], g = pixels[idx + 1], b = pixels[idx + 2], a = pixels[idx + 3];
-        if (a > 20 && (r < 242 || g < 242 || b < 242)) {
+        const isGoldPixel = a > 50 && r > 180 && g > 130 && b < 110;
+        if (isGoldPixel) {
           if (x < minX) minX = x;
           if (x > maxX) maxX = x;
           if (y < minY) minY = y;
@@ -1074,15 +1210,27 @@ function getLogoDataUrl() {
     const cropW = maxX - minX + 1;
     const cropH = maxY - minY + 1;
     const size = Math.max(cropW, cropH);
+
     const outCanvas = document.createElement("canvas");
     outCanvas.width = size;
     outCanvas.height = size;
     const outCtx = outCanvas.getContext("2d");
+
+    // Clip to a clean circle so no square corners ever show in the PDF
+    outCtx.beginPath();
+    outCtx.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2);
+    outCtx.closePath();
+    outCtx.clip();
+
+    outCtx.fillStyle = "#ffffff";
+    outCtx.fillRect(0, 0, size, size);
+
     outCtx.drawImage(
       tempCanvas,
       minX, minY, cropW, cropH,
       Math.floor((size - cropW) / 2), Math.floor((size - cropH) / 2), cropW, cropH
     );
+
     return outCanvas.toDataURL("image/png");
   } catch {
     return null;
@@ -1109,9 +1257,7 @@ document.getElementById("export-analytics-pdf").addEventListener("click", () => 
   const logoData = getLogoDataUrl();
   const textStartX = logoData ? margin + 27 : margin;
   if (logoData) {
-    docPdf.setFillColor(255, 255, 255);
-    docPdf.circle(margin + 11.5, 18, 11.5, "F");
-    docPdf.addImage(logoData, "PNG", margin + 0.5, 7, 22, 22);
+    docPdf.addImage(logoData, "PNG", margin, 6.5, 23, 23);
   }
 
   docPdf.setTextColor(255, 255, 255);
@@ -1164,24 +1310,20 @@ document.getElementById("export-analytics-pdf").addEventListener("click", () => 
   });
 
   yPos += 29;
+  const historyMeta = buildHistoricalBuckets(analyticsPeriod);
   docPdf.setFont("helvetica", "bold");
   docPdf.setFontSize(11);
   docPdf.setTextColor(15, 23, 42);
-  docPdf.text("Visual Analytics Overview", margin, yPos);
+  docPdf.text(`${historyMeta.title} (Gold = Selected)`, margin, yPos);
   yPos += 3;
 
   const trendCanvas = document.getElementById("meetings-trend-chart");
-  const pieCanvas = document.getElementById("involvement-pie-chart");
-  if (trendCanvas && pieCanvas) {
+  if (trendCanvas) {
     const trendImg = trendCanvas.toDataURL("image/png", 1.0);
-    const pieImg = pieCanvas.toDataURL("image/png", 1.0);
-
+    const fullChartWidth = pageWidth - margin * 2;
     docPdf.setDrawColor(226, 232, 240);
-    docPdf.roundedRect(margin, yPos, 114, 54, 2, 2, "S");
-    docPdf.addImage(trendImg, "PNG", margin + 2, yPos + 2, 110, 50);
-
-    docPdf.roundedRect(margin + 118, yPos, 64, 54, 2, 2, "S");
-    docPdf.addImage(pieImg, "PNG", margin + 120, yPos + 2, 60, 50);
+    docPdf.roundedRect(margin, yPos, fullChartWidth, 54, 2, 2, "S");
+    docPdf.addImage(trendImg, "PNG", margin + 2, yPos + 2, fullChartWidth - 4, 50);
     yPos += 62;
   }
 
