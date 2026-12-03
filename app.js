@@ -3,7 +3,7 @@ import {
   getFirestore, collection, addDoc, onSnapshot, deleteDoc, doc, updateDoc, serverTimestamp, query, orderBy, enableIndexedDbPersistence, writeBatch 
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { 
-  getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged 
+  getAuth, GoogleAuthProvider, signInWithPopup, reauthenticateWithPopup, signOut, onAuthStateChanged 
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
 // CBC Cavite Discipleship Firebase Config
@@ -21,8 +21,153 @@ const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
 const auth = getAuth(app);
 const provider = new GoogleAuthProvider();
+// Request Google Drive file-creation scope so meetup photos save to user's Drive
+provider.addScope("https://www.googleapis.com/auth/drive.file");
 
 enableIndexedDbPersistence(db).catch((err) => console.warn("Offline persistence:", err.code));
+
+// ============================================================
+// GOOGLE DRIVE OAUTH TOKEN MANAGEMENT (OPTION 1: AUTO RE-AUTH)
+// ============================================================
+const DRIVE_TOKEN_KEY = "cbc_gdrive_access_token";
+const DRIVE_EXPIRY_KEY = "cbc_gdrive_token_expiry";
+const DRIVE_FOLDER_NAME = "CBC Cavite Meetup Photos";
+
+function saveDriveToken(token) {
+  if (!token) return;
+  sessionStorage.setItem(DRIVE_TOKEN_KEY, token);
+  // Google OAuth tokens last 60 mins; refresh proactively at 55 mins
+  sessionStorage.setItem(DRIVE_EXPIRY_KEY, String(Date.now() + 55 * 60 * 1000));
+}
+
+function clearDriveToken() {
+  sessionStorage.removeItem(DRIVE_TOKEN_KEY);
+  sessionStorage.removeItem(DRIVE_EXPIRY_KEY);
+}
+
+async function ensureDriveAccessToken(forceRefresh = false) {
+  const cachedToken = sessionStorage.getItem(DRIVE_TOKEN_KEY);
+  const expiry = Number(sessionStorage.getItem(DRIVE_EXPIRY_KEY) || 0);
+
+  if (!forceRefresh && cachedToken && Date.now() < expiry) {
+    return cachedToken;
+  }
+
+  if (!auth.currentUser) {
+    throw new Error("Please sign in with Google first.");
+  }
+
+  // Trigger lightweight Google re-auth popup to obtain a fresh 1-hour Drive token
+  const result = await reauthenticateWithPopup(auth.currentUser, provider);
+  const credential = GoogleAuthProvider.credentialFromResult(result);
+  const freshToken = credential?.accessToken;
+  if (!freshToken) {
+    throw new Error("Could not obtain Google Drive permission token.");
+  }
+  saveDriveToken(freshToken);
+  return freshToken;
+}
+
+async function getOrCreateDriveFolder(token) {
+  const q = encodeURIComponent(`name='${DRIVE_FOLDER_NAME}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
+  const searchRes = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)`, {
+    headers: { Authorization: `Bearer ${token}` }
+  });
+
+  if (searchRes.status === 401) {
+    throw new Error("TOKEN_EXPIRED");
+  }
+  if (!searchRes.ok) {
+    throw new Error("Failed to check Google Drive folder.");
+  }
+
+  const searchData = await searchRes.json();
+  if (searchData.files && searchData.files.length > 0) {
+    return searchData.files[0].id;
+  }
+
+  // Create the dedicated folder in user's Google Drive
+  const createRes = await fetch("https://www.googleapis.com/drive/v3/files", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      name: DRIVE_FOLDER_NAME,
+      mimeType: "application/vnd.google-apps.folder"
+    })
+  });
+
+  if (!createRes.ok) {
+    throw new Error("Failed to create Google Drive folder.");
+  }
+  const folder = await createRes.json();
+  return folder.id;
+}
+
+async function uploadSingleFileToDrive(file, dateStr, labelName) {
+  let token = await ensureDriveAccessToken(false);
+
+  const performUpload = async (activeToken) => {
+    const folderId = await getOrCreateDriveFolder(activeToken);
+    const safeLabel = (labelName || "Meetup").replace(/[^a-zA-Z0-9_-]/g, "_");
+    const fileName = `${dateStr}_${safeLabel}_${file.name}`;
+
+    const metadata = {
+      name: fileName,
+      parents: [folderId]
+    };
+
+    const form = new FormData();
+    form.append("metadata", new Blob([JSON.stringify(metadata)], { type: "application/json" }));
+    form.append("file", file);
+
+    const uploadRes = await fetch(
+      "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,webViewLink",
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${activeToken}` },
+        body: form
+      }
+    );
+
+    if (uploadRes.status === 401) {
+      throw new Error("TOKEN_EXPIRED");
+    }
+    if (!uploadRes.ok) {
+      throw new Error(`Upload failed (${uploadRes.status})`);
+    }
+
+    const uploadedFile = await uploadRes.json();
+
+    // Grant link-view permission so co-leaders can also view the thumbnail on the calendar card
+    await fetch(`https://www.googleapis.com/drive/v3/files/${uploadedFile.id}/permissions`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${activeToken}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ role: "reader", type: "anyone" })
+    }).catch(() => {});
+
+    return {
+      id: uploadedFile.id,
+      name: uploadedFile.name,
+      webViewLink: uploadedFile.webViewLink || `https://drive.google.com/file/d/${uploadedFile.id}/view`
+    };
+  };
+
+  try {
+    return await performUpload(token);
+  } catch (err) {
+    if (err.message === "TOKEN_EXPIRED") {
+      token = await ensureDriveAccessToken(true);
+      return await performUpload(token);
+    }
+    throw err;
+  }
+}
 
 // App State
 let allDisciples = [];
@@ -41,8 +186,22 @@ const logoutBtn = document.getElementById("logout-btn");
 const authBanner = document.getElementById("auth-warning-banner");
 
 // Auth Listeners
-loginBtn.addEventListener("click", () => signInWithPopup(auth, provider));
-logoutBtn.addEventListener("click", () => signOut(auth));
+loginBtn.addEventListener("click", async () => {
+  try {
+    const result = await signInWithPopup(auth, provider);
+    const credential = GoogleAuthProvider.credentialFromResult(result);
+    if (credential?.accessToken) {
+      saveDriveToken(credential.accessToken);
+    }
+  } catch (err) {
+    console.error("Sign-in error:", err);
+  }
+});
+
+logoutBtn.addEventListener("click", () => {
+  clearDriveToken();
+  signOut(auth);
+});
 
 onAuthStateChanged(auth, (user) => {
   if (user) {
@@ -763,6 +922,7 @@ function renderDashboard() {
     const member = allDisciples.find(d => d.id === s.discipleId);
     const { primary } = formatDisplayName(member);
     const activityLabel = getSessionActivityLabel(s);
+    const hasPhotos = Array.isArray(s.drivePhotos) && s.drivePhotos.length > 0;
     return `
       <div class="py-3 flex items-start justify-between gap-3 hover:bg-slate-50/70 px-2 rounded-lg transition-colors">
         <div>
@@ -773,6 +933,7 @@ function renderDashboard() {
           </div>
           <div class="flex flex-wrap items-center gap-1.5 mt-1">
             <span class="text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200/80 px-2 py-0.5 rounded">${activityLabel}</span>
+            ${hasPhotos ? `<span class="text-[10px] font-semibold bg-sky-50 text-sky-700 border border-sky-200 px-1.5 py-0.5 rounded">${s.drivePhotos.length} photo${s.drivePhotos.length > 1 ? "s" : ""}</span>` : ""}
           </div>
         </div>
         <div class="text-right shrink-0">
@@ -1367,10 +1528,15 @@ function buildCalendarEvents() {
           disciplerName,
           date: s.date,
           activity: getSessionActivityLabel(s),
-          sessions: []
+          sessions: [],
+          drivePhotos: []
         });
       }
-      groupedBatches.get(batchKey).sessions.push(s);
+      const entry = groupedBatches.get(batchKey);
+      entry.sessions.push(s);
+      if (Array.isArray(s.drivePhotos) && s.drivePhotos.length > 0 && entry.drivePhotos.length === 0) {
+        entry.drivePhotos = s.drivePhotos;
+      }
     } else {
       const member = allDisciples.find(d => d.id === s.discipleId);
       const { primary } = formatDisplayName(member);
@@ -1386,7 +1552,8 @@ function buildCalendarEvents() {
           isGroupEvent: false,
           displayTitle: primary,
           subTitle: activityText,
-          involvement: member?.involvement || "Disciple"
+          involvement: member?.involvement || "Disciple",
+          drivePhotos: Array.isArray(s.drivePhotos) ? s.drivePhotos : []
         }
       });
     }
@@ -1409,7 +1576,8 @@ function buildCalendarEvents() {
         sessions: group.sessions,
         displayTitle: group.disciplerName,
         subTitle: `${group.activity} · ${attendeeLabel}`,
-        involvement: "Group"
+        involvement: "Group",
+        drivePhotos: group.drivePhotos
       }
     });
   });
@@ -1451,11 +1619,13 @@ function renderCalendar() {
         const groupBadge = props.isGroupEvent
           ? `<span class="text-[9px] font-extrabold uppercase tracking-wider px-1.5 py-0.2 rounded bg-amber-400/30 text-amber-950 mr-1">GRP</span>`
           : "";
+        const photoCount = Array.isArray(props.drivePhotos) ? props.drivePhotos.length : 0;
+        const photoTag = photoCount > 0 ? ` · ${photoCount} pic${photoCount > 1 ? "s" : ""}` : "";
         const wrapper = document.createElement("div");
         wrapper.className = `w-full px-2 py-1 rounded-md text-[11px] leading-tight transition cursor-pointer shadow-2xs truncate ${theme.pillClass}`;
         wrapper.innerHTML = `
           <div class="font-bold truncate">${groupBadge}${props.displayTitle}</div>
-          <div class="text-[10px] opacity-80 truncate">${props.subTitle}</div>
+          <div class="text-[10px] opacity-80 truncate">${props.subTitle}${photoTag}</div>
         `;
         return { domNodes: [wrapper] };
       },
@@ -1494,10 +1664,114 @@ function renderCalendar() {
   });
 }
 
-// Event Modal Logic (Supports Creating & Editing Both 1-on-1 and Group Cards)
+// ============================================================
+// CALENDAR EVENT MODAL + GOOGLE DRIVE UPLOAD BIN LOGIC
+// ============================================================
 const eventModal = document.getElementById("event-modal");
 const deleteEventBtn = document.getElementById("delete-event-btn");
+const photoDropzone = document.getElementById("ev-photo-dropzone");
+const photoInput = document.getElementById("ev-photo-input");
+const savedPhotosGrid = document.getElementById("ev-saved-photos-grid");
+const pendingPhotosGrid = document.getElementById("ev-pending-photos-grid");
+const uploadStatusEl = document.getElementById("ev-upload-status");
+
 let activeGroupSessionsForEdit = [];
+let existingDrivePhotos = [];
+let pendingPhotoFiles = [];
+
+function renderPhotoGalleries() {
+  // 1. Existing Drive Photos
+  if (existingDrivePhotos.length === 0) {
+    savedPhotosGrid.classList.add("hidden");
+    savedPhotosGrid.innerHTML = "";
+  } else {
+    savedPhotosGrid.classList.remove("hidden");
+    savedPhotosGrid.innerHTML = existingDrivePhotos.map((photo, idx) => `
+      <div class="relative group rounded-lg overflow-hidden border border-slate-200 bg-slate-100 aspect-square">
+        <a href="${photo.webViewLink || `https://drive.google.com/file/d/${photo.id}/view`}" target="_blank" rel="noopener noreferrer" title="Open in Google Drive">
+          <img src="https://drive.google.com/thumbnail?id=${photo.id}&sz=w400" alt="${photo.name || 'Meetup photo'}" class="w-full h-full object-cover" />
+        </a>
+        <button type="button" data-remove-saved-photo="${idx}" title="Detach photo" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-slate-900/80 text-white text-xs flex items-center justify-center opacity-0 group-hover:opacity-100 transition hover:bg-rose-600">
+          &times;
+        </button>
+      </div>
+    `).join("");
+  }
+
+  // 2. Pending Local Photos (to be uploaded on Save)
+  if (pendingPhotoFiles.length === 0) {
+    pendingPhotosGrid.classList.add("hidden");
+    pendingPhotosGrid.innerHTML = "";
+  } else {
+    pendingPhotosGrid.classList.remove("hidden");
+    pendingPhotosGrid.innerHTML = pendingPhotoFiles.map((item, idx) => `
+      <div class="relative group rounded-lg overflow-hidden border-2 border-amber-400 bg-amber-50 aspect-square">
+        <img src="${item.previewUrl}" alt="${item.file.name}" class="w-full h-full object-cover" />
+        <span class="absolute bottom-1 left-1 text-[9px] font-bold bg-amber-400 text-slate-950 px-1.5 py-0.2 rounded">Ready</span>
+        <button type="button" data-remove-pending-photo="${idx}" title="Remove photo" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-slate-900/80 text-white text-xs flex items-center justify-center hover:bg-rose-600 transition">
+          &times;
+        </button>
+      </div>
+    `).join("");
+  }
+}
+
+function handleSelectedImageFiles(fileList) {
+  const images = Array.from(fileList).filter(f => f.type.startsWith("image/"));
+  if (images.length === 0) return;
+
+  images.forEach(file => {
+    const previewUrl = URL.createObjectURL(file);
+    pendingPhotoFiles.push({ file, previewUrl });
+  });
+  renderPhotoGalleries();
+}
+
+photoDropzone.addEventListener("click", () => photoInput.click());
+photoInput.addEventListener("change", (e) => {
+  handleSelectedImageFiles(e.target.files);
+  e.target.value = "";
+});
+
+photoDropzone.addEventListener("dragover", (e) => {
+  e.preventDefault();
+  photoDropzone.classList.add("drag-over");
+});
+photoDropzone.addEventListener("dragleave", () => {
+  photoDropzone.classList.remove("drag-over");
+});
+photoDropzone.addEventListener("drop", (e) => {
+  e.preventDefault();
+  photoDropzone.classList.remove("drag-over");
+  handleSelectedImageFiles(e.dataTransfer.files);
+});
+
+savedPhotosGrid.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-remove-saved-photo]");
+  if (!btn) return;
+  const idx = Number(btn.dataset.removeSavedPhoto);
+  existingDrivePhotos.splice(idx, 1);
+  renderPhotoGalleries();
+});
+
+pendingPhotosGrid.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-remove-pending-photo]");
+  if (!btn) return;
+  const idx = Number(btn.dataset.removePendingPhoto);
+  const [removed] = pendingPhotoFiles.splice(idx, 1);
+  if (removed?.previewUrl) URL.revokeObjectURL(removed.previewUrl);
+  renderPhotoGalleries();
+});
+
+function setUploadStatus(msg) {
+  if (!msg) {
+    uploadStatusEl.classList.add("hidden");
+    uploadStatusEl.textContent = "";
+  } else {
+    uploadStatusEl.classList.remove("hidden");
+    uploadStatusEl.textContent = msg;
+  }
+}
 
 function openEventModal(ev = {}) {
   const isGroupEdit = Boolean(ev.isGroupEvent);
@@ -1508,11 +1782,17 @@ function openEventModal(ev = {}) {
   document.getElementById("ev-group-batch-id").value = isGroupEdit ? ev.groupBatchId : "";
   activeGroupSessionsForEdit = isGroupEdit ? (ev.sessions || []) : [];
 
+  // Reset & populate photo states
+  pendingPhotoFiles.forEach(p => { if (p.previewUrl) URL.revokeObjectURL(p.previewUrl); });
+  pendingPhotoFiles = [];
+  existingDrivePhotos = Array.isArray(ev.drivePhotos) ? [...ev.drivePhotos] : [];
+  setUploadStatus("");
+  renderPhotoGalleries();
+
   document.getElementById("event-modal-title").textContent = isGroupEdit
     ? `Group Discipleship — ${ev.disciplerName}`
     : (isSingleEdit ? "Edit One-on-One Meetup" : "Schedule Discipleship Meetup");
 
-  // Lock format toggle when editing an existing record
   document.getElementById("ev-type-wrapper").classList.toggle("hidden", isEditing);
 
   if (isGroupEdit) {
@@ -1537,6 +1817,10 @@ function openEventModal(ev = {}) {
 function closeEventModal() {
   eventModal.classList.add("hidden");
   activeGroupSessionsForEdit = [];
+  pendingPhotoFiles.forEach(p => { if (p.previewUrl) URL.revokeObjectURL(p.previewUrl); });
+  pendingPhotoFiles = [];
+  existingDrivePhotos = [];
+  setUploadStatus("");
 }
 
 document.getElementById("cal-new-event-btn").addEventListener("click", () => openEventModal());
@@ -1550,100 +1834,138 @@ document.getElementById("event-modal-form").addEventListener("submit", async (e)
   e.preventDefault();
   if (!auth.currentUser) return alert("Please sign in first.");
 
+  const submitBtn = document.getElementById("ev-submit-btn");
   const singleId = document.getElementById("ev-id").value;
   const groupBatchId = document.getElementById("ev-group-batch-id").value;
   const meetingType = document.getElementById("ev-meeting-type").value;
   const date = document.getElementById("ev-date").value;
   const activity = document.getElementById("ev-activity").value;
 
-  if (groupBatchId) {
-    // Updating an existing Group Discipleship card (date, activity, and checked attendees)
-    const disciplerName = modalGroupPicker.getDisciplerName();
-    if (!disciplerName) return alert("Please select a discipler.");
+  // Determine label for Google Drive filename
+  let driveLabel = activity;
+  if (groupBatchId || meetingType === "group") {
+    driveLabel = `${modalGroupPicker.getDisciplerName()}_${activity}`;
+  } else {
+    const discipleId = document.getElementById("ev-disciple").value;
+    const member = allDisciples.find(d => d.id === discipleId);
+    driveLabel = `${member?.nickname || member?.firstName || "Disciple"}_${activity}`;
+  }
 
-    const selectedIds = modalGroupPicker.getSelectedDiscipleIds();
-    if (selectedIds.length === 0) return alert("Please keep at least one disciple checked, or click Delete Group Session.");
+  try {
+    submitBtn.disabled = true;
 
-    const batch = writeBatch(db);
-    const existingByDisciple = new Map(activeGroupSessionsForEdit.map(s => [s.discipleId, s]));
-    const selectedSet = new Set(selectedIds);
+    // Upload any pending photos to Google Drive first
+    const newlyUploadedPhotos = [];
+    if (pendingPhotoFiles.length > 0) {
+      for (let i = 0; i < pendingPhotoFiles.length; i++) {
+        setUploadStatus(`Uploading photo ${i + 1} of ${pendingPhotoFiles.length} to Google Drive...`);
+        const uploaded = await uploadSingleFileToDrive(pendingPhotoFiles[i].file, date, driveLabel);
+        newlyUploadedPhotos.push(uploaded);
+      }
+    }
 
-    // Update kept attendees & add newly checked attendees
-    selectedIds.forEach(discipleId => {
-      const existing = existingByDisciple.get(discipleId);
-      if (existing) {
-        batch.update(doc(db, "sessions", existing.id), {
-          disciplerName,
-          date,
-          activity
-        });
-      } else {
+    const finalDrivePhotos = [...existingDrivePhotos, ...newlyUploadedPhotos];
+    setUploadStatus("Saving meetup to database...");
+
+    if (groupBatchId) {
+      const disciplerName = modalGroupPicker.getDisciplerName();
+      if (!disciplerName) return alert("Please select a discipler.");
+
+      const selectedIds = modalGroupPicker.getSelectedDiscipleIds();
+      if (selectedIds.length === 0) return alert("Please keep at least one disciple checked, or click Delete Group Session.");
+
+      const batch = writeBatch(db);
+      const existingByDisciple = new Map(activeGroupSessionsForEdit.map(s => [s.discipleId, s]));
+      const selectedSet = new Set(selectedIds);
+
+      selectedIds.forEach((discipleId, idx) => {
+        const existing = existingByDisciple.get(discipleId);
+        // Store drivePhotos on the primary attendee record so group galleries don't duplicate
+        const photosForDoc = idx === 0 ? finalDrivePhotos : [];
+        if (existing) {
+          batch.update(doc(db, "sessions", existing.id), {
+            disciplerName,
+            date,
+            activity,
+            drivePhotos: photosForDoc
+          });
+        } else {
+          const ref = doc(collection(db, "sessions"));
+          batch.set(ref, {
+            discipleId,
+            disciplerName,
+            meetingType: "group",
+            groupBatchId,
+            date,
+            activity,
+            drivePhotos: photosForDoc,
+            createdAt: serverTimestamp()
+          });
+        }
+      });
+
+      activeGroupSessionsForEdit.forEach(s => {
+        if (!selectedSet.has(s.discipleId)) {
+          batch.delete(doc(db, "sessions", s.id));
+        }
+      });
+
+      await batch.commit();
+    } else if (singleId) {
+      const discipleId = document.getElementById("ev-disciple").value;
+      if (!discipleId) return alert("Please select a disciple from the nickname suggestions.");
+      await updateDoc(doc(db, "sessions", singleId), {
+        discipleId,
+        date,
+        activity,
+        drivePhotos: finalDrivePhotos
+      });
+    } else if (meetingType === "one-on-one") {
+      const discipleId = document.getElementById("ev-disciple").value;
+      if (!discipleId) return alert("Please select a disciple from the nickname suggestions.");
+      await addDoc(collection(db, "sessions"), {
+        discipleId,
+        meetingType: "one-on-one",
+        date,
+        activity,
+        drivePhotos: finalDrivePhotos,
+        createdAt: serverTimestamp()
+      });
+    } else {
+      const disciplerName = modalGroupPicker.getDisciplerName();
+      if (!disciplerName) return alert("Please select a discipler from the suggestions.");
+
+      const selectedIds = modalGroupPicker.getSelectedDiscipleIds();
+      if (selectedIds.length === 0) return alert("Please check at least one disciple who attended.");
+
+      const batch = writeBatch(db);
+      const newBatchId = `grp_${Date.now()}`;
+
+      selectedIds.forEach((discipleId, idx) => {
         const ref = doc(collection(db, "sessions"));
         batch.set(ref, {
           discipleId,
           disciplerName,
           meetingType: "group",
-          groupBatchId,
+          groupBatchId: newBatchId,
           date,
           activity,
+          drivePhotos: idx === 0 ? finalDrivePhotos : [],
           createdAt: serverTimestamp()
         });
-      }
-    });
-
-    // Remove unchecked attendees from this group session
-    activeGroupSessionsForEdit.forEach(s => {
-      if (!selectedSet.has(s.discipleId)) {
-        batch.delete(doc(db, "sessions", s.id));
-      }
-    });
-
-    await batch.commit();
-  } else if (singleId) {
-    const discipleId = document.getElementById("ev-disciple").value;
-    if (!discipleId) return alert("Please select a disciple from the nickname suggestions.");
-    await updateDoc(doc(db, "sessions", singleId), {
-      discipleId,
-      date,
-      activity
-    });
-  } else if (meetingType === "one-on-one") {
-    const discipleId = document.getElementById("ev-disciple").value;
-    if (!discipleId) return alert("Please select a disciple from the nickname suggestions.");
-    await addDoc(collection(db, "sessions"), {
-      discipleId,
-      meetingType: "one-on-one",
-      date,
-      activity,
-      createdAt: serverTimestamp()
-    });
-  } else {
-    const disciplerName = modalGroupPicker.getDisciplerName();
-    if (!disciplerName) return alert("Please select a discipler from the suggestions.");
-
-    const selectedIds = modalGroupPicker.getSelectedDiscipleIds();
-    if (selectedIds.length === 0) return alert("Please check at least one disciple who attended.");
-
-    const batch = writeBatch(db);
-    const newBatchId = `grp_${Date.now()}`;
-
-    selectedIds.forEach(discipleId => {
-      const ref = doc(collection(db, "sessions"));
-      batch.set(ref, {
-        discipleId,
-        disciplerName,
-        meetingType: "group",
-        groupBatchId: newBatchId,
-        date,
-        activity,
-        createdAt: serverTimestamp()
       });
-    });
 
-    await batch.commit();
+      await batch.commit();
+    }
+
+    closeEventModal();
+  } catch (err) {
+    console.error("Save/Upload error:", err);
+    alert(`Could not upload photo to Google Drive: ${err.message}`);
+    setUploadStatus("");
+  } finally {
+    submitBtn.disabled = false;
   }
-
-  closeEventModal();
 });
 
 deleteEventBtn.addEventListener("click", async () => {
