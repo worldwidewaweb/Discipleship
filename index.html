@@ -12,7 +12,7 @@
   <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.3/dist/jspdf.plugin.autotable.min.js"></script>
   <!-- FullCalendar for Google/Apple Calendar Experience -->
   <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
-  <link rel="stylesheet" href="./styles.css?v=7" />
+  <link rel="stylesheet" href="./styles.css?v=6" />
 </head>
 <body class="bg-slate-50 text-slate-800 font-sans min-h-screen flex flex-col">
 
@@ -347,11 +347,11 @@
           <p class="text-xs text-slate-500">Click any date or drag across hours to schedule a meetup. Drag events to reschedule.</p>
         </div>
         <div class="flex flex-wrap items-center gap-3">
-          <div class="hidden sm:flex items-center gap-2.5 text-[11px] text-slate-600 font-medium">
-            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-purple-600"></span>DMD</span>
-            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-indigo-600"></span>Discipler</span>
-            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-sky-600"></span>Disciple</span>
-            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-teal-600"></span>Kids</span>
+          <div class="hidden sm:flex items-center gap-2 text-[11px] text-slate-500">
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-purple-600"></span>DMD</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-indigo-600"></span>Discipler</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-sky-600"></span>Disciple</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-teal-600"></span>Kids</span>
           </div>
           <button id="cal-new-event-btn" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-xs font-semibold shadow-2xs">
             + New Discipleship Event
@@ -359,7 +359,7 @@
         </div>
       </div>
 
-      <div class="bg-white p-5 rounded-xl shadow-2xs border border-slate-200 min-h-[650px]">
+      <div class="bg-white p-5 rounded-xl shadow-2xs border border-slate-200">
         <div id="fullcalendar-el"></div>
       </div>
     </section>
@@ -488,6 +488,6 @@
     </div>
   </aside>
 
-  <script type="module" src="./app.js?v=7"></script>
+  <script type="module" src="./app.js?v=6"></script>
 </body>
 </html>
