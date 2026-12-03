@@ -126,6 +126,7 @@ function formatDisplayName(d) {
   }
 }
 
+// Compute effective Last Meeting date (latest of manual override or logged sessions)
 function getEffectiveLastMeeting(member) {
   const memberSessions = allSessions
     .filter(s => s.discipleId === member.id && s.date)
@@ -141,6 +142,7 @@ function getEffectiveLastMeeting(member) {
   return latestSessionDate || manualDate || "";
 }
 
+// Normalize Activity to strictly "Active" or "Inactive"
 function normalizeActivity(val) {
   return (val || "").toLowerCase() === "inactive" ? "Inactive" : "Active";
 }
@@ -204,6 +206,7 @@ document.getElementById("dash-meeting-form").addEventListener("submit", async (e
       notes,
       createdAt: serverTimestamp()
     });
+    // Also update member's lastMeeting field
     await updateDoc(doc(db, "disciples", discipleId), {
       lastMeeting: date,
       updatedAt: serverTimestamp()
@@ -225,6 +228,7 @@ function renderDashboard() {
   const monthPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
   const monthMeetings = allSessions.filter(s => (s.date || "").startsWith(monthPrefix));
 
+  // Top discipler this month
   const disciplerCounts = {};
   monthMeetings.forEach(s => {
     const member = allDisciples.find(d => d.id === s.discipleId);
@@ -241,6 +245,7 @@ function renderDashboard() {
   document.getElementById("dash-stat-top-discipler").textContent = topLeaderEntry ? topLeaderEntry[0] : "—";
   document.getElementById("dash-stat-top-count").textContent = topLeaderEntry ? `${topLeaderEntry[1]} meetups led` : "0 meetups led";
 
+  // Recent Discipleship Meetings (latest 8)
   const recent = [...allSessions]
     .sort((a, b) => (b.date || "").localeCompare(a.date || ""))
     .slice(0, 8);
@@ -274,7 +279,7 @@ function renderDashboard() {
 }
 
 // ============================================================
-// 2. ANALYTICS VIEW & EXECUTIVE PDF/CSV/JSON DOWNLOADS
+// 2. ANALYTICS VIEW & DOWNLOADS
 // ============================================================
 document.querySelectorAll(".period-btn").forEach(btn => {
   btn.addEventListener("click", () => {
@@ -305,6 +310,7 @@ function getAnalyticsSnapshot() {
   const { cutoff, label } = getPeriodCutoffDate(analyticsPeriod);
   const periodSessions = allSessions.filter(s => (s.date || "") >= cutoff);
 
+  // Top 10 Disciplers
   const disciplerMap = {};
   periodSessions.forEach(s => {
     const m = allDisciples.find(d => d.id === s.discipleId);
@@ -316,6 +322,7 @@ function getAnalyticsSnapshot() {
     .sort((a, b) => b.count - a.count)
     .slice(0, 10);
 
+  // Top 10 Disciples
   const discipleMap = {};
   periodSessions.forEach(s => {
     discipleMap[s.discipleId] = (discipleMap[s.discipleId] || 0) + 1;
@@ -345,6 +352,7 @@ function renderAnalytics() {
   const uniqueReached = new Set(periodSessions.map(s => s.discipleId)).size;
   document.getElementById("ana-unique-disciples").textContent = uniqueReached;
 
+  // Render Top 10 Disciplers
   document.getElementById("top-disciplers-list").innerHTML = topDisciplers.length
     ? topDisciplers.map((item, idx) => `
       <div class="px-5 py-2.5 flex items-center justify-between text-sm">
@@ -357,6 +365,7 @@ function renderAnalytics() {
     `).join("")
     : `<p class="text-xs text-slate-400 p-6 text-center">No meetings logged in this timeframe.</p>`;
 
+  // Render Top 10 Disciples
   document.getElementById("top-disciples-list").innerHTML = topDisciples.length
     ? topDisciples.map((item, idx) => `
       <div class="px-5 py-2.5 flex items-center justify-between text-sm">
@@ -376,6 +385,7 @@ function renderAnalytics() {
 }
 
 function renderCharts(periodSessions) {
+  // Group sessions by YYYY-MM for trend bar chart
   const monthBuckets = {};
   periodSessions.forEach(s => {
     const ym = (s.date || "").slice(0, 7) || "Unknown";
@@ -399,6 +409,7 @@ function renderCharts(periodSessions) {
     options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
   });
 
+  // Involvement breakdown doughnut chart
   const roleCounts = { "Disciple Making Disciple": 0, "Discipler": 0, "Disciple": 0, "Kids Disciple": 0 };
   allDisciples.forEach(d => {
     const r = d.involvement || "Disciple";
@@ -420,177 +431,8 @@ function renderCharts(periodSessions) {
   });
 }
 
-// Executive Multi-Page PDF Download
-document.getElementById("export-analytics-pdf").addEventListener("click", () => {
-  const { jsPDF } = window.jspdf;
-  const docPdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-  const { label, periodSessions, topDisciplers, topDisciples } = getAnalyticsSnapshot();
-
-  const pageWidth = docPdf.internal.pageSize.getWidth();
-  const pageHeight = docPdf.internal.pageSize.getHeight();
-  const margin = 14;
-  const generatedDate = new Date().toLocaleDateString("en-PH", {
-    year: "numeric", month: "long", day: "numeric"
-  });
-
-  // 1. Branded Executive Header Banner
-  docPdf.setFillColor(49, 46, 129); // Indigo-900
-  docPdf.rect(0, 0, pageWidth, 34, "F");
-
-  docPdf.setTextColor(255, 255, 255);
-  docPdf.setFont("helvetica", "bold");
-  docPdf.setFontSize(16);
-  docPdf.text("CBC CAVITE DISCIPLESHIP MINISTRY", margin, 14);
-
-  docPdf.setFont("helvetica", "normal");
-  docPdf.setFontSize(10);
-  docPdf.setTextColor(199, 210, 254);
-  docPdf.text(`Discipleship Analytics & Monitoring Report  •  ${label}`, margin, 21);
-  docPdf.setFontSize(8.5);
-  docPdf.text(`Generated on ${generatedDate}`, margin, 28);
-
-  // 2. KPI Summary Cards
-  const activeCount = allDisciples.filter(d => normalizeActivity(d.activity) === "Active").length;
-  const activeRate = allDisciples.length ? Math.round((activeCount / allDisciples.length) * 100) : 0;
-  const uniqueReached = new Set(periodSessions.map(s => s.discipleId)).size;
-
-  const kpis = [
-    { title: "TOTAL MASTERLIST", value: String(allDisciples.length), sub: `${activeCount} Active members` },
-    { title: "PERIOD MEETINGS", value: String(periodSessions.length), sub: label },
-    { title: "ACTIVE RATE", value: `${activeRate}%`, sub: `${allDisciples.length - activeCount} Inactive` },
-    { title: "UNIQUE REACHED", value: String(uniqueReached), sub: "Disciples mentored" }
-  ];
-
-  const cardGap = 4;
-  const cardWidth = (pageWidth - margin * 2 - cardGap * 3) / 4;
-  let yPos = 42;
-
-  kpis.forEach((kpi, i) => {
-    const x = margin + i * (cardWidth + cardGap);
-    docPdf.setFillColor(248, 250, 252);
-    docPdf.setDrawColor(226, 232, 240);
-    docPdf.roundedRect(x, yPos, cardWidth, 22, 2, 2, "FD");
-
-    docPdf.setFont("helvetica", "bold");
-    docPdf.setFontSize(7);
-    docPdf.setTextColor(100, 116, 139);
-    docPdf.text(kpi.title, x + 3, yPos + 6);
-
-    docPdf.setFontSize(14);
-    docPdf.setTextColor(67, 56, 202);
-    docPdf.text(kpi.value, x + 3, yPos + 14);
-
-    docPdf.setFont("helvetica", "normal");
-    docPdf.setFontSize(7);
-    docPdf.setTextColor(148, 163, 184);
-    docPdf.text(kpi.sub, x + 3, yPos + 19.5);
-  });
-
-  // 3. Embed High-Res Charts Side-by-Side
-  yPos += 29;
-  docPdf.setFont("helvetica", "bold");
-  docPdf.setFontSize(11);
-  docPdf.setTextColor(15, 23, 42);
-  docPdf.text("Visual Analytics Overview", margin, yPos);
-  yPos += 3;
-
-  const trendCanvas = document.getElementById("meetings-trend-chart");
-  const pieCanvas = document.getElementById("involvement-pie-chart");
-  if (trendCanvas && pieCanvas) {
-    const trendImg = trendCanvas.toDataURL("image/png", 1.0);
-    const pieImg = pieCanvas.toDataURL("image/png", 1.0);
-
-    docPdf.setDrawColor(226, 232, 240);
-    docPdf.roundedRect(margin, yPos, 114, 54, 2, 2, "S");
-    docPdf.addImage(trendImg, "PNG", margin + 2, yPos + 2, 110, 50);
-
-    docPdf.roundedRect(margin + 118, yPos, 64, 54, 2, 2, "S");
-    docPdf.addImage(pieImg, "PNG", margin + 120, yPos + 2, 60, 50);
-    yPos += 62;
-  }
-
-  // 4. Top 10 Most Active Disciplers Table
-  docPdf.setFont("helvetica", "bold");
-  docPdf.setFontSize(11);
-  docPdf.setTextColor(15, 23, 42);
-  docPdf.text("Most Active Disciplers (Top 10)", margin, yPos);
-
-  docPdf.autoTable({
-    startY: yPos + 3,
-    margin: { left: margin, right: margin },
-    head: [["Rank", "Discipler Name", "Meetings Led"]],
-    body: topDisciplers.length
-      ? topDisciplers.map((d, idx) => [`#${idx + 1}`, d.name, `${d.count} sessions`])
-      : [["—", "No meetings recorded in this period", "0"]],
-    theme: "striped",
-    headStyles: { fillColor: [67, 56, 202], textColor: 255, fontSize: 8.5, fontStyle: "bold" },
-    bodyStyles: { fontSize: 8.5, textColor: [30, 41, 59] },
-    columnStyles: { 0: { cellWidth: 18 }, 2: { cellWidth: 35, halign: "right" } }
-  });
-
-  // 5. Top 10 Most Active Disciples Table
-  let nextY = docPdf.lastAutoTable.finalY + 9;
-  docPdf.setFont("helvetica", "bold");
-  docPdf.setFontSize(11);
-  docPdf.setTextColor(15, 23, 42);
-  docPdf.text("Most Active Disciples (Top 10)", margin, nextY);
-
-  docPdf.autoTable({
-    startY: nextY + 3,
-    margin: { left: margin, right: margin },
-    head: [["Rank", "Disciple Name", "Assigned Discipler", "Sessions Attended"]],
-    body: topDisciples.length
-      ? topDisciples.map((d, idx) => [`#${idx + 1}`, d.name, d.discipler, `${d.count} sessions`])
-      : [["—", "No sessions recorded in this period", "—", "0"]],
-    theme: "striped",
-    headStyles: { fillColor: [5, 150, 105], textColor: 255, fontSize: 8.5, fontStyle: "bold" },
-    bodyStyles: { fontSize: 8.5, textColor: [30, 41, 59] },
-    columnStyles: { 0: { cellWidth: 18 }, 3: { cellWidth: 38, halign: "right" } }
-  });
-
-  // 6. Recent Discipleship Meetings Log Table
-  nextY = docPdf.lastAutoTable.finalY + 9;
-  docPdf.setFont("helvetica", "bold");
-  docPdf.setFontSize(11);
-  docPdf.setTextColor(15, 23, 42);
-  docPdf.text("Discipleship Meeting Log (Selected Period)", margin, nextY);
-
-  const sortedSessions = [...periodSessions].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
-  docPdf.autoTable({
-    startY: nextY + 3,
-    margin: { left: margin, right: margin },
-    head: [["Date", "Disciple", "Discipler", "Topic / Lesson", "Notes"]],
-    body: sortedSessions.length
-      ? sortedSessions.map(s => {
-          const m = allDisciples.find(d => d.id === s.discipleId);
-          return [
-            s.date || "—",
-            formatDisplayName(m).primary,
-            m?.discipler || "—",
-            s.topic || "—",
-            s.notes || "—"
-          ];
-        })
-      : [["—", "No meetings logged in this timeframe", "—", "—", "—"]],
-    theme: "grid",
-    headStyles: { fillColor: [30, 41, 59], textColor: 255, fontSize: 8, fontStyle: "bold" },
-    bodyStyles: { fontSize: 8, textColor: [51, 65, 85] },
-    columnStyles: { 0: { cellWidth: 24 }, 1: { cellWidth: 38 }, 2: { cellWidth: 30 } }
-  });
-
-  // 7. Footer with Automatic Page Numbers
-  const totalPages = docPdf.internal.getNumberOfPages();
-  for (let p = 1; p <= totalPages; p++) {
-    docPdf.setPage(p);
-    docPdf.setFont("helvetica", "normal");
-    docPdf.setFontSize(8);
-    docPdf.setTextColor(148, 163, 184);
-    docPdf.text("CBC Cavite Discipleship Monitoring System — Confidential Ministry Report", margin, pageHeight - 8);
-    docPdf.text(`Page ${p} of ${totalPages}`, pageWidth - margin - 18, pageHeight - 8);
-  }
-
-  docPdf.save(`CBC_Cavite_Discipleship_Report_${analyticsPeriod}_${new Date().toISOString().slice(0, 10)}.pdf`);
-});
+// Download Handlers (PDF, CSV, JSON)
+document.getElementById("export-analytics-pdf").addEventListener("click", () => window.print());
 
 document.getElementById("export-analytics-csv").addEventListener("click", () => {
   const { label, topDisciplers, topDisciples } = getAnalyticsSnapshot();
@@ -644,6 +486,7 @@ document.getElementById("ml-view-cards").addEventListener("click", () => {
 });
 document.getElementById("ml-search-input").addEventListener("input", renderMasterList);
 
+// Add Member
 document.getElementById("member-add-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   if (!auth.currentUser) return alert("Please sign in first.");
@@ -722,6 +565,7 @@ function renderMasterList() {
       `;
     }).join("");
   } else {
+    // Notion Cards View grouped by Involvement
     const columns = [
       { title: "Kids Disciple", pill: "bg-teal-100 text-teal-800" },
       { title: "Disciple", pill: "bg-sky-100 text-sky-800" },
@@ -769,6 +613,7 @@ function renderMasterList() {
   }
 }
 
+// Inline Table Edit Auto-Save
 document.addEventListener("change", async (e) => {
   const inlineField = e.target.dataset?.inline;
   const id = e.target.dataset?.id;
@@ -781,38 +626,23 @@ document.addEventListener("change", async (e) => {
 });
 
 // ============================================================
-// 4. CALENDAR OF MEETINGS (GOOGLE / APPLE CALENDAR STYLE)
+// 4. CALENDAR OF MEETINGS (FULLCALENDAR GOOGLE/APPLE STYLE)
 // ============================================================
-function getRoleEventColors(involvement) {
-  switch (involvement) {
-    case "Disciple Making Disciple":
-      return { bg: "#f3e8ff", text: "#6b21a8", border: "#9333ea" };
-    case "Discipler":
-      return { bg: "#e0e7ff", text: "#3730a3", border: "#4f46e5" };
-    case "Kids Disciple":
-      return { bg: "#ccfbf1", text: "#115e59", border: "#0d9488" };
-    default:
-      return { bg: "#e0f2fe", text: "#075985", border: "#0284c7" };
-  }
-}
-
 function renderCalendar() {
   const calEl = document.getElementById("fullcalendar-el");
   const events = allSessions.map(s => {
     const member = allDisciples.find(d => d.id === s.discipleId);
     const { primary } = formatDisplayName(member);
-    const colors = getRoleEventColors(member?.involvement);
     const startStr = s.startTime ? `${s.date}T${s.startTime}` : s.date;
     const endStr = s.endTime ? `${s.date}T${s.endTime}` : undefined;
 
     return {
       id: s.id,
-      title: `${primary} — ${s.topic}`,
+      title: `${primary} • ${s.topic}`,
       start: startStr,
       end: endStr,
-      backgroundColor: colors.bg,
-      textColor: colors.text,
-      borderColor: colors.border,
+      backgroundColor: "#4f46e5",
+      borderColor: "#4338ca",
       extendedProps: { ...s }
     };
   });
@@ -820,8 +650,6 @@ function renderCalendar() {
   if (!calendarInstance) {
     calendarInstance = new FullCalendar.Calendar(calEl, {
       initialView: "dayGridMonth",
-      height: "auto",
-      nowIndicator: true,
       headerToolbar: {
         left: "prev,next today",
         center: "title",
@@ -829,14 +657,16 @@ function renderCalendar() {
       },
       editable: true,
       selectable: true,
-      dayMaxEvents: 3,
+      dayMaxEvents: true,
       events,
       select: (info) => {
         const datePart = info.startStr.split("T")[0];
         const timePart = info.startStr.includes("T") ? info.startStr.split("T")[1].slice(0, 5) : "15:00";
         openEventModal({ date: datePart, startTime: timePart });
       },
-      eventClick: (info) => openEventModal(info.event.extendedProps),
+      eventClick: (info) => {
+        openEventModal(info.event.extendedProps);
+      },
       eventDrop: async (info) => {
         const newDate = info.event.startStr.split("T")[0];
         const newTime = info.event.startStr.includes("T") ? info.event.startStr.split("T")[1].slice(0, 5) : "";
