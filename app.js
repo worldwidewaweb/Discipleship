@@ -246,16 +246,17 @@ function formatReadableDate(dateStr) {
   });
 }
 
-function formatLessonTopic(session) {
+function getSessionActivityLabel(session) {
+  if (session.activity) return session.activity;
   const lesson = (session.lesson || "").trim();
   const topic = (session.topic || "").trim();
   if (lesson && topic) return `${lesson} — ${topic}`;
-  return lesson || topic || "Discipleship Meetup";
+  return lesson || topic || "Meet-up";
 }
 
 function getMeetingTypeBadge(meetingType) {
   if (meetingType === "group") {
-    return `<span class="text-[10px] font-bold uppercase tracking-wider bg-indigo-50 text-indigo-700 border border-indigo-200 px-1.5 py-0.5 rounded">Group</span>`;
+    return `<span class="text-[10px] font-bold uppercase tracking-wider bg-amber-100 text-amber-900 border border-amber-300 px-1.5 py-0.5 rounded">Group</span>`;
   }
   return `<span class="text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-600 border border-slate-200 px-1.5 py-0.5 rounded">1-on-1</span>`;
 }
@@ -388,7 +389,7 @@ function setupGroupDisciplerWorkflow({
     countSpan.textContent = `(${checked} selected)`;
   }
 
-  function renderChecklistForDiscipler(disciplerName) {
+  function renderChecklistForDiscipler(disciplerName, preselectedIds = null) {
     if (!disciplerName) {
       checklistBox.innerHTML = `<p class="text-xs text-slate-400 py-3 text-center">Select a discipler above to load their disciples.</p>`;
       selectAllBtn.classList.add("hidden");
@@ -416,14 +417,17 @@ function setupGroupDisciplerWorkflow({
     selectAllBtn.classList.remove("hidden");
     clearAllBtn.classList.remove("hidden");
 
+    const selectedSet = preselectedIds ? new Set(preselectedIds) : null;
+
     checklistBox.innerHTML = groupDisciples.map(m => {
       const { first, last, nick } = getParsedNames(m);
       const displayNick = nick || first;
       const fullName = `${first} ${last}`.trim();
+      const isChecked = selectedSet && selectedSet.has(m.id) ? "checked" : "";
       return `
         <label class="checklist-row flex items-center justify-between gap-2.5 p-2 rounded-lg border border-slate-200/80 bg-white/80 cursor-pointer select-none">
           <div class="flex items-center gap-2.5 min-w-0">
-            <input type="checkbox" value="${m.id}" class="w-4 h-4 rounded border-slate-300 text-slate-900 focus:ring-amber-400 accent-slate-900 cursor-pointer" />
+            <input type="checkbox" value="${m.id}" ${isChecked} class="w-4 h-4 rounded border-slate-300 text-slate-900 focus:ring-amber-400 accent-slate-900 cursor-pointer" />
             <div class="truncate">
               <span class="text-xs font-bold text-slate-900">${displayNick}</span>
               <span class="text-[11px] text-slate-400 ml-1">(${fullName})</span>
@@ -437,11 +441,11 @@ function setupGroupDisciplerWorkflow({
     updateSelectedCount();
   }
 
-  function selectDiscipler(name) {
+  function selectDiscipler(name, preselectedIds = null) {
     hiddenValue.value = name;
     searchInput.value = name;
     suggestionsBox.classList.add("hidden");
-    renderChecklistForDiscipler(name);
+    renderChecklistForDiscipler(name, preselectedIds);
   }
 
   function renderDisciplerSuggestions(queryText = "") {
@@ -495,6 +499,9 @@ function setupGroupDisciplerWorkflow({
   });
 
   return {
+    setDisciplerAndAttendees(disciplerName, attendeeIds = []) {
+      selectDiscipler(disciplerName, attendeeIds);
+    },
     getSelectedDiscipleIds() {
       return Array.from(checklistBox.querySelectorAll("input[type='checkbox']:checked")).map(cb => cb.value);
     },
@@ -546,7 +553,7 @@ const modalGroupPicker = setupGroupDisciplerWorkflow({
 });
 
 // ============================================================
-// MEETUP FORMAT TOGGLE HANDLERS (DASHBOARD & MODAL)
+// MEETUP FORMAT & ACTIVITY PILL TOGGLES
 // ============================================================
 function setDashMeetingType(type) {
   document.getElementById("dash-meeting-type").value = type;
@@ -571,6 +578,20 @@ document.querySelectorAll(".dash-type-btn").forEach(btn => {
   btn.addEventListener("click", () => setDashMeetingType(btn.dataset.dashType));
 });
 
+function setDashActivity(activity) {
+  document.getElementById("dash-meeting-activity").value = activity;
+  document.querySelectorAll(".dash-activity-btn").forEach(btn => {
+    const active = btn.dataset.dashActivity === activity;
+    btn.className = active
+      ? "dash-activity-btn py-2 px-2.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-2xs transition"
+      : "dash-activity-btn py-2 px-2.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition";
+  });
+}
+
+document.querySelectorAll(".dash-activity-btn").forEach(btn => {
+  btn.addEventListener("click", () => setDashActivity(btn.dataset.dashActivity));
+});
+
 function setModalMeetingType(type) {
   document.getElementById("ev-meeting-type").value = type;
   const isOneOnOne = type === "one-on-one";
@@ -585,7 +606,7 @@ function setModalMeetingType(type) {
       : "ev-type-btn py-2 px-3 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 inline-flex items-center justify-center gap-1.5 transition";
   });
 
-  const isEditing = Boolean(document.getElementById("ev-id").value);
+  const isEditing = Boolean(document.getElementById("ev-id").value || document.getElementById("ev-group-batch-id").value);
   document.getElementById("ev-submit-btn").textContent = isEditing
     ? "Save Changes"
     : (isOneOnOne ? "Save Event" : "Save Group Attendance");
@@ -593,6 +614,21 @@ function setModalMeetingType(type) {
 
 document.querySelectorAll(".ev-type-btn").forEach(btn => {
   btn.addEventListener("click", () => setModalMeetingType(btn.dataset.evType));
+});
+
+function setModalActivity(activity) {
+  const valid = ["Lesson", "Devotion", "Meet-up"].includes(activity) ? activity : "Lesson";
+  document.getElementById("ev-activity").value = valid;
+  document.querySelectorAll(".ev-activity-btn").forEach(btn => {
+    const active = btn.dataset.evActivity === valid;
+    btn.className = active
+      ? "ev-activity-btn py-2 px-2.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-2xs transition"
+      : "ev-activity-btn py-2 px-2.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition";
+  });
+}
+
+document.querySelectorAll(".ev-activity-btn").forEach(btn => {
+  btn.addEventListener("click", () => setModalActivity(btn.dataset.evActivity));
 });
 
 // ============================================================
@@ -628,8 +664,7 @@ document.getElementById("dash-meeting-form").addEventListener("submit", async (e
 
   const meetingType = document.getElementById("dash-meeting-type").value;
   const date = document.getElementById("dash-meeting-date").value;
-  const lesson = document.getElementById("dash-meeting-lesson").value.trim();
-  const topic = document.getElementById("dash-meeting-topic").value.trim();
+  const activity = document.getElementById("dash-meeting-activity").value;
 
   try {
     if (meetingType === "one-on-one") {
@@ -640,8 +675,7 @@ document.getElementById("dash-meeting-form").addEventListener("submit", async (e
         discipleId,
         meetingType: "one-on-one",
         date,
-        lesson,
-        topic,
+        activity,
         createdAt: serverTimestamp()
       });
 
@@ -664,8 +698,7 @@ document.getElementById("dash-meeting-form").addEventListener("submit", async (e
           meetingType: "group",
           groupBatchId,
           date,
-          lesson,
-          topic,
+          activity,
           createdAt: serverTimestamp()
         });
       });
@@ -674,8 +707,7 @@ document.getElementById("dash-meeting-form").addEventListener("submit", async (e
       dashGroupPicker.reset();
     }
 
-    document.getElementById("dash-meeting-lesson").value = "";
-    document.getElementById("dash-meeting-topic").value = "";
+    setDashActivity("Lesson");
   } catch (err) {
     console.error(err);
     alert("Failed to save meeting.");
@@ -730,6 +762,7 @@ function renderDashboard() {
   recentEl.innerHTML = recent.map(s => {
     const member = allDisciples.find(d => d.id === s.discipleId);
     const { primary } = formatDisplayName(member);
+    const activityLabel = getSessionActivityLabel(s);
     return `
       <div class="py-3 flex items-start justify-between gap-3 hover:bg-slate-50/70 px-2 rounded-lg transition-colors">
         <div>
@@ -739,8 +772,7 @@ function renderDashboard() {
             <span class="text-[11px] bg-slate-100 text-slate-700 px-2 py-0.5 rounded font-medium">Discipler: ${member?.discipler || s.disciplerName || "—"}</span>
           </div>
           <div class="flex flex-wrap items-center gap-1.5 mt-1">
-            ${s.lesson ? `<span class="text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200/80 px-2 py-0.5 rounded">${s.lesson}</span>` : ""}
-            <span class="text-xs text-slate-700 font-medium">${s.topic || ""}</span>
+            <span class="text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200/80 px-2 py-0.5 rounded">${activityLabel}</span>
           </div>
         </div>
         <div class="text-right shrink-0">
@@ -1057,7 +1089,7 @@ document.getElementById("export-analytics-pdf").addEventListener("click", () => 
   docPdf.autoTable({
     startY: nextY + 3,
     margin: { left: margin, right: margin },
-    head: [["Date", "Format", "Disciple", "Discipler", "Lesson", "Topic"]],
+    head: [["Date", "Format", "Disciple", "Discipler", "Activity"]],
     body: sortedSessions.length
       ? sortedSessions.map(s => {
           const m = allDisciples.find(d => d.id === s.discipleId);
@@ -1066,15 +1098,14 @@ document.getElementById("export-analytics-pdf").addEventListener("click", () => 
             s.meetingType === "group" ? "Group" : "1-on-1",
             formatDisplayName(m).primary,
             m?.discipler || s.disciplerName || "—",
-            s.lesson || "—",
-            s.topic || "—"
+            getSessionActivityLabel(s)
           ];
         })
-      : [["—", "—", "No meetings logged in this timeframe", "—", "—", "—"]],
+      : [["—", "—", "No meetings logged in this timeframe", "—", "—"]],
     theme: "grid",
     headStyles: { fillColor: [30, 41, 59], textColor: 255, fontSize: 8, fontStyle: "bold" },
     bodyStyles: { fontSize: 7.8, textColor: [51, 65, 85] },
-    columnStyles: { 0: { cellWidth: 22 }, 1: { cellWidth: 16 }, 2: { cellWidth: 34 }, 3: { cellWidth: 28 } }
+    columnStyles: { 0: { cellWidth: 24 }, 1: { cellWidth: 18 }, 2: { cellWidth: 44 }, 3: { cellWidth: 36 } }
   });
 
   const totalPages = docPdf.internal.getNumberOfPages();
@@ -1300,9 +1331,12 @@ function renderMasterList() {
 }
 
 // ============================================================
-// 4. CALENDAR OF MEETINGS
+// 4. CALENDAR OF MEETINGS (GROUPED BY DISCIPLER FOR GROUP MEETUPS)
 // ============================================================
-function getRoleEventTheme(involvement) {
+function getRoleEventTheme(involvement, isGroup = false) {
+  if (isGroup) {
+    return { pillClass: "bg-amber-50 text-amber-950 border-l-4 border-amber-500 hover:bg-amber-100" };
+  }
   switch (involvement) {
     case "Disciple Making Disciple":
       return { pillClass: "bg-purple-50 text-purple-900 border-l-4 border-purple-600 hover:bg-purple-100" };
@@ -1315,30 +1349,79 @@ function getRoleEventTheme(involvement) {
   }
 }
 
-function renderCalendar() {
-  const calEl = document.getElementById("fullcalendar-el");
-  if (!calEl || !window.FullCalendar) return;
+function buildCalendarEvents() {
+  const calendarEvents = [];
+  const groupedBatches = new Map();
 
-  const events = allSessions
-    .filter(s => s.date)
-    .map(s => {
+  allSessions.forEach(s => {
+    if (!s.date) return;
+
+    if (s.meetingType === "group") {
+      const member = allDisciples.find(d => d.id === s.discipleId);
+      const disciplerName = (s.disciplerName || member?.discipler || "Unassigned").trim();
+      const batchKey = s.groupBatchId || `grp_${s.date}_${disciplerName}_${getSessionActivityLabel(s)}`;
+
+      if (!groupedBatches.has(batchKey)) {
+        groupedBatches.set(batchKey, {
+          groupBatchId: batchKey,
+          disciplerName,
+          date: s.date,
+          activity: getSessionActivityLabel(s),
+          sessions: []
+        });
+      }
+      groupedBatches.get(batchKey).sessions.push(s);
+    } else {
       const member = allDisciples.find(d => d.id === s.discipleId);
       const { primary } = formatDisplayName(member);
-      const typeTag = s.meetingType === "group" ? "[Group] " : "";
+      const activityText = getSessionActivityLabel(s);
 
-      return {
+      calendarEvents.push({
         id: s.id,
-        title: `${typeTag}${primary} — ${formatLessonTopic(s)}`,
+        title: `${primary} — ${activityText}`,
         start: s.date,
         allDay: true,
         extendedProps: {
           ...s,
-          memberName: primary,
-          involvement: member?.involvement || "Disciple",
-          lessonTopicText: formatLessonTopic(s)
+          isGroupEvent: false,
+          displayTitle: primary,
+          subTitle: activityText,
+          involvement: member?.involvement || "Disciple"
         }
-      };
+      });
+    }
+  });
+
+  groupedBatches.forEach((group) => {
+    const count = group.sessions.length;
+    const attendeeLabel = `${count} ${count === 1 ? "disciple" : "disciples"}`;
+    calendarEvents.push({
+      id: group.groupBatchId,
+      title: `GRP ${group.disciplerName} — ${group.activity} (${attendeeLabel})`,
+      start: group.date,
+      allDay: true,
+      extendedProps: {
+        isGroupEvent: true,
+        groupBatchId: group.groupBatchId,
+        disciplerName: group.disciplerName,
+        date: group.date,
+        activity: group.activity,
+        sessions: group.sessions,
+        displayTitle: group.disciplerName,
+        subTitle: `${group.activity} · ${attendeeLabel}`,
+        involvement: "Group"
+      }
     });
+  });
+
+  return calendarEvents;
+}
+
+function renderCalendar() {
+  const calEl = document.getElementById("fullcalendar-el");
+  if (!calEl || !window.FullCalendar) return;
+
+  const events = buildCalendarEvents();
 
   if (!calendarInstance) {
     calendarInstance = new FullCalendar.Calendar(calEl, {
@@ -1360,19 +1443,19 @@ function renderCalendar() {
       },
       editable: true,
       selectable: true,
-      dayMaxEvents: 3,
+      dayMaxEvents: 4,
       events,
       eventContent: (arg) => {
         const props = arg.event.extendedProps;
-        const theme = getRoleEventTheme(props.involvement);
-        const groupPrefix = props.meetingType === "group"
-          ? `<span class="text-[9px] font-extrabold uppercase tracking-wider px-1 rounded bg-white/80 mr-1">GRP</span>`
+        const theme = getRoleEventTheme(props.involvement, props.isGroupEvent);
+        const groupBadge = props.isGroupEvent
+          ? `<span class="text-[9px] font-extrabold uppercase tracking-wider px-1.5 py-0.2 rounded bg-amber-400/30 text-amber-950 mr-1">GRP</span>`
           : "";
         const wrapper = document.createElement("div");
         wrapper.className = `w-full px-2 py-1 rounded-md text-[11px] leading-tight transition cursor-pointer shadow-2xs truncate ${theme.pillClass}`;
         wrapper.innerHTML = `
-          <div class="font-bold truncate">${groupPrefix}${props.memberName}</div>
-          <div class="text-[10px] opacity-80 truncate">${props.lessonTopicText}</div>
+          <div class="font-bold truncate">${groupBadge}${props.displayTitle}</div>
+          <div class="text-[10px] opacity-80 truncate">${props.subTitle}</div>
         `;
         return { domNodes: [wrapper] };
       },
@@ -1385,9 +1468,19 @@ function renderCalendar() {
       },
       eventDrop: async (info) => {
         const newDate = info.event.startStr.split("T")[0];
-        await updateDoc(doc(db, "sessions", info.event.id), {
-          date: newDate
-        });
+        const props = info.event.extendedProps;
+
+        if (props.isGroupEvent && Array.isArray(props.sessions)) {
+          const batch = writeBatch(db);
+          props.sessions.forEach(s => {
+            batch.update(doc(db, "sessions", s.id), { date: newDate });
+          });
+          await batch.commit();
+        } else {
+          await updateDoc(doc(db, "sessions", info.event.id), {
+            date: newDate
+          });
+        }
       }
     });
     calendarInstance.render();
@@ -1401,32 +1494,49 @@ function renderCalendar() {
   });
 }
 
-// Event Modal Logic
+// Event Modal Logic (Supports Creating & Editing Both 1-on-1 and Group Cards)
 const eventModal = document.getElementById("event-modal");
 const deleteEventBtn = document.getElementById("delete-event-btn");
+let activeGroupSessionsForEdit = [];
 
 function openEventModal(ev = {}) {
-  const isEditing = Boolean(ev.id);
-  document.getElementById("ev-id").value = ev.id || "";
-  document.getElementById("event-modal-title").textContent = isEditing ? "Edit Discipleship Meetup" : "Schedule Discipleship Meetup";
+  const isGroupEdit = Boolean(ev.isGroupEvent);
+  const isSingleEdit = Boolean(ev.id && !isGroupEdit);
+  const isEditing = isGroupEdit || isSingleEdit;
 
-  // Show format toggle on create; lock to 1-on-1 record view when editing a specific session
+  document.getElementById("ev-id").value = isSingleEdit ? ev.id : "";
+  document.getElementById("ev-group-batch-id").value = isGroupEdit ? ev.groupBatchId : "";
+  activeGroupSessionsForEdit = isGroupEdit ? (ev.sessions || []) : [];
+
+  document.getElementById("event-modal-title").textContent = isGroupEdit
+    ? `Group Discipleship — ${ev.disciplerName}`
+    : (isSingleEdit ? "Edit One-on-One Meetup" : "Schedule Discipleship Meetup");
+
+  // Lock format toggle when editing an existing record
   document.getElementById("ev-type-wrapper").classList.toggle("hidden", isEditing);
-  setModalMeetingType("one-on-one");
 
-  modalDisciplePicker.setById(ev.discipleId || "");
-  modalGroupPicker.reset();
+  if (isGroupEdit) {
+    setModalMeetingType("group");
+    modalDisciplePicker.setById("");
+    const attendeeIds = activeGroupSessionsForEdit.map(s => s.discipleId);
+    modalGroupPicker.setDisciplerAndAttendees(ev.disciplerName, attendeeIds);
+  } else {
+    setModalMeetingType("one-on-one");
+    modalGroupPicker.reset();
+    modalDisciplePicker.setById(ev.discipleId || "");
+  }
 
   document.getElementById("ev-date").value = ev.date || new Date().toISOString().split("T")[0];
-  document.getElementById("ev-lesson").value = ev.lesson || "";
-  document.getElementById("ev-topic").value = ev.topic || "";
+  setModalActivity(ev.activity || "Lesson");
 
   deleteEventBtn.classList.toggle("hidden", !isEditing);
+  deleteEventBtn.textContent = isGroupEdit ? "Delete Group Session" : "Delete Event";
   eventModal.classList.remove("hidden");
 }
 
 function closeEventModal() {
   eventModal.classList.add("hidden");
+  activeGroupSessionsForEdit = [];
 }
 
 document.getElementById("cal-new-event-btn").addEventListener("click", () => openEventModal());
@@ -1440,20 +1550,62 @@ document.getElementById("event-modal-form").addEventListener("submit", async (e)
   e.preventDefault();
   if (!auth.currentUser) return alert("Please sign in first.");
 
-  const id = document.getElementById("ev-id").value;
+  const singleId = document.getElementById("ev-id").value;
+  const groupBatchId = document.getElementById("ev-group-batch-id").value;
   const meetingType = document.getElementById("ev-meeting-type").value;
   const date = document.getElementById("ev-date").value;
-  const lesson = document.getElementById("ev-lesson").value.trim();
-  const topic = document.getElementById("ev-topic").value.trim();
+  const activity = document.getElementById("ev-activity").value;
 
-  if (id) {
+  if (groupBatchId) {
+    // Updating an existing Group Discipleship card (date, activity, and checked attendees)
+    const disciplerName = modalGroupPicker.getDisciplerName();
+    if (!disciplerName) return alert("Please select a discipler.");
+
+    const selectedIds = modalGroupPicker.getSelectedDiscipleIds();
+    if (selectedIds.length === 0) return alert("Please keep at least one disciple checked, or click Delete Group Session.");
+
+    const batch = writeBatch(db);
+    const existingByDisciple = new Map(activeGroupSessionsForEdit.map(s => [s.discipleId, s]));
+    const selectedSet = new Set(selectedIds);
+
+    // Update kept attendees & add newly checked attendees
+    selectedIds.forEach(discipleId => {
+      const existing = existingByDisciple.get(discipleId);
+      if (existing) {
+        batch.update(doc(db, "sessions", existing.id), {
+          disciplerName,
+          date,
+          activity
+        });
+      } else {
+        const ref = doc(collection(db, "sessions"));
+        batch.set(ref, {
+          discipleId,
+          disciplerName,
+          meetingType: "group",
+          groupBatchId,
+          date,
+          activity,
+          createdAt: serverTimestamp()
+        });
+      }
+    });
+
+    // Remove unchecked attendees from this group session
+    activeGroupSessionsForEdit.forEach(s => {
+      if (!selectedSet.has(s.discipleId)) {
+        batch.delete(doc(db, "sessions", s.id));
+      }
+    });
+
+    await batch.commit();
+  } else if (singleId) {
     const discipleId = document.getElementById("ev-disciple").value;
     if (!discipleId) return alert("Please select a disciple from the nickname suggestions.");
-    await updateDoc(doc(db, "sessions", id), {
+    await updateDoc(doc(db, "sessions", singleId), {
       discipleId,
       date,
-      lesson,
-      topic
+      activity
     });
   } else if (meetingType === "one-on-one") {
     const discipleId = document.getElementById("ev-disciple").value;
@@ -1462,8 +1614,7 @@ document.getElementById("event-modal-form").addEventListener("submit", async (e)
       discipleId,
       meetingType: "one-on-one",
       date,
-      lesson,
-      topic,
+      activity,
       createdAt: serverTimestamp()
     });
   } else {
@@ -1474,7 +1625,7 @@ document.getElementById("event-modal-form").addEventListener("submit", async (e)
     if (selectedIds.length === 0) return alert("Please check at least one disciple who attended.");
 
     const batch = writeBatch(db);
-    const groupBatchId = `grp_${Date.now()}`;
+    const newBatchId = `grp_${Date.now()}`;
 
     selectedIds.forEach(discipleId => {
       const ref = doc(collection(db, "sessions"));
@@ -1482,10 +1633,9 @@ document.getElementById("event-modal-form").addEventListener("submit", async (e)
         discipleId,
         disciplerName,
         meetingType: "group",
-        groupBatchId,
+        groupBatchId: newBatchId,
         date,
-        lesson,
-        topic,
+        activity,
         createdAt: serverTimestamp()
       });
     });
@@ -1497,9 +1647,20 @@ document.getElementById("event-modal-form").addEventListener("submit", async (e)
 });
 
 deleteEventBtn.addEventListener("click", async () => {
-  const id = document.getElementById("ev-id").value;
-  if (id && confirm("Remove this scheduled meetup?")) {
-    await deleteDoc(doc(db, "sessions", id));
+  const singleId = document.getElementById("ev-id").value;
+  const groupBatchId = document.getElementById("ev-group-batch-id").value;
+
+  if (groupBatchId && activeGroupSessionsForEdit.length > 0) {
+    if (confirm("Remove this entire group discipleship session for all checked disciples?")) {
+      const batch = writeBatch(db);
+      activeGroupSessionsForEdit.forEach(s => {
+        batch.delete(doc(db, "sessions", s.id));
+      });
+      await batch.commit();
+      closeEventModal();
+    }
+  } else if (singleId && confirm("Remove this scheduled meetup?")) {
+    await deleteDoc(doc(db, "sessions", singleId));
     closeEventModal();
   }
 });
@@ -1554,13 +1715,10 @@ function openMemberEditModal(id) {
 
   document.getElementById("edit-sessions-list").innerHTML = memberLogs.length
     ? memberLogs.map(l => `
-      <div class="p-3 rounded-lg border border-slate-200 bg-slate-50/70 text-xs flex justify-between items-start gap-2">
-        <div>
-          <div class="flex items-center gap-1.5">
-            <span class="font-bold text-slate-900">${l.lesson || "Lesson"}</span>
-            ${getMeetingTypeBadge(l.meetingType)}
-          </div>
-          ${l.topic ? `<p class="text-slate-600 mt-0.5">${l.topic}</p>` : ""}
+      <div class="p-3 rounded-lg border border-slate-200 bg-slate-50/70 text-xs flex justify-between items-center gap-2">
+        <div class="flex items-center gap-1.5">
+          <span class="font-bold text-slate-900">${getSessionActivityLabel(l)}</span>
+          ${getMeetingTypeBadge(l.meetingType)}
         </div>
         <span class="text-slate-700 font-semibold shrink-0">${formatReadableDate(l.date)}</span>
       </div>
