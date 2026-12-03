@@ -3,33 +3,51 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CBC Cavite Discipleship Monitoring System</title>
+  <title>CBC Family Cavite — Discipleship Monitoring System</title>
+  <link rel="icon" type="image/png" href="./COMMUNITY BAPTIST CHURCH FAMILY CAVITE - 3.png" />
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Chart.js for Analytics -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <!-- jsPDF & AutoTable for Executive PDF Report Generation -->
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.3/dist/jspdf.plugin.autotable.min.js"></script>
-  <!-- FullCalendar for Google/Apple Calendar Experience -->
+  <!-- FullCalendar for Meeting Schedule -->
   <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
-  <link rel="stylesheet" href="./styles.css?v=11" />
+  <link rel="stylesheet" href="./styles.css?v=12" />
 </head>
-<body class="bg-slate-50 text-slate-800 font-sans min-h-screen flex flex-col">
+<body class="bg-slate-50 text-slate-800 font-sans min-h-screen flex flex-col antialiased selection:bg-amber-200 selection:text-slate-900">
 
   <!-- Top Navigation Bar -->
-  <nav class="bg-indigo-900 text-white px-6 py-3.5 shadow-md flex flex-wrap justify-between items-center gap-4 no-print">
-    <div class="flex items-center gap-3">
-      <div class="w-9 h-9 rounded-lg bg-indigo-700 flex items-center justify-center font-bold text-lg shadow-inner">C</div>
+  <nav class="bg-slate-900 text-white px-6 py-3 shadow-md border-b border-slate-800 flex flex-wrap justify-between items-center gap-4 no-print">
+    <div class="flex items-center gap-3.5">
+      <div class="w-11 h-11 rounded-full bg-white p-0.5 shadow-sm ring-2 ring-amber-400/80 flex items-center justify-center overflow-hidden shrink-0 transition-transform duration-200 hover:scale-105">
+        <img
+          id="church-logo-img"
+          src="./COMMUNITY BAPTIST CHURCH FAMILY CAVITE - 3.png"
+          alt="Community Baptist Church - Family Cavite Logo"
+          class="w-full h-full object-contain rounded-full"
+          onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');"
+        />
+        <span class="hidden font-black text-xs text-slate-900 tracking-tighter">CBC</span>
+      </div>
       <div>
-        <h1 class="text-lg font-bold tracking-wide leading-tight">CBC Cavite Discipleship</h1>
-        <p class="text-[11px] text-indigo-200">Monitoring, Analytics & Meetup Scheduler</p>
+        <div class="flex items-center gap-2">
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-white leading-tight">CBC Family Cavite</h1>
+          <span class="hidden sm:inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-400/15 text-amber-300 border border-amber-400/30">
+            Discipleship
+          </span>
+        </div>
+        <p class="text-[11px] text-slate-400">Community Baptist Church &bull; Monitoring &amp; Analytics</p>
       </div>
     </div>
 
     <div class="flex flex-wrap items-center gap-2.5">
       <!-- Global Name Format Selector -->
-      <div class="flex items-center gap-1.5 bg-indigo-800/80 border border-indigo-700 px-2.5 py-1.5 rounded-lg">
-        <span class="text-[11px] text-indigo-200">Name View:</span>
+      <div class="flex items-center gap-1.5 bg-slate-800/90 border border-slate-700 px-3 py-1.5 rounded-lg transition-colors hover:border-slate-600">
+        <svg class="w-3.5 h-3.5 text-amber-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
+        </svg>
+        <span class="text-[11px] text-slate-400">Name View:</span>
         <select id="name-format" class="bg-transparent text-xs font-semibold text-white focus:outline-none cursor-pointer">
           <option value="lastFirst" class="text-slate-900">Last, First</option>
           <option value="firstLast" class="text-slate-900">First Last</option>
@@ -38,42 +56,63 @@
         </select>
       </div>
 
-      <label for="csv-upload" class="cursor-pointer bg-indigo-700 hover:bg-indigo-600 text-white px-3 py-1.5 rounded-lg text-xs font-medium border border-indigo-500 transition">
-        ↑ Import CSV
+      <label for="csv-upload" class="btn-interactive cursor-pointer bg-slate-800 hover:bg-slate-700 text-slate-100 px-3.5 py-1.5 rounded-lg text-xs font-medium border border-slate-700 inline-flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+        </svg>
+        Import CSV
       </label>
       <input type="file" id="csv-upload" accept=".csv" class="hidden" />
 
-      <button id="login-btn" class="bg-white text-indigo-900 px-4 py-1.5 rounded-lg font-semibold text-xs hover:bg-indigo-50 transition">
+      <button id="login-btn" class="btn-interactive bg-amber-400 text-slate-950 px-4 py-1.5 rounded-lg font-bold text-xs hover:bg-amber-300 shadow-xs inline-flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15m3 0l3-3m0 0l-3-3m3 3H9" />
+        </svg>
         Sign In with Google
       </button>
-      <button id="logout-btn" class="hidden bg-indigo-950 text-indigo-200 hover:text-white px-3.5 py-1.5 rounded-lg text-xs border border-indigo-800">
+      <button id="logout-btn" class="hidden btn-interactive bg-slate-800 text-slate-300 hover:text-white hover:bg-slate-700 px-3.5 py-1.5 rounded-lg text-xs font-medium border border-slate-700">
         Sign Out
       </button>
     </div>
   </nav>
 
-  <!-- Primary 4-Tab Bar -->
-  <div class="bg-white border-b border-slate-200 px-6 sticky top-0 z-30 no-print">
-    <div class="max-w-7xl mx-auto flex overflow-x-auto gap-6">
-      <button data-tab="dashboard" class="main-tab-btn py-3.5 text-sm font-semibold border-b-2 border-indigo-600 text-indigo-700 whitespace-nowrap flex items-center gap-2">
-        <span>🏠</span> Dashboard
+  <!-- Primary 4-Tab Navigation Bar -->
+  <div class="bg-white/95 backdrop-blur-xs border-b border-slate-200 px-6 sticky top-0 z-30 no-print">
+    <div class="max-w-7xl mx-auto flex overflow-x-auto gap-7">
+      <button data-tab="dashboard" class="main-tab-btn py-3.5 text-sm font-semibold border-b-2 border-amber-500 text-slate-900 whitespace-nowrap inline-flex items-center gap-2 transition-colors">
+        <svg class="w-4 h-4 text-amber-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z" />
+        </svg>
+        Dashboard
       </button>
-      <button data-tab="analytics" class="main-tab-btn py-3.5 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap flex items-center gap-2">
-        <span>📊</span> Analytics
+      <button data-tab="analytics" class="main-tab-btn py-3.5 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-900 whitespace-nowrap inline-flex items-center gap-2 transition-colors">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
+        </svg>
+        Analytics
       </button>
-      <button data-tab="masterlist" class="main-tab-btn py-3.5 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap flex items-center gap-2">
-        <span>🗂️</span> Master List
+      <button data-tab="masterlist" class="main-tab-btn py-3.5 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-900 whitespace-nowrap inline-flex items-center gap-2 transition-colors">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M18 18.72a9.094 9.094 0 003.741-.479 3 3 0 00-4.682-2.72m.94 3.198l.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0112 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 016 18.719m12 0a5.971 5.971 0 00-.941-3.197m0 0A5.995 5.995 0 0012 12.75a5.995 5.995 0 00-5.058 2.772m0 0a3 3 0 00-4.681 2.72 8.986 8.986 0 003.74.477m.94-3.197a5.971 5.971 0 00-.94 3.197M15 6.75a3 3 0 11-6 0 3 3 0 016 0zm6 3a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0zm-13.5 0a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0z" />
+        </svg>
+        Master List
       </button>
-      <button data-tab="calendar" class="main-tab-btn py-3.5 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap flex items-center gap-2">
-        <span>📅</span> Calendar of Meetings
+      <button data-tab="calendar" class="main-tab-btn py-3.5 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-900 whitespace-nowrap inline-flex items-center gap-2 transition-colors">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" />
+        </svg>
+        Calendar of Meetings
       </button>
     </div>
   </div>
 
-  <!-- Auth Banner (shown if signed out) -->
+  <!-- Auth Banner -->
   <div id="auth-warning-banner" class="max-w-7xl mx-auto w-full px-6 pt-6">
-    <div class="bg-amber-50 border border-amber-200 text-amber-800 px-4 py-3 rounded-xl text-xs flex justify-between items-center">
-      <span>Please click <strong>Sign In with Google</strong> in the top-right corner to load and save records in your CBC Cavite Discipleship database.</span>
+    <div class="bg-amber-50 border border-amber-200/90 text-amber-900 px-4 py-3 rounded-xl text-xs flex items-center gap-2.5 shadow-2xs">
+      <svg class="w-4 h-4 text-amber-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
+      </svg>
+      <span>Please click <strong>Sign In with Google</strong> in the top-right corner to load and save records in your CBC Family Cavite Discipleship database.</span>
     </div>
   </div>
 
@@ -83,100 +122,140 @@
     <!-- ============================================================ -->
     <!-- TAB 1: DASHBOARD                                             -->
     <!-- ============================================================ -->
-    <section id="view-dashboard" class="space-y-6">
+    <section id="view-dashboard" class="view-section space-y-6">
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div class="bg-white p-5 rounded-xl shadow-2xs border border-slate-200">
-          <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Total Master List</p>
-          <p id="dash-stat-total" class="text-3xl font-bold text-indigo-600 mt-1">0</p>
+        <div class="kpi-card bg-white p-5 rounded-xl border border-slate-200/90 shadow-2xs">
+          <div class="flex items-center justify-between">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Total Master List</p>
+            <span class="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z" />
+              </svg>
+            </span>
+          </div>
+          <p id="dash-stat-total" class="text-3xl font-extrabold text-slate-900 mt-2">0</p>
           <p class="text-[11px] text-slate-500 mt-1">Registered members</p>
         </div>
-        <div class="bg-white p-5 rounded-xl shadow-2xs border border-slate-200">
-          <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Active Members</p>
-          <p id="dash-stat-active" class="text-3xl font-bold text-emerald-600 mt-1">0</p>
-          <p id="dash-stat-inactive-sub" class="text-[11px] text-slate-500 mt-1">0 Inactive · 0 Eval · 0 No Data</p>
+
+        <div class="kpi-card bg-white p-5 rounded-xl border border-slate-200/90 shadow-2xs">
+          <div class="flex items-center justify-between">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Active Members</p>
+            <span class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+            </span>
+          </div>
+          <p id="dash-stat-active" class="text-3xl font-extrabold text-emerald-600 mt-2">0</p>
+          <p id="dash-stat-inactive-sub" class="text-[11px] text-slate-500 mt-1">0 Inactive &middot; 0 Eval &middot; 0 No Data</p>
         </div>
-        <div class="bg-white p-5 rounded-xl shadow-2xs border border-slate-200">
-          <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Meetings This Month</p>
-          <p id="dash-stat-month-meetings" class="text-3xl font-bold text-sky-600 mt-1">0</p>
+
+        <div class="kpi-card bg-white p-5 rounded-xl border border-slate-200/90 shadow-2xs">
+          <div class="flex items-center justify-between">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Meetings This Month</p>
+            <span class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" />
+              </svg>
+            </span>
+          </div>
+          <p id="dash-stat-month-meetings" class="text-3xl font-extrabold text-slate-900 mt-2">0</p>
           <p id="dash-stat-total-meetings" class="text-[11px] text-slate-500 mt-1">0 all-time logged</p>
         </div>
-        <div class="bg-white p-5 rounded-xl shadow-2xs border border-slate-200">
-          <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Top Discipler (Month)</p>
-          <p id="dash-stat-top-discipler" class="text-xl font-bold text-purple-700 mt-2 truncate">—</p>
+
+        <div class="kpi-card bg-white p-5 rounded-xl border border-slate-200/90 shadow-2xs">
+          <div class="flex items-center justify-between">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Top Discipler (Month)</p>
+            <span class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M11.48 3.499a.562.562 0 011.04 0l2.125 5.111a.563.563 0 00.475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 00-.182.557l1.285 5.385a.562.562 0 01-.84.61l-4.725-2.885a.563.563 0 00-.586 0L6.982 20.54a.562.562 0 01-.84-.61l1.285-5.386a.562.562 0 00-.182-.557l-4.204-3.602a.563.563 0 01.321-.988l5.518-.442a.563.563 0 00.475-.345L11.48 3.5z" />
+              </svg>
+            </span>
+          </div>
+          <p id="dash-stat-top-discipler" class="text-xl font-extrabold text-slate-900 mt-2.5 truncate">&mdash;</p>
           <p id="dash-stat-top-count" class="text-[11px] text-slate-500 mt-1">0 meetups led</p>
         </div>
       </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <!-- Streamlined Meeting Card -->
-        <div class="lg:col-span-5 bg-white p-6 rounded-xl shadow-2xs border border-slate-200">
-          <h2 class="text-base font-bold text-slate-900 mb-1">Add New Discipleship Meeting</h2>
-          <p class="text-xs text-slate-500 mb-4">Syncs directly with the Calendar & updates the Master List automatically.</p>
+        <div class="lg:col-span-5 bg-white p-6 rounded-xl shadow-2xs border border-slate-200/90">
+          <div class="flex items-center gap-2.5 mb-1">
+            <span class="w-2 h-5 rounded-full bg-amber-400"></span>
+            <h2 class="text-base font-bold text-slate-900">Log Discipleship Meeting</h2>
+          </div>
+          <p class="text-xs text-slate-500 mb-5">Syncs directly with the Calendar and updates the Master List automatically.</p>
 
-          <form id="dash-meeting-form" class="space-y-3.5" autocomplete="off">
+          <form id="dash-meeting-form" class="space-y-4" autocomplete="off">
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <!-- Search & Suggest by Disciple Nickname -->
               <div class="relative">
-                <label class="block text-xs font-medium text-slate-600 mb-1">Disciple (Nickname)</label>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Disciple (Nickname)</label>
                 <input
                   type="text"
                   id="dash-disciple-search"
-                  placeholder="Type nickname to search..."
+                  placeholder="Type nickname..."
                   required
-                  class="w-full border border-slate-300 p-2.5 rounded-lg text-sm focus:border-indigo-500 focus:outline-none"
+                  class="input-field w-full border border-slate-300 p-2.5 rounded-lg text-sm"
                 />
                 <input type="hidden" id="dash-meeting-disciple" />
-                <div id="dash-disciple-suggestions" class="hidden absolute z-30 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-lg max-h-52 overflow-y-auto divide-y divide-slate-100"></div>
+                <div id="dash-disciple-suggestions" class="hidden dropdown-panel absolute z-30 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-lg max-h-52 overflow-y-auto divide-y divide-slate-100"></div>
               </div>
 
               <!-- Auto-filled Discipler -->
               <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Discipler (Auto)</label>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Discipler (Auto)</label>
                 <input
                   type="text"
                   id="dash-meeting-discipler"
                   readonly
-                  placeholder="Select a disciple first"
+                  placeholder="Select a disciple"
                   class="w-full border border-slate-200 bg-slate-50 text-slate-700 font-semibold p-2.5 rounded-lg text-sm cursor-not-allowed"
                 />
               </div>
             </div>
 
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Meeting Date</label>
-              <input type="date" id="dash-meeting-date" required class="w-full border border-slate-300 p-2.5 rounded-lg text-sm" />
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Meeting Date</label>
+              <input type="date" id="dash-meeting-date" required class="input-field w-full border border-slate-300 p-2.5 rounded-lg text-sm" />
             </div>
 
             <!-- Divided Lesson & Topic Section -->
-            <div class="pt-1 border-t border-slate-100">
-              <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Lesson & Topic Details</p>
+            <div class="pt-3 border-t border-slate-100">
+              <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2.5">Lesson &amp; Topic Covered</p>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label class="block text-xs font-medium text-slate-600 mb-1">Lesson</label>
-                  <input type="text" id="dash-meeting-lesson" placeholder="e.g. White Book Lesson 1" required class="w-full border border-slate-300 p-2.5 rounded-lg text-sm" />
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Lesson</label>
+                  <input type="text" id="dash-meeting-lesson" placeholder="e.g. White Book Lesson 1" required class="input-field w-full border border-slate-300 p-2.5 rounded-lg text-sm" />
                 </div>
                 <div>
-                  <label class="block text-xs font-medium text-slate-600 mb-1">Topic</label>
-                  <input type="text" id="dash-meeting-topic" placeholder="e.g. Assurance of Salvation" required class="w-full border border-slate-300 p-2.5 rounded-lg text-sm" />
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Topic</label>
+                  <input type="text" id="dash-meeting-topic" placeholder="e.g. Assurance of Salvation" required class="input-field w-full border border-slate-300 p-2.5 rounded-lg text-sm" />
                 </div>
               </div>
             </div>
 
-            <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm py-2.5 rounded-lg transition shadow-2xs">
-              + Save Discipleship Meeting
+            <button type="submit" class="btn-interactive w-full bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm py-2.5 rounded-lg shadow-2xs inline-flex items-center justify-center gap-2">
+              <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+              </svg>
+              Save Discipleship Meeting
             </button>
           </form>
         </div>
 
         <!-- Recent Meetings Feed -->
-        <div class="lg:col-span-7 bg-white p-6 rounded-xl shadow-2xs border border-slate-200">
+        <div class="lg:col-span-7 bg-white p-6 rounded-xl shadow-2xs border border-slate-200/90">
           <div class="flex justify-between items-center mb-4">
             <div>
               <h2 class="text-base font-bold text-slate-900">Recent Discipleship Meetings</h2>
-              <p class="text-xs text-slate-500">Latest logged 1-on-1s and group check-ins</p>
+              <p class="text-xs text-slate-500">Latest logged 1-on-1 sessions and mentoring check-ins</p>
             </div>
-            <button data-tab="calendar" class="main-tab-jump text-xs font-semibold text-indigo-600 hover:underline">
-              Open Full Calendar &rarr;
+            <button data-tab="calendar" class="main-tab-jump group text-xs font-semibold text-slate-700 hover:text-slate-950 inline-flex items-center gap-1 transition-colors">
+              Open Full Calendar
+              <svg class="w-3.5 h-3.5 transition-transform duration-150 group-hover:translate-x-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+              </svg>
             </button>
           </div>
           <div id="dash-recent-meetings-list" class="divide-y divide-slate-100">
@@ -187,61 +266,64 @@
     </section>
 
     <!-- ============================================================ -->
-    <!-- TAB 2: ANALYTICS (DOWNLOADABLE)                              -->
+    <!-- TAB 2: ANALYTICS                                             -->
     <!-- ============================================================ -->
-    <section id="view-analytics" class="hidden space-y-6">
-      <div class="bg-white p-4 rounded-xl shadow-2xs border border-slate-200 flex flex-wrap justify-between items-center gap-4">
+    <section id="view-analytics" class="view-section hidden space-y-6">
+      <div class="bg-white p-4 rounded-xl shadow-2xs border border-slate-200/90 flex flex-wrap justify-between items-center gap-4">
         <div class="flex flex-wrap items-center gap-2">
           <span class="text-xs font-bold uppercase tracking-wider text-slate-400 mr-1">Timeframe:</span>
           <div id="analytics-period-buttons" class="inline-flex flex-wrap bg-slate-100 p-1 rounded-lg gap-1">
-            <button data-period="weekly" class="period-btn px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900">Weekly</button>
-            <button data-period="monthly" class="period-btn px-3 py-1.5 rounded-md text-xs font-semibold bg-white text-indigo-700 shadow-2xs">Monthly</button>
-            <button data-period="quarterly" class="period-btn px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900">Quarterly</button>
-            <button data-period="halfYear" class="period-btn px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900">Half a Year</button>
-            <button data-period="yearly" class="period-btn px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900">Yearly</button>
+            <button data-period="weekly" class="period-btn px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 transition">Weekly</button>
+            <button data-period="monthly" class="period-btn px-3 py-1.5 rounded-md text-xs font-semibold bg-white text-slate-900 shadow-2xs transition">Monthly</button>
+            <button data-period="quarterly" class="period-btn px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 transition">Quarterly</button>
+            <button data-period="halfYear" class="period-btn px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 transition">Half a Year</button>
+            <button data-period="yearly" class="period-btn px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 transition">Yearly</button>
           </div>
         </div>
 
         <div class="flex flex-wrap items-center gap-2 no-print">
-          <button id="export-analytics-pdf" class="bg-rose-600 hover:bg-rose-700 text-white px-3.5 py-1.5 rounded-lg text-xs font-semibold transition">
-            ⬇ Download PDF
+          <button id="export-analytics-pdf" class="btn-interactive bg-slate-900 hover:bg-slate-800 text-white px-3.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+            </svg>
+            Download PDF
           </button>
-          <button id="export-analytics-csv" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-1.5 rounded-lg text-xs font-semibold transition">
-            ⬇ Export CSV
+          <button id="export-analytics-csv" class="btn-interactive bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 px-3.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5">
+            Export CSV
           </button>
-          <button id="export-analytics-json" class="bg-slate-700 hover:bg-slate-800 text-white px-3.5 py-1.5 rounded-lg text-xs font-semibold transition">
-            ⬇ Export JSON
+          <button id="export-analytics-json" class="btn-interactive bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 px-3.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5">
+            Export JSON
           </button>
         </div>
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-2xs">
-          <p class="text-xs text-slate-500 uppercase font-semibold">Meetings in Selected Period</p>
-          <p id="ana-period-count" class="text-3xl font-bold text-indigo-600 mt-1">0</p>
+        <div class="kpi-card bg-white p-5 rounded-xl border border-slate-200/90 shadow-2xs">
+          <p class="text-xs text-slate-500 uppercase font-bold tracking-wider">Meetings in Selected Period</p>
+          <p id="ana-period-count" class="text-3xl font-extrabold text-slate-900 mt-1.5">0</p>
           <p id="ana-period-label" class="text-xs text-slate-400 mt-1">Last 30 Days</p>
         </div>
-        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-2xs">
-          <p class="text-xs text-slate-500 uppercase font-semibold">Active Participation Rate</p>
-          <p id="ana-active-rate" class="text-3xl font-bold text-emerald-600 mt-1">0%</p>
+        <div class="kpi-card bg-white p-5 rounded-xl border border-slate-200/90 shadow-2xs">
+          <p class="text-xs text-slate-500 uppercase font-bold tracking-wider">Active Participation Rate</p>
+          <p id="ana-active-rate" class="text-3xl font-extrabold text-emerald-600 mt-1.5">0%</p>
           <p id="ana-active-sub" class="text-xs text-slate-400 mt-1">0 of 0 members active</p>
         </div>
-        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-2xs">
-          <p class="text-xs text-slate-500 uppercase font-semibold">Unique Disciples Reached</p>
-          <p id="ana-unique-disciples" class="text-3xl font-bold text-sky-600 mt-1">0</p>
+        <div class="kpi-card bg-white p-5 rounded-xl border border-slate-200/90 shadow-2xs">
+          <p class="text-xs text-slate-500 uppercase font-bold tracking-wider">Unique Disciples Reached</p>
+          <p id="ana-unique-disciples" class="text-3xl font-extrabold text-indigo-600 mt-1.5">0</p>
           <p class="text-xs text-slate-400 mt-1">In selected period</p>
         </div>
       </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div class="lg:col-span-2 bg-white p-5 rounded-xl border border-slate-200 shadow-2xs">
+        <div class="lg:col-span-2 bg-white p-5 rounded-xl border border-slate-200/90 shadow-2xs">
           <h3 class="text-sm font-bold text-slate-800 mb-3">Discipleship Meetings Trend</h3>
           <div class="h-64">
             <canvas id="meetings-trend-chart"></canvas>
           </div>
         </div>
-        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-2xs">
-          <h3 class="text-sm font-bold text-slate-800 mb-3">Involvement & Activity Breakdown</h3>
+        <div class="bg-white p-5 rounded-xl border border-slate-200/90 shadow-2xs">
+          <h3 class="text-sm font-bold text-slate-800 mb-3">Involvement Breakdown</h3>
           <div class="h-64 flex items-center justify-center">
             <canvas id="involvement-pie-chart"></canvas>
           </div>
@@ -249,17 +331,17 @@
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div class="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
-          <div class="px-5 py-4 border-b border-slate-200 bg-slate-50 flex justify-between items-center">
-            <h3 class="text-sm font-bold text-slate-900">🏆 Most Active Disciplers (Top 10)</h3>
+        <div class="bg-white rounded-xl border border-slate-200/90 shadow-2xs overflow-hidden">
+          <div class="px-5 py-4 border-b border-slate-200 bg-slate-50/80 flex justify-between items-center">
+            <h3 class="text-sm font-bold text-slate-900">Most Active Disciplers (Top 10)</h3>
             <span class="text-xs text-slate-500">By meetings led</span>
           </div>
           <div id="top-disciplers-list" class="divide-y divide-slate-100"></div>
         </div>
 
-        <div class="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
-          <div class="px-5 py-4 border-b border-slate-200 bg-slate-50 flex justify-between items-center">
-            <h3 class="text-sm font-bold text-slate-900">🌟 Most Active Disciples (Top 10)</h3>
+        <div class="bg-white rounded-xl border border-slate-200/90 shadow-2xs overflow-hidden">
+          <div class="px-5 py-4 border-b border-slate-200 bg-slate-50/80 flex justify-between items-center">
+            <h3 class="text-sm font-bold text-slate-900">Most Active Disciples (Top 10)</h3>
             <span class="text-xs text-slate-500">By sessions attended</span>
           </div>
           <div id="top-disciples-list" class="divide-y divide-slate-100"></div>
@@ -268,47 +350,56 @@
     </section>
 
     <!-- ============================================================ -->
-    <!-- TAB 3: MASTER LIST (4-TIER CALENDAR-SYNCED STATUSES)         -->
+    <!-- TAB 3: MASTER LIST (READ-ONLY VIEW + EDIT ALL CARD MODAL)    -->
     <!-- ============================================================ -->
-    <section id="view-masterlist" class="hidden space-y-6">
+    <section id="view-masterlist" class="view-section hidden space-y-6">
       <!-- Add Member Form -->
-      <div class="bg-white p-5 rounded-xl shadow-2xs border border-slate-200">
+      <div class="bg-white p-5 rounded-xl shadow-2xs border border-slate-200/90">
         <div class="flex flex-wrap justify-between items-center mb-3 gap-2">
-          <h2 class="text-sm font-bold text-slate-800">Add New Member to Master List</h2>
-          <span class="text-[11px] text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded-full font-medium">
-            📅 No meetings: <strong>No Data</strong> · &lt;3 mos: <strong>Active</strong> · 3–11 mos: <strong>Inactive</strong> · &gt;1 yr: <strong>For Evaluation</strong>
+          <h2 class="text-sm font-bold text-slate-900">Add New Member to Master List</h2>
+          <span class="text-[11px] text-slate-600 bg-slate-100 px-3 py-1 rounded-full font-medium">
+            Status Rules: <strong>No Data</strong> (0 meets) &bull; <strong>Active</strong> (&lt;3 mos) &bull; <strong>Inactive</strong> (3&ndash;11 mos) &bull; <strong>For Evaluation</strong> (&gt;1 yr)
           </span>
         </div>
         <form id="member-add-form" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5">
-          <input type="text" id="add-lastName" placeholder="Last Name" required class="border border-slate-300 p-2 rounded-lg text-xs" />
-          <input type="text" id="add-firstName" placeholder="First Name" required class="border border-slate-300 p-2 rounded-lg text-xs" />
-          <input type="text" id="add-nickname" placeholder="Nickname" class="border border-slate-300 p-2 rounded-lg text-xs" />
-          <input type="text" id="add-discipler" placeholder="Discipler" required class="border border-slate-300 p-2 rounded-lg text-xs" />
-          <select id="add-involvement" class="border border-slate-300 p-2 rounded-lg text-xs bg-white">
+          <input type="text" id="add-lastName" placeholder="Last Name" required class="input-field border border-slate-300 p-2 rounded-lg text-xs" />
+          <input type="text" id="add-firstName" placeholder="First Name" required class="input-field border border-slate-300 p-2 rounded-lg text-xs" />
+          <input type="text" id="add-nickname" placeholder="Nickname" class="input-field border border-slate-300 p-2 rounded-lg text-xs" />
+          <input type="text" id="add-discipler" placeholder="Discipler" required class="input-field border border-slate-300 p-2 rounded-lg text-xs" />
+          <select id="add-involvement" class="input-field border border-slate-300 p-2 rounded-lg text-xs bg-white">
             <option value="Disciple">Disciple</option>
             <option value="Kids Disciple">Kids Disciple</option>
             <option value="Discipler">Discipler</option>
             <option value="Disciple Making Disciple">Disciple Making Disciple</option>
           </select>
-          <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg text-xs py-2 transition">
-            + Add Member
+          <button type="submit" class="btn-interactive bg-slate-900 hover:bg-slate-800 text-white font-semibold rounded-lg text-xs py-2 inline-flex items-center justify-center gap-1.5">
+            <svg class="w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+            </svg>
+            Add Member
           </button>
         </form>
       </div>
 
       <!-- Master List Toolbar -->
-      <div class="bg-white p-4 rounded-xl shadow-2xs border border-slate-200 flex flex-wrap justify-between items-center gap-3">
+      <div class="bg-white p-4 rounded-xl shadow-2xs border border-slate-200/90 flex flex-wrap justify-between items-center gap-3">
         <div class="flex flex-wrap items-center gap-3">
           <div class="inline-flex bg-slate-100 p-1 rounded-lg">
-            <button id="ml-view-table" class="px-3 py-1.5 rounded-md text-xs font-semibold bg-white text-indigo-700 shadow-2xs">
-              📋 Table View
+            <button id="ml-view-table" class="px-3 py-1.5 rounded-md text-xs font-semibold bg-white text-slate-900 shadow-2xs inline-flex items-center gap-1.5 transition">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 12h16.5m-16.5 3.75h16.5M3.75 19.5h16.5M5.625 4.5h12.75a1.875 1.875 0 010 3.75H5.625a1.875 1.875 0 010-3.75z" />
+              </svg>
+              Table View
             </button>
-            <button id="ml-view-cards" class="px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900">
-              🗂️ Notion Cards
+            <button id="ml-view-cards" class="px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 inline-flex items-center gap-1.5 transition">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 4.5v15m6-15v15m-10.875 0h15.75c.621 0 1.125-.504 1.125-1.125V5.625c0-.621-.504-1.125-1.125-1.125H4.125C3.504 4.5 3 5.004 3 5.625v12.75c0 .621.504 1.125 1.125 1.125z" />
+              </svg>
+              Board View
             </button>
           </div>
 
-          <select id="ml-filter-involvement" class="border border-slate-300 px-3 py-1.5 rounded-lg text-xs bg-white">
+          <select id="ml-filter-involvement" class="input-field border border-slate-300 px-3 py-1.5 rounded-lg text-xs bg-white">
             <option value="ALL">All Involvement</option>
             <option value="Disciple Making Disciple">Disciple Making Disciple</option>
             <option value="Discipler">Discipler</option>
@@ -316,7 +407,7 @@
             <option value="Kids Disciple">Kids Disciple</option>
           </select>
 
-          <select id="ml-filter-activity" class="border border-slate-300 px-3 py-1.5 rounded-lg text-xs bg-white">
+          <select id="ml-filter-activity" class="input-field border border-slate-300 px-3 py-1.5 rounded-lg text-xs bg-white">
             <option value="ALL">All Statuses</option>
             <option value="Active">Active</option>
             <option value="Inactive">Inactive</option>
@@ -325,41 +416,46 @@
           </select>
         </div>
 
-        <input type="text" id="ml-search-input" placeholder="Search name, nickname, or discipler..." class="border border-slate-300 px-3 py-1.5 rounded-lg text-xs w-72" />
+        <div class="relative w-full sm:w-72">
+          <svg class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+          </svg>
+          <input type="text" id="ml-search-input" placeholder="Search name, nickname, or discipler..." class="input-field border border-slate-300 pl-8 pr-3 py-1.5 rounded-lg text-xs w-full" />
+        </div>
       </div>
 
-      <!-- Master List Table View -->
-      <div id="ml-table-container" class="bg-white rounded-xl shadow-2xs border border-slate-200 overflow-hidden">
+      <!-- Master List Table View (Clean Read-Only; Editable via Edit All Card) -->
+      <div id="ml-table-container" class="bg-white rounded-xl shadow-2xs border border-slate-200/90 overflow-hidden">
         <div class="overflow-x-auto">
           <table class="w-full text-left border-collapse">
-            <thead class="bg-slate-100 text-slate-600 text-[11px] uppercase tracking-wider">
+            <thead class="bg-slate-100/90 text-slate-600 text-[11px] font-bold uppercase tracking-wider border-b border-slate-200">
               <tr>
-                <th class="p-3.5">Name</th>
+                <th class="p-3.5">Member Name</th>
                 <th class="p-3.5">Discipler</th>
                 <th class="p-3.5">Involvement</th>
-                <th class="p-3.5">Recent Meeting (Calendar)</th>
-                <th class="p-3.5">Days Since Last Meet</th>
+                <th class="p-3.5">Recent Meeting</th>
+                <th class="p-3.5">Time Since Last Meet</th>
                 <th class="p-3.5">Discipleship Status</th>
                 <th class="p-3.5 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody id="ml-table-body" class="divide-y divide-slate-200 text-sm"></tbody>
+            <tbody id="ml-table-body" class="divide-y divide-slate-200/80 text-sm"></tbody>
           </table>
         </div>
       </div>
 
-      <!-- Master List Notion Cards View -->
+      <!-- Master List Board View -->
       <div id="ml-cards-container" class="hidden grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-start"></div>
     </section>
 
     <!-- ============================================================ -->
-    <!-- TAB 4: CALENDAR OF MEETINGS (INDIGO & SLATE COHESIVE THEME)  -->
+    <!-- TAB 4: CALENDAR OF MEETINGS                                  -->
     <!-- ============================================================ -->
-    <section id="view-calendar" class="hidden space-y-4">
-      <div class="bg-white p-4 rounded-xl shadow-2xs border border-slate-200 flex flex-wrap justify-between items-center gap-3">
+    <section id="view-calendar" class="view-section hidden space-y-4">
+      <div class="bg-white p-4 rounded-xl shadow-2xs border border-slate-200/90 flex flex-wrap justify-between items-center gap-3">
         <div>
           <h2 class="text-base font-bold text-slate-900">Calendar of Discipleship Meetings</h2>
-          <p class="text-xs text-slate-500">Click any date to log a meetup—automatically updates Recent Meeting &amp; Discipleship Status across the Master List.</p>
+          <p class="text-xs text-slate-500">Click any date to schedule or log a meetup. Automatically updates Recent Meeting &amp; Discipleship Status across the Master List.</p>
         </div>
         <div class="flex flex-wrap items-center gap-4">
           <div class="hidden sm:flex items-center gap-3 text-[11px] text-slate-600 font-medium bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-200/80">
@@ -368,13 +464,16 @@
             <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-sky-600"></span>Disciple</span>
             <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-teal-600"></span>Kids</span>
           </div>
-          <button id="cal-new-event-btn" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-xs font-semibold shadow-2xs transition">
-            + New Discipleship Event
+          <button id="cal-new-event-btn" class="btn-interactive bg-slate-900 hover:bg-slate-800 text-white px-4 py-2 rounded-lg text-xs font-semibold shadow-2xs inline-flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+            </svg>
+            New Discipleship Event
           </button>
         </div>
       </div>
 
-      <div class="bg-white p-5 rounded-xl shadow-2xs border border-slate-200">
+      <div class="bg-white p-5 rounded-xl shadow-2xs border border-slate-200/90">
         <div id="fullcalendar-el"></div>
       </div>
     </section>
@@ -382,36 +481,41 @@
   </main>
 
   <!-- ============================================================ -->
-  <!-- CALENDAR EVENT CREATE / EDIT MODAL (STREAMLINED)             -->
+  <!-- CALENDAR EVENT CREATE / EDIT MODAL                           -->
   <!-- ============================================================ -->
-  <div id="event-modal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 z-50">
-    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 border border-slate-200">
+  <div id="event-modal" class="hidden modal-backdrop fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 z-50">
+    <div class="modal-card bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 border border-slate-200">
       <div class="flex justify-between items-center mb-4">
-        <h3 id="event-modal-title" class="text-lg font-bold text-slate-900">Schedule Discipleship Meetup</h3>
-        <button id="close-event-modal" class="text-slate-400 hover:text-slate-700 text-xl leading-none">&times;</button>
+        <div class="flex items-center gap-2">
+          <span class="w-2 h-5 rounded-full bg-amber-400"></span>
+          <h3 id="event-modal-title" class="text-base font-bold text-slate-900">Schedule Discipleship Meetup</h3>
+        </div>
+        <button id="close-event-modal" class="text-slate-400 hover:text-slate-700 p-1 rounded-lg hover:bg-slate-100 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
       </div>
 
       <form id="event-modal-form" class="space-y-3.5" autocomplete="off">
         <input type="hidden" id="ev-id" />
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <!-- Search & Suggest by Disciple Nickname -->
           <div class="relative">
-            <label class="block text-xs font-medium text-slate-600 mb-1">Disciple (Nickname)</label>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Disciple (Nickname)</label>
             <input
               type="text"
               id="ev-disciple-search"
               placeholder="Type nickname..."
               required
-              class="w-full border border-slate-300 p-2.5 rounded-lg text-sm focus:border-indigo-500 focus:outline-none"
+              class="input-field w-full border border-slate-300 p-2.5 rounded-lg text-sm"
             />
             <input type="hidden" id="ev-disciple" />
-            <div id="ev-disciple-suggestions" class="hidden absolute z-30 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-lg max-h-48 overflow-y-auto divide-y divide-slate-100"></div>
+            <div id="ev-disciple-suggestions" class="hidden dropdown-panel absolute z-30 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-lg max-h-48 overflow-y-auto divide-y divide-slate-100"></div>
           </div>
 
-          <!-- Auto-filled Discipler -->
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Discipler (Auto)</label>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Discipler (Auto)</label>
             <input
               type="text"
               id="ev-discipler"
@@ -423,32 +527,31 @@
         </div>
 
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Meeting Date</label>
-          <input type="date" id="ev-date" required class="w-full border border-slate-300 p-2.5 rounded-lg text-sm" />
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Meeting Date</label>
+          <input type="date" id="ev-date" required class="input-field w-full border border-slate-300 p-2.5 rounded-lg text-sm" />
         </div>
 
-        <!-- Divided Lesson & Topic Section -->
-        <div class="pt-1 border-t border-slate-100">
-          <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Lesson & Topic Details</p>
+        <div class="pt-2 border-t border-slate-100">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Lesson &amp; Topic Covered</p>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Lesson</label>
-              <input type="text" id="ev-lesson" placeholder="e.g. White Book Lesson 1" required class="w-full border border-slate-300 p-2.5 rounded-lg text-sm" />
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Lesson</label>
+              <input type="text" id="ev-lesson" placeholder="e.g. White Book Lesson 1" required class="input-field w-full border border-slate-300 p-2.5 rounded-lg text-sm" />
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Topic</label>
-              <input type="text" id="ev-topic" placeholder="e.g. Assurance of Salvation" required class="w-full border border-slate-300 p-2.5 rounded-lg text-sm" />
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Topic</label>
+              <input type="text" id="ev-topic" placeholder="e.g. Assurance of Salvation" required class="input-field w-full border border-slate-300 p-2.5 rounded-lg text-sm" />
             </div>
           </div>
         </div>
 
         <div class="flex justify-between items-center pt-3">
-          <button type="button" id="delete-event-btn" class="hidden text-xs font-semibold text-rose-600 hover:underline">
+          <button type="button" id="delete-event-btn" class="hidden text-xs font-semibold text-rose-600 hover:text-rose-700 hover:underline">
             Delete Event
           </button>
           <div class="flex gap-2 ml-auto">
-            <button type="button" id="cancel-event-modal" class="px-4 py-2 text-xs text-slate-600 hover:bg-slate-100 rounded-lg">Cancel</button>
-            <button type="submit" class="px-4 py-2 text-xs bg-indigo-600 text-white font-semibold rounded-lg hover:bg-indigo-700">Save Event</button>
+            <button type="button" id="cancel-event-modal" class="px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg transition">Cancel</button>
+            <button type="submit" class="btn-interactive px-4 py-2 text-xs bg-slate-900 text-white font-semibold rounded-lg hover:bg-slate-800">Save Event</button>
           </div>
         </div>
       </form>
@@ -456,82 +559,117 @@
   </div>
 
   <!-- ============================================================ -->
-  <!-- NOTION SLIDE-OVER DRAWER (EDIT MEMBER + CALENDAR HISTORY)    -->
+  <!-- EDIT ALL MEMBER CARD MODAL (ONLY WAY TO EDIT MASTER LIST)    -->
   <!-- ============================================================ -->
-  <div id="notion-drawer-backdrop" class="hidden fixed inset-0 bg-slate-900/30 z-40"></div>
-  <aside id="notion-drawer" class="fixed top-0 right-0 h-full w-full max-w-lg bg-white shadow-2xl border-l border-slate-200 z-50 transform translate-x-full transition-transform duration-200 flex flex-col">
-    <div class="px-6 py-4 border-b border-slate-200 flex justify-between items-center bg-slate-50">
-      <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Member Profile & Properties</span>
-      <button id="close-drawer-btn" class="text-slate-500 hover:text-slate-800 text-lg px-2 py-0.5 rounded hover:bg-slate-200">&times;</button>
-    </div>
-
-    <div class="p-6 overflow-y-auto flex-1 space-y-6">
-      <form id="drawer-edit-form" class="space-y-4">
-        <input type="hidden" id="drawer-id" />
-
-        <div>
-          <label class="block text-xs font-medium text-slate-400 mb-1">Nickname / Display Title</label>
-          <input type="text" id="drawer-nickname" class="w-full text-2xl font-bold text-slate-900 border-b border-slate-200 focus:border-indigo-500 focus:outline-none pb-1" />
+  <div id="member-edit-modal" class="hidden modal-backdrop fixed inset-0 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4 z-50">
+    <div class="modal-card bg-white rounded-2xl shadow-2xl max-w-xl w-full border border-slate-200 overflow-hidden flex flex-col max-h-[90vh]">
+      <!-- Card Header -->
+      <div class="px-6 py-4 bg-slate-900 text-white flex justify-between items-center">
+        <div class="flex items-center gap-3">
+          <div class="w-8 h-8 rounded-full bg-white p-0.5 flex items-center justify-center overflow-hidden">
+            <img src="./COMMUNITY BAPTIST CHURCH FAMILY CAVITE - 3.png" alt="CBC" class="w-full h-full object-contain rounded-full" onerror="this.style.display='none'" />
+          </div>
+          <div>
+            <span class="text-[10px] font-bold uppercase tracking-widest text-amber-400 block">Member Profile Card</span>
+            <h3 id="edit-card-header-title" class="text-base font-bold text-white leading-tight">Edit Member Details</h3>
+          </div>
         </div>
+        <button id="close-member-modal-btn" class="text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-800 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
 
-        <div class="space-y-3 pt-2 text-sm">
-          <div class="grid grid-cols-3 items-center gap-2">
-            <span class="text-slate-500 text-xs">First Name</span>
-            <input type="text" id="drawer-firstName" required class="col-span-2 border border-slate-200 rounded-lg px-2.5 py-1.5 text-sm" />
-          </div>
-          <div class="grid grid-cols-3 items-center gap-2">
-            <span class="text-slate-500 text-xs">Last Name</span>
-            <input type="text" id="drawer-lastName" required class="col-span-2 border border-slate-200 rounded-lg px-2.5 py-1.5 text-sm" />
-          </div>
-          <div class="grid grid-cols-3 items-center gap-2">
-            <span class="text-slate-500 text-xs">Discipler</span>
-            <input type="text" id="drawer-discipler" required class="col-span-2 border border-slate-200 rounded-lg px-2.5 py-1.5 text-sm" />
-          </div>
-          <div class="grid grid-cols-3 items-center gap-2">
-            <span class="text-slate-500 text-xs">Involvement</span>
-            <select id="drawer-involvement" class="col-span-2 border border-slate-200 rounded-lg px-2.5 py-1.5 text-sm bg-white">
-              <option value="Kids Disciple">Kids Disciple</option>
-              <option value="Disciple">Disciple</option>
-              <option value="Discipler">Discipler</option>
-              <option value="Disciple Making Disciple">Disciple Making Disciple</option>
-            </select>
-          </div>
-          <div class="grid grid-cols-3 items-center gap-2">
-            <span class="text-slate-500 text-xs">Recent Meeting</span>
-            <div class="col-span-2 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-700 font-medium flex justify-between items-center">
-              <span id="drawer-recentMeeting-display">—</span>
-              <span id="drawer-daysSince-display" class="text-[11px] text-slate-400"></span>
+      <!-- Card Body -->
+      <div class="p-6 overflow-y-auto space-y-6">
+        <form id="member-edit-form" class="space-y-4">
+          <input type="hidden" id="edit-member-id" />
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">First Name</label>
+              <input type="text" id="edit-firstName" required class="input-field w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Last Name</label>
+              <input type="text" id="edit-lastName" required class="input-field w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Nickname</label>
+              <input type="text" id="edit-nickname" class="input-field w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
             </div>
           </div>
-          <div class="grid grid-cols-3 items-center gap-2">
-            <span class="text-slate-500 text-xs">Discipleship Status</span>
-            <div class="col-span-2 flex items-center gap-2">
-              <span id="drawer-status-badge" class="px-2.5 py-1 rounded-full text-xs font-semibold">No Data</span>
-              <span id="drawer-status-reason" class="text-[11px] text-slate-400"></span>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Assigned Discipler</label>
+              <input type="text" id="edit-discipler" required class="input-field w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Involvement Level</label>
+              <select id="edit-involvement" class="input-field w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+                <option value="Kids Disciple">Kids Disciple</option>
+                <option value="Disciple">Disciple</option>
+                <option value="Discipler">Discipler</option>
+                <option value="Disciple Making Disciple">Disciple Making Disciple</option>
+              </select>
             </div>
           </div>
-        </div>
 
-        <div class="flex justify-between items-center pt-2">
-          <button type="button" id="drawer-delete-member" class="text-xs font-semibold text-rose-600 hover:underline">Delete Member</button>
-          <button type="submit" class="bg-indigo-600 text-white px-4 py-2 rounded-lg text-xs font-semibold hover:bg-indigo-700">
-            Save All Changes
-          </button>
-        </div>
-      </form>
+          <!-- Read-Only Calendar-Computed Summary Strip -->
+          <div class="bg-slate-50 border border-slate-200/90 rounded-xl p-3.5 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block">Recent Meeting (Calendar)</span>
+              <div class="mt-1 flex items-center gap-2">
+                <span id="edit-recentMeeting-display" class="text-sm font-bold text-slate-800">&mdash;</span>
+                <span id="edit-daysSince-display" class="text-xs text-slate-500"></span>
+              </div>
+            </div>
+            <div>
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block">Discipleship Status</span>
+              <div class="mt-1 flex items-center gap-2">
+                <span id="edit-status-badge" class="px-2.5 py-0.5 rounded-full text-xs font-semibold">No Data</span>
+                <span id="edit-status-reason" class="text-[11px] text-slate-500"></span>
+              </div>
+            </div>
+          </div>
 
-      <div class="border-t border-slate-200 pt-5">
-        <div class="flex justify-between items-center mb-3">
-          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">Calendar Meeting History</h4>
-          <button type="button" id="drawer-log-calendar-btn" class="text-xs font-semibold text-indigo-600 hover:underline">
-            + Log on Calendar
-          </button>
+          <div class="flex justify-between items-center pt-2">
+            <button type="button" id="edit-delete-member" class="text-xs font-semibold text-rose-600 hover:text-rose-700 hover:underline inline-flex items-center gap-1">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+              </svg>
+              Delete Member
+            </button>
+            <div class="flex gap-2">
+              <button type="button" id="cancel-member-modal-btn" class="px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg transition">
+                Cancel
+              </button>
+              <button type="submit" class="btn-interactive bg-slate-900 hover:bg-slate-800 text-white px-4 py-2 rounded-lg text-xs font-semibold shadow-2xs">
+                Save Changes
+              </button>
+            </div>
+          </div>
+        </form>
+
+        <!-- Calendar Meeting History inside Card -->
+        <div class="border-t border-slate-200 pt-4">
+          <div class="flex justify-between items-center mb-3">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">Calendar Meeting History</h4>
+            <button type="button" id="edit-log-calendar-btn" class="text-xs font-semibold text-indigo-600 hover:text-indigo-800 inline-flex items-center gap-1 transition">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+              </svg>
+              Log Meetup
+            </button>
+          </div>
+          <div id="edit-sessions-list" class="space-y-2 max-h-44 overflow-y-auto pr-1"></div>
         </div>
-        <div id="drawer-sessions-list" class="space-y-2.5"></div>
       </div>
     </div>
-  </aside>
+  </div>
 
-  <script type="module" src="./app.js?v=11"></script>
+  <script type="module" src="./app.js?v=12"></script>
 </body>
 </html>
