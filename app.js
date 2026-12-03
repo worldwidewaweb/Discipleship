@@ -22,65 +22,23 @@ const db = getFirestore(app);
 const auth = getAuth(app);
 const provider = new GoogleAuthProvider();
 
-enableIndexedDbPersistence(db).catch((err) => {
-  console.warn("Offline persistence warning:", err.code);
-});
+enableIndexedDbPersistence(db).catch((err) => console.warn("Offline persistence:", err.code));
 
-// Global State
+// App State
 let allDisciples = [];
 let allSessions = [];
-let activeTab = "masterlist";
-let notionSubView = "board";
-let calendarSubView = "grid";
-let currentCalDate = new Date(); // Tracks viewed month/year
-let currentDrawerDiscipleId = null;
+let activeTab = "dashboard";
+let analyticsPeriod = "monthly";
+let masterListViewMode = "table"; // "table" | "cards"
+let trendChart = null;
+let pieChart = null;
+let calendarInstance = null;
 
-// DOM Elements
-const form = document.getElementById("disciple-form");
-const tableBody = document.getElementById("disciples-table-body");
-const searchInput = document.getElementById("search-input");
-const roleFilter = document.getElementById("filter-involvement");
+// Core DOM Refs
 const nameFormatSelect = document.getElementById("name-format");
-const csvUpload = document.getElementById("csv-upload");
 const loginBtn = document.getElementById("login-btn");
 const logoutBtn = document.getElementById("logout-btn");
-
-// Tabs & Views
-const tabBtnMasterlist = document.getElementById("tab-btn-masterlist");
-const tabBtnNotion = document.getElementById("tab-btn-notion");
-const tabBtnCalendar = document.getElementById("tab-btn-calendar");
-const viewMasterlist = document.getElementById("view-masterlist");
-const viewNotion = document.getElementById("view-notion");
-const viewCalendar = document.getElementById("view-calendar");
-
-// Notion Sub-views
-const notionSubBoardBtn = document.getElementById("notion-sub-board");
-const notionSubDisciplerBtn = document.getElementById("notion-sub-discipler");
-const notionBoardContainer = document.getElementById("notion-board-container");
-const notionGroupedContainer = document.getElementById("notion-grouped-container");
-
-// Calendar Elements
-const calMonthLabel = document.getElementById("cal-month-label");
-const calDaysGrid = document.getElementById("calendar-days-grid");
-const calGridWrapper = document.getElementById("calendar-grid-wrapper");
-const calSimpleWrapper = document.getElementById("calendar-simple-wrapper");
-const calSubGridBtn = document.getElementById("cal-sub-grid");
-const calSubSimpleBtn = document.getElementById("cal-sub-simple");
-const simpleStatusFilter = document.getElementById("simple-status-filter");
-
-// Meetup Modal Elements
-const meetupModal = document.getElementById("meetup-modal");
-const meetupForm = document.getElementById("calendar-meetup-form");
-const meetupDiscipleSelect = document.getElementById("meetup-disciple-select");
-const meetupDateInput = document.getElementById("meetup-date-input");
-
-// Drawer Elements
-const drawer = document.getElementById("notion-drawer");
-const drawerBackdrop = document.getElementById("notion-drawer-backdrop");
-const closeDrawerBtn = document.getElementById("close-drawer-btn");
-const drawerEditForm = document.getElementById("drawer-edit-form");
-const sessionLogForm = document.getElementById("session-log-form");
-const sessionLogsList = document.getElementById("session-logs-list");
+const authBanner = document.getElementById("auth-warning-banner");
 
 // Auth Listeners
 loginBtn.addEventListener("click", () => signInWithPopup(auth, provider));
@@ -90,93 +48,46 @@ onAuthStateChanged(auth, (user) => {
   if (user) {
     loginBtn.classList.add("hidden");
     logoutBtn.classList.remove("hidden");
-    listenToData();
+    authBanner.classList.add("hidden");
+    startRealtimeSync();
   } else {
     loginBtn.classList.remove("hidden");
     logoutBtn.classList.add("hidden");
-    tableBody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-slate-500">Please sign in with Google to view and manage the CBC Cavite Masterlist.</td></tr>`;
+    authBanner.classList.remove("hidden");
   }
 });
 
-// ==========================================
-// MAIN TAB NAVIGATION
-// ==========================================
-function switchMainTab(tab) {
-  activeTab = tab;
-  viewMasterlist.classList.toggle("hidden", tab !== "masterlist");
-  viewNotion.classList.toggle("hidden", tab !== "notion");
-  viewCalendar.classList.toggle("hidden", tab !== "calendar");
+// ============================================================
+// TAB SWITCHING
+// ============================================================
+function switchTab(tabName) {
+  activeTab = tabName;
+  ["dashboard", "analytics", "masterlist", "calendar"].forEach(t => {
+    document.getElementById(`view-${t}`).classList.toggle("hidden", t !== tabName);
+  });
 
-  const activeClass = "tab-btn py-3.5 text-sm font-semibold border-b-2 border-indigo-600 text-indigo-700 flex items-center gap-2";
-  const inactiveClass = "tab-btn py-3.5 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-2";
+  document.querySelectorAll(".main-tab-btn").forEach(btn => {
+    const isTarget = btn.dataset.tab === tabName;
+    btn.className = isTarget
+      ? "main-tab-btn py-3.5 text-sm font-semibold border-b-2 border-indigo-600 text-indigo-700 whitespace-nowrap flex items-center gap-2"
+      : "main-tab-btn py-3.5 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap flex items-center gap-2";
+  });
 
-  tabBtnMasterlist.className = tab === "masterlist" ? activeClass : inactiveClass;
-  tabBtnNotion.className = tab === "notion" ? activeClass : inactiveClass;
-  tabBtnCalendar.className = tab === "calendar" ? activeClass : inactiveClass;
-
-  applyFilters();
+  renderCurrentView();
 }
 
-tabBtnMasterlist.addEventListener("click", () => switchMainTab("masterlist"));
-tabBtnNotion.addEventListener("click", () => switchMainTab("notion"));
-tabBtnCalendar.addEventListener("click", () => switchMainTab("calendar"));
-
-// Notion Sub-view Switching
-notionSubBoardBtn.addEventListener("click", () => {
-  notionSubView = "board";
-  notionBoardContainer.classList.remove("hidden");
-  notionGroupedContainer.classList.add("hidden");
-  notionSubBoardBtn.className = "px-3 py-1.5 rounded-md text-xs font-semibold bg-white text-slate-900 shadow-xs";
-  notionSubDisciplerBtn.className = "px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900";
-  applyFilters();
+document.querySelectorAll(".main-tab-btn, .main-tab-jump").forEach(btn => {
+  btn.addEventListener("click", () => switchTab(btn.dataset.tab));
 });
 
-notionSubDisciplerBtn.addEventListener("click", () => {
-  notionSubView = "grouped";
-  notionGroupedContainer.classList.remove("hidden");
-  notionBoardContainer.classList.add("hidden");
-  notionSubDisciplerBtn.className = "px-3 py-1.5 rounded-md text-xs font-semibold bg-white text-slate-900 shadow-xs";
-  notionSubBoardBtn.className = "px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900";
-  applyFilters();
+nameFormatSelect.addEventListener("change", () => {
+  populateDiscipleSelects();
+  renderCurrentView();
 });
 
-// Calendar Sub-view Switching (Grid vs Simplified)
-calSubGridBtn.addEventListener("click", () => {
-  calendarSubView = "grid";
-  calGridWrapper.classList.remove("hidden");
-  calSimpleWrapper.classList.add("hidden");
-  calSubGridBtn.className = "px-3 py-1.5 rounded-md text-xs font-semibold bg-white text-slate-900 shadow-xs";
-  calSubSimpleBtn.className = "px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900";
-  applyFilters();
-});
-
-calSubSimpleBtn.addEventListener("click", () => {
-  calendarSubView = "simple";
-  calSimpleWrapper.classList.remove("hidden");
-  calGridWrapper.classList.add("hidden");
-  calSubSimpleBtn.className = "px-3 py-1.5 rounded-md text-xs font-semibold bg-white text-slate-900 shadow-xs";
-  calSubGridBtn.className = "px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900";
-  applyFilters();
-});
-
-// Calendar Month Navigation
-document.getElementById("cal-prev-month").addEventListener("click", () => {
-  currentCalDate = new Date(currentCalDate.getFullYear(), currentCalDate.getMonth() - 1, 1);
-  applyFilters();
-});
-document.getElementById("cal-next-month").addEventListener("click", () => {
-  currentCalDate = new Date(currentCalDate.getFullYear(), currentCalDate.getMonth() + 1, 1);
-  applyFilters();
-});
-document.getElementById("cal-today-btn").addEventListener("click", () => {
-  currentCalDate = new Date();
-  applyFilters();
-});
-simpleStatusFilter.addEventListener("change", applyFilters);
-
-// ==========================================
-// NAME PARSING & FORMATTING HELPERS
-// ==========================================
+// ============================================================
+// NAME FORMATTING & LAST MEETING HELPERS
+// ============================================================
 function getParsedNames(d) {
   let first = (d.firstName || "").trim();
   let last = (d.lastName || "").trim();
@@ -206,7 +117,7 @@ function formatDisplayName(d) {
     case "firstLast":
       return { primary: firstLast || lastFirst, secondary: nick ? `Nickname: ${nick}` : "" };
     case "nicknameOnly":
-      return { primary: nick || first || lastFirst, secondary: firstLast ? `${firstLast}` : "" };
+      return { primary: nick || first || lastFirst, secondary: firstLast };
     case "nicknameFull":
       return { primary: nick ? `${nick} (${firstLast})` : firstLast, secondary: "" };
     case "lastFirst":
@@ -215,98 +126,725 @@ function formatDisplayName(d) {
   }
 }
 
-// ==========================================
-// FIRESTORE REAL-TIME LISTENERS & CRUD
-// ==========================================
-function listenToData() {
-  onSnapshot(query(collection(db, "disciples"), orderBy("fullName", "asc")), (snapshot) => {
-    allDisciples = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-    populateMemberDropdown();
-    updateStats();
-    applyFilters();
+// Compute effective Last Meeting date (latest of manual override or logged sessions)
+function getEffectiveLastMeeting(member) {
+  const memberSessions = allSessions
+    .filter(s => s.discipleId === member.id && s.date)
+    .map(s => s.date)
+    .sort((a, b) => b.localeCompare(a));
+
+  const latestSessionDate = memberSessions[0] || "";
+  const manualDate = member.lastMeeting || "";
+
+  if (latestSessionDate && manualDate) {
+    return latestSessionDate > manualDate ? latestSessionDate : manualDate;
+  }
+  return latestSessionDate || manualDate || "";
+}
+
+// Normalize Activity to strictly "Active" or "Inactive"
+function normalizeActivity(val) {
+  return (val || "").toLowerCase() === "inactive" ? "Inactive" : "Active";
+}
+
+// ============================================================
+// REAL-TIME FIRESTORE SYNC
+// ============================================================
+function startRealtimeSync() {
+  onSnapshot(query(collection(db, "disciples"), orderBy("fullName", "asc")), (snap) => {
+    allDisciples = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    populateDiscipleSelects();
+    renderCurrentView();
   });
 
-  onSnapshot(collection(db, "sessions"), (snapshot) => {
-    allSessions = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-    updateStats();
-    applyFilters();
-    if (currentDrawerDiscipleId) renderDrawerSessions(currentDrawerDiscipleId);
+  onSnapshot(collection(db, "sessions"), (snap) => {
+    allSessions = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    renderCurrentView();
   });
 }
 
-function updateStats() {
-  document.getElementById("stat-total").textContent = allDisciples.length;
-  document.getElementById("stat-leaders").textContent = allDisciples.filter(d => 
-    d.involvement === "Disciple Making Disciple" || d.involvement === "Discipler"
-  ).length;
-  document.getElementById("stat-followup").textContent = allDisciples.filter(d => 
-    d.activity && d.activity !== "Active"
-  ).length;
-
-  // Count meetups in currently viewed month
-  const year = currentCalDate.getFullYear();
-  const monthPrefix = `${year}-${String(currentCalDate.getMonth() + 1).padStart(2, "0")}`;
-  const monthMeetups = allSessions.filter(s => (s.date || "").startsWith(monthPrefix));
-  document.getElementById("stat-meetups").textContent = monthMeetups.length;
-}
-
-function populateMemberDropdown() {
-  meetupDiscipleSelect.innerHTML = allDisciples.map(d => {
+function populateDiscipleSelects() {
+  const optionsHtml = allDisciples.map(d => {
     const { primary } = formatDisplayName(d);
-    return `<option value="${d.id}">${primary} (${d.discipler || "No Discipler"})</option>`;
+    return `<option value="${d.id}">${primary} — Discipler: ${d.discipler || "None"}</option>`;
   }).join("");
+
+  document.getElementById("dash-meeting-disciple").innerHTML = optionsHtml;
+  document.getElementById("ev-disciple").innerHTML = optionsHtml;
 }
 
-// Create Member Record
-form.addEventListener("submit", async (e) => {
+function renderCurrentView() {
+  if (activeTab === "dashboard") renderDashboard();
+  else if (activeTab === "analytics") renderAnalytics();
+  else if (activeTab === "masterlist") renderMasterList();
+  else if (activeTab === "calendar") renderCalendar();
+}
+
+// ============================================================
+// 1. DASHBOARD VIEW
+// ============================================================
+document.getElementById("dash-meeting-date").valueAsDate = new Date();
+
+document.getElementById("dash-meeting-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   if (!auth.currentUser) return alert("Please sign in first.");
 
-  const firstName = document.getElementById("firstName").value.trim();
-  const lastName = document.getElementById("lastName").value.trim();
-  const nickname = document.getElementById("nickname").value.trim();
+  const discipleId = document.getElementById("dash-meeting-disciple").value;
+  const date = document.getElementById("dash-meeting-date").value;
+  const startTime = document.getElementById("dash-meeting-start").value;
+  const endTime = document.getElementById("dash-meeting-end").value;
+  const topic = document.getElementById("dash-meeting-topic").value.trim();
+  const notes = document.getElementById("dash-meeting-notes").value.trim();
 
   try {
-    await addDoc(collection(db, "disciples"), {
-      firstName,
-      lastName,
-      fullName: `${lastName}, ${firstName}`,
-      nickname: nickname || firstName,
-      discipler: document.getElementById("discipler").value.trim(),
-      involvement: document.getElementById("involvement").value,
-      whiteLesson: false,
-      massDiscipleship: "Pending",
-      activity: document.getElementById("activity").value,
+    await addDoc(collection(db, "sessions"), {
+      discipleId,
+      date,
+      startTime,
+      endTime,
+      topic,
+      notes,
+      createdAt: serverTimestamp()
+    });
+    // Also update member's lastMeeting field
+    await updateDoc(doc(db, "disciples", discipleId), {
+      lastMeeting: date,
       updatedAt: serverTimestamp()
     });
-    form.reset();
-  } catch (error) {
-    console.error("Error adding record:", error);
-    alert("Failed to save record.");
+    document.getElementById("dash-meeting-topic").value = "";
+    document.getElementById("dash-meeting-notes").value = "";
+  } catch (err) {
+    console.error(err);
+    alert("Failed to save meeting.");
   }
 });
 
-// CSV Import
-csvUpload.addEventListener("change", (e) => {
+function renderDashboard() {
+  const total = allDisciples.length;
+  const activeCount = allDisciples.filter(d => normalizeActivity(d.activity) === "Active").length;
+  const inactiveCount = total - activeCount;
+
+  const now = new Date();
+  const monthPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  const monthMeetings = allSessions.filter(s => (s.date || "").startsWith(monthPrefix));
+
+  // Top discipler this month
+  const disciplerCounts = {};
+  monthMeetings.forEach(s => {
+    const member = allDisciples.find(d => d.id === s.discipleId);
+    const leader = member?.discipler || "Unassigned";
+    disciplerCounts[leader] = (disciplerCounts[leader] || 0) + 1;
+  });
+  const topLeaderEntry = Object.entries(disciplerCounts).sort((a, b) => b[1] - a[1])[0];
+
+  document.getElementById("dash-stat-total").textContent = total;
+  document.getElementById("dash-stat-active").textContent = activeCount;
+  document.getElementById("dash-stat-inactive-sub").textContent = `${inactiveCount} Inactive`;
+  document.getElementById("dash-stat-month-meetings").textContent = monthMeetings.length;
+  document.getElementById("dash-stat-total-meetings").textContent = `${allSessions.length} all-time logged`;
+  document.getElementById("dash-stat-top-discipler").textContent = topLeaderEntry ? topLeaderEntry[0] : "—";
+  document.getElementById("dash-stat-top-count").textContent = topLeaderEntry ? `${topLeaderEntry[1]} meetups led` : "0 meetups led";
+
+  // Recent Discipleship Meetings (latest 8)
+  const recent = [...allSessions]
+    .sort((a, b) => (b.date || "").localeCompare(a.date || ""))
+    .slice(0, 8);
+
+  const recentEl = document.getElementById("dash-recent-meetings-list");
+  if (recent.length === 0) {
+    recentEl.innerHTML = `<p class="text-xs text-slate-400 py-8 text-center">No discipleship meetings recorded yet.</p>`;
+    return;
+  }
+
+  recentEl.innerHTML = recent.map(s => {
+    const member = allDisciples.find(d => d.id === s.discipleId);
+    const { primary } = formatDisplayName(member);
+    return `
+      <div class="py-3 flex items-start justify-between gap-3">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="font-semibold text-sm text-slate-900">${primary}</span>
+            <span class="text-[11px] bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded font-medium">Discipler: ${member?.discipler || "—"}</span>
+          </div>
+          <p class="text-xs text-slate-700 mt-0.5 font-medium">${s.topic}</p>
+          ${s.notes ? `<p class="text-xs text-slate-500 mt-0.5">${s.notes}</p>` : ""}
+        </div>
+        <div class="text-right shrink-0">
+          <span class="text-xs font-bold text-slate-700">${s.date}</span>
+          ${s.startTime ? `<p class="text-[11px] text-slate-400">${s.startTime}</p>` : ""}
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+// ============================================================
+// 2. ANALYTICS VIEW & DOWNLOADS
+// ============================================================
+document.querySelectorAll(".period-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    analyticsPeriod = btn.dataset.period;
+    document.querySelectorAll(".period-btn").forEach(b => {
+      b.className = b.dataset.period === analyticsPeriod
+        ? "period-btn px-3 py-1.5 rounded-md text-xs font-semibold bg-white text-indigo-700 shadow-2xs"
+        : "period-btn px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900";
+    });
+    renderAnalytics();
+  });
+});
+
+function getPeriodCutoffDate(period) {
+  const now = new Date();
+  const d = new Date(now);
+  switch (period) {
+    case "weekly": d.setDate(now.getDate() - 7); return { cutoff: d.toISOString().split("T")[0], label: "Last 7 Days" };
+    case "monthly": d.setMonth(now.getMonth() - 1); return { cutoff: d.toISOString().split("T")[0], label: "Last 30 Days" };
+    case "quarterly": d.setMonth(now.getMonth() - 3); return { cutoff: d.toISOString().split("T")[0], label: "Last 3 Months (Quarter)" };
+    case "halfYear": d.setMonth(now.getMonth() - 6); return { cutoff: d.toISOString().split("T")[0], label: "Last 6 Months (Half Year)" };
+    case "yearly":
+    default: d.setFullYear(now.getFullYear() - 1); return { cutoff: d.toISOString().split("T")[0], label: "Last 12 Months (Yearly)" };
+  }
+}
+
+function getAnalyticsSnapshot() {
+  const { cutoff, label } = getPeriodCutoffDate(analyticsPeriod);
+  const periodSessions = allSessions.filter(s => (s.date || "") >= cutoff);
+
+  // Top 10 Disciplers
+  const disciplerMap = {};
+  periodSessions.forEach(s => {
+    const m = allDisciples.find(d => d.id === s.discipleId);
+    const leader = m?.discipler || "Unassigned";
+    disciplerMap[leader] = (disciplerMap[leader] || 0) + 1;
+  });
+  const topDisciplers = Object.entries(disciplerMap)
+    .map(([name, count]) => ({ name, count }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 10);
+
+  // Top 10 Disciples
+  const discipleMap = {};
+  periodSessions.forEach(s => {
+    discipleMap[s.discipleId] = (discipleMap[s.discipleId] || 0) + 1;
+  });
+  const topDisciples = Object.entries(discipleMap)
+    .map(([id, count]) => {
+      const m = allDisciples.find(d => d.id === id);
+      return { name: formatDisplayName(m).primary, discipler: m?.discipler || "—", count };
+    })
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 10);
+
+  return { cutoff, label, periodSessions, topDisciplers, topDisciples };
+}
+
+function renderAnalytics() {
+  const { label, periodSessions, topDisciplers, topDisciples } = getAnalyticsSnapshot();
+
+  document.getElementById("ana-period-count").textContent = periodSessions.length;
+  document.getElementById("ana-period-label").textContent = label;
+
+  const activeCount = allDisciples.filter(d => normalizeActivity(d.activity) === "Active").length;
+  const rate = allDisciples.length ? Math.round((activeCount / allDisciples.length) * 100) : 0;
+  document.getElementById("ana-active-rate").textContent = `${rate}%`;
+  document.getElementById("ana-active-sub").textContent = `${activeCount} of ${allDisciples.length} members Active`;
+
+  const uniqueReached = new Set(periodSessions.map(s => s.discipleId)).size;
+  document.getElementById("ana-unique-disciples").textContent = uniqueReached;
+
+  // Render Top 10 Disciplers
+  document.getElementById("top-disciplers-list").innerHTML = topDisciplers.length
+    ? topDisciplers.map((item, idx) => `
+      <div class="px-5 py-2.5 flex items-center justify-between text-sm">
+        <div class="flex items-center gap-3">
+          <span class="w-6 h-6 rounded-full bg-indigo-50 text-indigo-700 font-bold text-xs flex items-center justify-center">${idx + 1}</span>
+          <span class="font-semibold text-slate-800">${item.name}</span>
+        </div>
+        <span class="text-xs font-bold bg-indigo-100 text-indigo-800 px-2.5 py-0.5 rounded-full">${item.count} meetings</span>
+      </div>
+    `).join("")
+    : `<p class="text-xs text-slate-400 p-6 text-center">No meetings logged in this timeframe.</p>`;
+
+  // Render Top 10 Disciples
+  document.getElementById("top-disciples-list").innerHTML = topDisciples.length
+    ? topDisciples.map((item, idx) => `
+      <div class="px-5 py-2.5 flex items-center justify-between text-sm">
+        <div class="flex items-center gap-3">
+          <span class="w-6 h-6 rounded-full bg-emerald-50 text-emerald-700 font-bold text-xs flex items-center justify-center">${idx + 1}</span>
+          <div>
+            <p class="font-semibold text-slate-800">${item.name}</p>
+            <p class="text-[11px] text-slate-400">Discipler: ${item.discipler}</p>
+          </div>
+        </div>
+        <span class="text-xs font-bold bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full">${item.count} sessions</span>
+      </div>
+    `).join("")
+    : `<p class="text-xs text-slate-400 p-6 text-center">No sessions logged in this timeframe.</p>`;
+
+  renderCharts(periodSessions);
+}
+
+function renderCharts(periodSessions) {
+  // Group sessions by YYYY-MM for trend bar chart
+  const monthBuckets = {};
+  periodSessions.forEach(s => {
+    const ym = (s.date || "").slice(0, 7) || "Unknown";
+    monthBuckets[ym] = (monthBuckets[ym] || 0) + 1;
+  });
+  const sortedKeys = Object.keys(monthBuckets).sort();
+
+  const trendCtx = document.getElementById("meetings-trend-chart");
+  if (trendChart) trendChart.destroy();
+  trendChart = new Chart(trendCtx, {
+    type: "bar",
+    data: {
+      labels: sortedKeys.length ? sortedKeys : ["No Data"],
+      datasets: [{
+        label: "Discipleship Meetings",
+        data: sortedKeys.length ? sortedKeys.map(k => monthBuckets[k]) : [0],
+        backgroundColor: "#4f46e5",
+        borderRadius: 6
+      }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+  });
+
+  // Involvement breakdown doughnut chart
+  const roleCounts = { "Disciple Making Disciple": 0, "Discipler": 0, "Disciple": 0, "Kids Disciple": 0 };
+  allDisciples.forEach(d => {
+    const r = d.involvement || "Disciple";
+    roleCounts[r] = (roleCounts[r] || 0) + 1;
+  });
+
+  const pieCtx = document.getElementById("involvement-pie-chart");
+  if (pieChart) pieChart.destroy();
+  pieChart = new Chart(pieCtx, {
+    type: "doughnut",
+    data: {
+      labels: Object.keys(roleCounts),
+      datasets: [{
+        data: Object.values(roleCounts),
+        backgroundColor: ["#7c3aed", "#4f46e5", "#0284c7", "#0d9488"]
+      }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom", labels: { boxWidth: 12, font: { size: 11 } } } } }
+  });
+}
+
+// Download Handlers (PDF, CSV, JSON)
+document.getElementById("export-analytics-pdf").addEventListener("click", () => window.print());
+
+document.getElementById("export-analytics-csv").addEventListener("click", () => {
+  const { label, topDisciplers, topDisciples } = getAnalyticsSnapshot();
+  let csv = `CBC Cavite Discipleship Analytics (${label})\n\n`;
+  csv += "TOP 10 DISCIPLERS\nRank,Discipler,Meetings Led\n";
+  topDisciplers.forEach((d, i) => { csv += `${i + 1},"${d.name}",${d.count}\n`; });
+  csv += "\nTOP 10 DISCIPLES\nRank,Disciple,Discipler,Sessions Attended\n";
+  topDisciples.forEach((d, i) => { csv += `${i + 1},"${d.name}","${d.discipler}",${d.count}\n`; });
+
+  downloadFile(csv, `CBC_Discipleship_Analytics_${analyticsPeriod}.csv`, "text/csv");
+});
+
+document.getElementById("export-analytics-json").addEventListener("click", () => {
+  const snapshot = getAnalyticsSnapshot();
+  downloadFile(JSON.stringify(snapshot, null, 2), `CBC_Discipleship_Analytics_${analyticsPeriod}.json`, "application/json");
+});
+
+function downloadFile(content, filename, mimeType) {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// ============================================================
+// 3. MASTER LIST (TABLE + NOTION CARDS, FULLY EDITABLE)
+// ============================================================
+document.getElementById("ml-view-table").addEventListener("click", () => {
+  masterListViewMode = "table";
+  document.getElementById("ml-table-container").classList.remove("hidden");
+  document.getElementById("ml-cards-container").classList.add("hidden");
+  document.getElementById("ml-view-table").className = "px-3 py-1.5 rounded-md text-xs font-semibold bg-white text-indigo-700 shadow-2xs";
+  document.getElementById("ml-view-cards").className = "px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900";
+  renderMasterList();
+});
+
+document.getElementById("ml-view-cards").addEventListener("click", () => {
+  masterListViewMode = "cards";
+  document.getElementById("ml-cards-container").classList.remove("hidden");
+  document.getElementById("ml-table-container").classList.add("hidden");
+  document.getElementById("ml-view-cards").className = "px-3 py-1.5 rounded-md text-xs font-semibold bg-white text-indigo-700 shadow-2xs";
+  document.getElementById("ml-view-table").className = "px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900";
+  renderMasterList();
+});
+
+["ml-filter-involvement", "ml-filter-activity"].forEach(id => {
+  document.getElementById(id).addEventListener("change", renderMasterList);
+});
+document.getElementById("ml-search-input").addEventListener("input", renderMasterList);
+
+// Add Member
+document.getElementById("member-add-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!auth.currentUser) return alert("Please sign in first.");
+
+  const firstName = document.getElementById("add-firstName").value.trim();
+  const lastName = document.getElementById("add-lastName").value.trim();
+  const nickname = document.getElementById("add-nickname").value.trim();
+
+  await addDoc(collection(db, "disciples"), {
+    firstName,
+    lastName,
+    fullName: `${lastName}, ${firstName}`,
+    nickname: nickname || firstName,
+    discipler: document.getElementById("add-discipler").value.trim(),
+    involvement: document.getElementById("add-involvement").value,
+    lastMeeting: document.getElementById("add-lastMeeting").value || "",
+    activity: document.getElementById("add-activity").value,
+    updatedAt: serverTimestamp()
+  });
+  e.target.reset();
+});
+
+function renderMasterList() {
+  const term = document.getElementById("ml-search-input").value.toLowerCase();
+  const roleFilter = document.getElementById("ml-filter-involvement").value;
+  const actFilter = document.getElementById("ml-filter-activity").value;
+
+  const filtered = allDisciples.filter(d => {
+    const matchesSearch =
+      (d.fullName || "").toLowerCase().includes(term) ||
+      (d.firstName || "").toLowerCase().includes(term) ||
+      (d.lastName || "").toLowerCase().includes(term) ||
+      (d.nickname || "").toLowerCase().includes(term) ||
+      (d.discipler || "").toLowerCase().includes(term);
+    const matchesRole = roleFilter === "ALL" || d.involvement === roleFilter;
+    const matchesAct = actFilter === "ALL" || normalizeActivity(d.activity) === actFilter;
+    return matchesSearch && matchesRole && matchesAct;
+  });
+
+  if (masterListViewMode === "table") {
+    const tbody = document.getElementById("ml-table-body");
+    tbody.innerHTML = filtered.map(d => {
+      const { primary, secondary } = formatDisplayName(d);
+      const lastMeet = getEffectiveLastMeeting(d);
+      const act = normalizeActivity(d.activity);
+
+      return `
+        <tr class="hover:bg-slate-50 transition">
+          <td class="p-3.5">
+            <div class="font-semibold text-slate-900">${primary}</div>
+            ${secondary ? `<div class="text-[11px] text-slate-400">${secondary}</div>` : ""}
+          </td>
+          <td class="p-3.5">
+            <input type="text" data-inline="discipler" data-id="${d.id}" value="${d.discipler || ""}" class="border border-transparent hover:border-slate-300 focus:border-indigo-500 rounded px-2 py-1 text-xs w-32 bg-transparent focus:bg-white" />
+          </td>
+          <td class="p-3.5">
+            <select data-inline="involvement" data-id="${d.id}" class="border border-slate-200 rounded px-2 py-1 text-xs bg-white">
+              ${["Kids Disciple", "Disciple", "Discipler", "Disciple Making Disciple"].map(r =>
+                `<option value="${r}" ${d.involvement === r ? "selected" : ""}>${r}</option>`
+              ).join("")}
+            </select>
+          </td>
+          <td class="p-3.5">
+            <input type="date" data-inline="lastMeeting" data-id="${d.id}" value="${lastMeet}" class="border border-slate-200 rounded px-2 py-1 text-xs bg-white" />
+          </td>
+          <td class="p-3.5">
+            <select data-inline="activity" data-id="${d.id}" class="rounded-full px-2.5 py-1 text-xs font-semibold border ${act === 'Active' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-600 border-slate-300'}">
+              <option value="Active" ${act === "Active" ? "selected" : ""}>Active</option>
+              <option value="Inactive" ${act === "Inactive" ? "selected" : ""}>Inactive</option>
+            </select>
+          </td>
+          <td class="p-3.5 text-right space-x-2">
+            <button data-action="open-drawer" data-id="${d.id}" class="text-indigo-600 hover:underline text-xs font-semibold">Edit All</button>
+          </td>
+        </tr>
+      `;
+    }).join("");
+  } else {
+    // Notion Cards View grouped by Involvement
+    const columns = [
+      { title: "Kids Disciple", pill: "bg-teal-100 text-teal-800" },
+      { title: "Disciple", pill: "bg-sky-100 text-sky-800" },
+      { title: "Discipler", pill: "bg-indigo-100 text-indigo-800" },
+      { title: "Disciple Making Disciple", pill: "bg-purple-100 text-purple-800" }
+    ];
+
+    document.getElementById("ml-cards-container").innerHTML = columns.map(col => {
+      const items = filtered.filter(d => (d.involvement || "Disciple") === col.title);
+      const cardsHtml = items.map(d => {
+        const { primary, secondary } = formatDisplayName(d);
+        const lastMeet = getEffectiveLastMeeting(d) || "No meetings yet";
+        const act = normalizeActivity(d.activity);
+        return `
+          <div data-action="open-drawer" data-id="${d.id}" class="notion-card cursor-pointer bg-white p-3.5 rounded-xl border border-slate-200 shadow-2xs space-y-2">
+            <div class="flex justify-between items-start gap-2">
+              <p class="font-bold text-sm text-slate-900 leading-snug">${primary}</p>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${act === 'Active' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'}">${act}</span>
+            </div>
+            ${secondary ? `<p class="text-[11px] text-slate-400">${secondary}</p>` : ""}
+            <div class="pt-2 border-t border-slate-100 text-[11px] text-slate-600 space-y-1">
+              <div class="flex justify-between">
+                <span class="text-slate-400">Discipler:</span>
+                <span class="font-semibold text-slate-800">${d.discipler || "—"}</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-slate-400">Last Meeting:</span>
+                <span class="font-medium text-indigo-700">${lastMeet}</span>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      return `
+        <div class="bg-slate-100/90 p-3 rounded-xl border border-slate-200 space-y-2.5">
+          <div class="flex justify-between items-center px-1">
+            <span class="px-2 py-0.5 rounded text-xs font-bold ${col.pill}">${col.title}</span>
+            <span class="text-xs font-bold text-slate-400">${items.length}</span>
+          </div>
+          <div class="space-y-2.5">${cardsHtml || `<p class="text-xs text-slate-400 text-center py-6">Empty</p>`}</div>
+        </div>
+      `;
+    }).join("");
+  }
+}
+
+// Inline Table Edit Auto-Save
+document.addEventListener("change", async (e) => {
+  const inlineField = e.target.dataset?.inline;
+  const id = e.target.dataset?.id;
+  if (!inlineField || !id) return;
+
+  await updateDoc(doc(db, "disciples", id), {
+    [inlineField]: e.target.value.trim(),
+    updatedAt: serverTimestamp()
+  });
+});
+
+// ============================================================
+// 4. CALENDAR OF MEETINGS (FULLCALENDAR GOOGLE/APPLE STYLE)
+// ============================================================
+function renderCalendar() {
+  const calEl = document.getElementById("fullcalendar-el");
+  const events = allSessions.map(s => {
+    const member = allDisciples.find(d => d.id === s.discipleId);
+    const { primary } = formatDisplayName(member);
+    const startStr = s.startTime ? `${s.date}T${s.startTime}` : s.date;
+    const endStr = s.endTime ? `${s.date}T${s.endTime}` : undefined;
+
+    return {
+      id: s.id,
+      title: `${primary} • ${s.topic}`,
+      start: startStr,
+      end: endStr,
+      backgroundColor: "#4f46e5",
+      borderColor: "#4338ca",
+      extendedProps: { ...s }
+    };
+  });
+
+  if (!calendarInstance) {
+    calendarInstance = new FullCalendar.Calendar(calEl, {
+      initialView: "dayGridMonth",
+      headerToolbar: {
+        left: "prev,next today",
+        center: "title",
+        right: "dayGridMonth,timeGridWeek,timeGridDay,listMonth"
+      },
+      editable: true,
+      selectable: true,
+      dayMaxEvents: true,
+      events,
+      select: (info) => {
+        const datePart = info.startStr.split("T")[0];
+        const timePart = info.startStr.includes("T") ? info.startStr.split("T")[1].slice(0, 5) : "15:00";
+        openEventModal({ date: datePart, startTime: timePart });
+      },
+      eventClick: (info) => {
+        openEventModal(info.event.extendedProps);
+      },
+      eventDrop: async (info) => {
+        const newDate = info.event.startStr.split("T")[0];
+        const newTime = info.event.startStr.includes("T") ? info.event.startStr.split("T")[1].slice(0, 5) : "";
+        await updateDoc(doc(db, "sessions", info.event.id), {
+          date: newDate,
+          ...(newTime ? { startTime: newTime } : {})
+        });
+      }
+    });
+    calendarInstance.render();
+  } else {
+    calendarInstance.removeAllEvents();
+    calendarInstance.addEventSource(events);
+  }
+}
+
+// Event Modal Logic
+const eventModal = document.getElementById("event-modal");
+const deleteEventBtn = document.getElementById("delete-event-btn");
+
+function openEventModal(ev = {}) {
+  populateDiscipleSelects();
+  document.getElementById("ev-id").value = ev.id || "";
+  document.getElementById("event-modal-title").textContent = ev.id ? "Edit Discipleship Meetup" : "Schedule Discipleship Meetup";
+  if (ev.discipleId) document.getElementById("ev-disciple").value = ev.discipleId;
+  document.getElementById("ev-date").value = ev.date || new Date().toISOString().split("T")[0];
+  document.getElementById("ev-start").value = ev.startTime || "15:00";
+  document.getElementById("ev-end").value = ev.endTime || "16:00";
+  document.getElementById("ev-topic").value = ev.topic || "";
+  document.getElementById("ev-notes").value = ev.notes || "";
+
+  deleteEventBtn.classList.toggle("hidden", !ev.id);
+  eventModal.classList.remove("hidden");
+}
+
+function closeEventModal() {
+  eventModal.classList.add("hidden");
+}
+
+document.getElementById("cal-new-event-btn").addEventListener("click", () => openEventModal());
+document.getElementById("close-event-modal").addEventListener("click", closeEventModal);
+document.getElementById("cancel-event-modal").addEventListener("click", closeEventModal);
+
+document.getElementById("event-modal-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!auth.currentUser) return alert("Please sign in first.");
+
+  const id = document.getElementById("ev-id").value;
+  const discipleId = document.getElementById("ev-disciple").value;
+  const date = document.getElementById("ev-date").value;
+  const payload = {
+    discipleId,
+    date,
+    startTime: document.getElementById("ev-start").value,
+    endTime: document.getElementById("ev-end").value,
+    topic: document.getElementById("ev-topic").value.trim(),
+    notes: document.getElementById("ev-notes").value.trim()
+  };
+
+  if (id) {
+    await updateDoc(doc(db, "sessions", id), payload);
+  } else {
+    await addDoc(collection(db, "sessions"), { ...payload, createdAt: serverTimestamp() });
+    await updateDoc(doc(db, "disciples", discipleId), { lastMeeting: date, updatedAt: serverTimestamp() });
+  }
+  closeEventModal();
+});
+
+deleteEventBtn.addEventListener("click", async () => {
+  const id = document.getElementById("ev-id").value;
+  if (id && confirm("Remove this scheduled meetup?")) {
+    await deleteDoc(doc(db, "sessions", id));
+    closeEventModal();
+  }
+});
+
+// ============================================================
+// NOTION SLIDE-OVER DRAWER (FULL PROFILE EDITOR)
+// ============================================================
+const drawer = document.getElementById("notion-drawer");
+const drawerBackdrop = document.getElementById("notion-drawer-backdrop");
+
+document.addEventListener("click", (e) => {
+  const trigger = e.target.closest("[data-action='open-drawer']");
+  if (trigger) openMemberDrawer(trigger.dataset.id);
+});
+
+function openMemberDrawer(id) {
+  const m = allDisciples.find(d => d.id === id);
+  if (!m) return;
+
+  const { first, last, nick } = getParsedNames(m);
+  document.getElementById("drawer-id").value = m.id;
+  document.getElementById("drawer-nickname").value = nick;
+  document.getElementById("drawer-firstName").value = first;
+  document.getElementById("drawer-lastName").value = last;
+  document.getElementById("drawer-discipler").value = m.discipler || "";
+  document.getElementById("drawer-involvement").value = m.involvement || "Disciple";
+  document.getElementById("drawer-lastMeeting").value = getEffectiveLastMeeting(m);
+  document.getElementById("drawer-activity").value = normalizeActivity(m.activity);
+
+  const memberLogs = allSessions
+    .filter(s => s.discipleId === id)
+    .sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+
+  document.getElementById("drawer-sessions-list").innerHTML = memberLogs.length
+    ? memberLogs.map(l => `
+      <div class="p-3 rounded-lg border border-slate-200 bg-slate-50 text-xs">
+        <div class="flex justify-between font-bold text-slate-800">
+          <span>${l.topic}</span>
+          <span class="text-indigo-600">${l.date}</span>
+        </div>
+        ${l.notes ? `<p class="text-slate-600 mt-1">${l.notes}</p>` : ""}
+      </div>
+    `).join("")
+    : `<p class="text-xs text-slate-400 italic">No meetings logged for this member yet.</p>`;
+
+  drawerBackdrop.classList.remove("hidden");
+  drawer.classList.remove("translate-x-full");
+}
+
+function closeMemberDrawer() {
+  drawer.classList.add("translate-x-full");
+  drawerBackdrop.classList.add("hidden");
+}
+
+document.getElementById("close-drawer-btn").addEventListener("click", closeMemberDrawer);
+drawerBackdrop.addEventListener("click", closeMemberDrawer);
+
+document.getElementById("drawer-edit-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const id = document.getElementById("drawer-id").value;
+  const firstName = document.getElementById("drawer-firstName").value.trim();
+  const lastName = document.getElementById("drawer-lastName").value.trim();
+  const nickname = document.getElementById("drawer-nickname").value.trim();
+
+  await updateDoc(doc(db, "disciples", id), {
+    firstName,
+    lastName,
+    fullName: `${lastName}, ${firstName}`,
+    nickname: nickname || firstName,
+    discipler: document.getElementById("drawer-discipler").value.trim(),
+    involvement: document.getElementById("drawer-involvement").value,
+    lastMeeting: document.getElementById("drawer-lastMeeting").value,
+    activity: document.getElementById("drawer-activity").value,
+    updatedAt: serverTimestamp()
+  });
+  closeMemberDrawer();
+});
+
+document.getElementById("drawer-delete-member").addEventListener("click", async () => {
+  const id = document.getElementById("drawer-id").value;
+  if (id && confirm("Permanently remove this member from the Master List?")) {
+    await deleteDoc(doc(db, "disciples", id));
+    closeMemberDrawer();
+  }
+});
+
+// CSV Importer (Compatible with your Discipleship MasterList Google Sheet)
+document.getElementById("csv-upload").addEventListener("change", (e) => {
   const file = e.target.files[0];
   if (!file || !auth.currentUser) return alert("Please sign in before importing a CSV.");
 
   const reader = new FileReader();
   reader.onload = async (event) => {
-    const lines = event.target.result.split(/\r?\n/).filter(line => line.trim() !== "");
-    if (lines.length < 2) return alert("CSV file appears empty.");
+    const lines = event.target.result.split(/\r?\n/).filter(l => l.trim() !== "");
+    if (lines.length < 2) return alert("CSV appears empty.");
 
     const parseCSVRow = (row) => {
-      const result = [];
-      let current = "";
-      let inQuotes = false;
-      for (let char of row) {
-        if (char === '"') inQuotes = !inQuotes;
-        else if (char === ',' && !inQuotes) { result.push(current.trim()); current = ""; }
-        else current += char;
+      const res = [];
+      let cur = "", inQuotes = false;
+      for (let ch of row) {
+        if (ch === '"') inQuotes = !inQuotes;
+        else if (ch === ',' && !inQuotes) { res.push(cur.trim()); cur = ""; }
+        else cur += ch;
       }
-      result.push(current.trim());
-      return result;
+      res.push(cur.trim());
+      return res;
     };
 
     const headers = parseCSVRow(lines[0]).map(h => h.toLowerCase());
@@ -326,498 +864,26 @@ csvUpload.addEventListener("change", (e) => {
       if (!fullName) continue;
 
       const parsed = getParsedNames({ firstName, lastName, fullName });
-      const newDocRef = doc(collection(db, "disciples"));
+      const rawAct = getCol("activity") || getCol("column 1");
+      const activity = rawAct.toLowerCase() === "inactive" ? "Inactive" : "Active";
 
-      batch.set(newDocRef, {
+      batch.set(doc(collection(db, "disciples")), {
         firstName: parsed.first,
         lastName: parsed.last,
         fullName: `${parsed.last}, ${parsed.first}`.replace(/^,\s*/, ""),
-        sex: getCol("sex") || "",
         nickname: getCol("nickname") || parsed.first,
         discipler: getCol("discipler") || "Unassigned",
         involvement: getCol("involvement") || "Disciple",
-        whiteLesson: getCol("white lesson").toUpperCase() === "TRUE",
-        massDiscipleship: getCol("mass discipleship") || "Pending",
-        activity: getCol("activity") || getCol("column 1") || "Active",
+        lastMeeting: "",
+        activity,
         updatedAt: serverTimestamp()
       });
       count++;
     }
 
-    try {
-      await batch.commit();
-      alert(`Successfully imported ${count} records into Firestore!`);
-      csvUpload.value = "";
-    } catch (err) {
-      console.error("Batch import failed:", err);
-      alert("Import failed.");
-    }
+    await batch.commit();
+    alert(`Imported ${count} members into Firestore!`);
+    e.target.value = "";
   };
   reader.readAsText(file);
-});
-
-// Filter & Render Router
-function applyFilters() {
-  const term = searchInput.value.toLowerCase();
-  const role = roleFilter.value;
-
-  const filtered = allDisciples.filter(d => {
-    const matchesSearch = 
-      (d.fullName || "").toLowerCase().includes(term) ||
-      (d.firstName || "").toLowerCase().includes(term) ||
-      (d.lastName || "").toLowerCase().includes(term) ||
-      (d.nickname || "").toLowerCase().includes(term) ||
-      (d.discipler || "").toLowerCase().includes(term);
-    const matchesRole = role === "ALL" || d.involvement === role;
-    return matchesSearch && matchesRole;
-  });
-
-  populateMemberDropdown();
-  updateStats();
-
-  if (activeTab === "masterlist") {
-    renderMasterlistTable(filtered);
-  } else if (activeTab === "notion") {
-    renderNotionView(filtered);
-  } else if (activeTab === "calendar") {
-    renderCalendarTab(filtered);
-  }
-}
-
-searchInput.addEventListener("input", applyFilters);
-roleFilter.addEventListener("change", applyFilters);
-nameFormatSelect.addEventListener("change", applyFilters);
-
-// ==========================================
-// TAB 1: MASTERLIST TABLE
-// ==========================================
-function renderMasterlistTable(list) {
-  tableBody.innerHTML = "";
-  list.forEach((d) => {
-    const { primary, secondary } = formatDisplayName(d);
-    const isConditional = d.activity && d.activity !== "Active";
-    const statusBadge = isConditional 
-      ? `<span class="px-2.5 py-1 bg-amber-100 text-amber-800 rounded-full text-xs font-medium">${d.activity}</span>`
-      : `<span class="px-2.5 py-1 bg-emerald-100 text-emerald-700 rounded-full text-xs font-medium">Active</span>`;
-
-    const roleColor = d.involvement === "Disciple Making Disciple" ? "bg-purple-100 text-purple-800" :
-                      d.involvement === "Discipler" ? "bg-indigo-100 text-indigo-700" : "bg-sky-50 text-sky-700";
-
-    const row = document.createElement("tr");
-    row.innerHTML = `
-      <td class="p-4">
-        <div class="font-semibold text-slate-900">${primary}</div>
-        ${secondary ? `<div class="text-xs text-slate-500">${secondary}</div>` : ""}
-      </td>
-      <td class="p-4 text-slate-700 font-medium">${d.discipler || "-"}</td>
-      <td class="p-4">
-        <span class="px-2.5 py-1 ${roleColor} rounded-md text-xs font-medium">${d.involvement || "Disciple"}</span>
-      </td>
-      <td class="p-4 text-xs space-y-1">
-        <button data-action="toggle-white" data-id="${d.id}" class="hover:underline ${d.whiteLesson ? 'text-emerald-600 font-semibold' : 'text-slate-400'}">
-          ${d.whiteLesson ? '☑ White Lesson' : '☐ White Lesson'}
-        </button>
-        <div class="text-slate-500">Mass Disc: <span class="font-medium text-slate-700">${d.massDiscipleship || 'Pending'}</span></div>
-      </td>
-      <td class="p-4">${statusBadge}</td>
-      <td class="p-4 text-right space-x-2">
-        <button data-action="open-drawer" data-id="${d.id}" class="text-indigo-600 hover:underline text-xs font-semibold">Edit / Notes</button>
-        <button data-action="delete" data-id="${d.id}" class="text-rose-600 hover:underline text-xs font-medium">Delete</button>
-      </td>
-    `;
-    tableBody.appendChild(row);
-  });
-}
-
-// ==========================================
-// TAB 2: NOTION MONITORING VIEW
-// ==========================================
-function renderNotionView(list) {
-  if (notionSubView === "board") {
-    const columns = [
-      { title: "Kids Disciple", badge: "bg-teal-100 text-teal-800" },
-      { title: "Disciple", badge: "bg-sky-100 text-sky-800" },
-      { title: "Discipler", badge: "bg-indigo-100 text-indigo-800" },
-      { title: "Disciple Making Disciple", badge: "bg-purple-100 text-purple-800" }
-    ];
-
-    notionBoardContainer.innerHTML = columns.map(col => {
-      const items = list.filter(d => (d.involvement || "Disciple") === col.title);
-      const cardsHtml = items.map(d => {
-        const { primary, secondary } = formatDisplayName(d);
-        const statusDot = d.activity && d.activity !== "Active" ? "bg-amber-400" : "bg-emerald-500";
-        return `
-          <div data-action="open-drawer" data-id="${d.id}" class="notion-card cursor-pointer bg-white p-3.5 rounded-lg border border-slate-200 shadow-2xs space-y-2">
-            <div class="flex justify-between items-start gap-2">
-              <p class="font-semibold text-sm text-slate-900 leading-snug">${primary}</p>
-              <span class="w-2 h-2 rounded-full ${statusDot} mt-1.5 shrink-0" title="${d.activity || 'Active'}"></span>
-            </div>
-            ${secondary ? `<p class="text-xs text-slate-500">${secondary}</p>` : ""}
-            <div class="flex flex-wrap items-center justify-between gap-1 pt-1 border-t border-slate-100 text-[11px] text-slate-500">
-              <span>Discipler: <strong class="text-slate-700">${d.discipler || "-"}</strong></span>
-              <span>${d.whiteLesson ? "☑ White" : "☐ White"}</span>
-            </div>
-          </div>
-        `;
-      }).join("");
-
-      return `
-        <div class="bg-slate-100/80 p-3 rounded-xl border border-slate-200/80 space-y-2.5">
-          <div class="flex items-center justify-between px-1">
-            <span class="px-2 py-0.5 rounded text-xs font-semibold ${col.badge}">${col.title}</span>
-            <span class="text-xs font-bold text-slate-400">${items.length}</span>
-          </div>
-          <div class="space-y-2.5">
-            ${cardsHtml || `<p class="text-xs text-slate-400 text-center py-4">No members</p>`}
-          </div>
-        </div>
-      `;
-    }).join("");
-  } else {
-    const groups = {};
-    list.forEach(d => {
-      const key = d.discipler || "Unassigned";
-      if (!groups[key]) groups[key] = [];
-      groups[key].push(d);
-    });
-
-    notionGroupedContainer.innerHTML = Object.keys(groups).sort().map(disciplerName => {
-      const members = groups[disciplerName];
-      const rowsHtml = members.map(d => {
-        const { primary } = formatDisplayName(d);
-        return `
-          <div data-action="open-drawer" data-id="${d.id}" class="cursor-pointer flex items-center justify-between px-4 py-2.5 hover:bg-slate-50 border-t border-slate-100 text-sm">
-            <div class="flex items-center gap-3">
-              <span class="font-medium text-slate-900">${primary}</span>
-              <span class="text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-600">${d.involvement}</span>
-            </div>
-            <div class="flex items-center gap-4 text-xs text-slate-500">
-              <span>${d.whiteLesson ? "☑ White Lesson" : "☐ White Lesson"}</span>
-              <span class="${d.activity && d.activity !== 'Active' ? 'text-amber-600 font-semibold' : 'text-emerald-600'}">${d.activity || 'Active'}</span>
-            </div>
-          </div>
-        `;
-      }).join("");
-
-      return `
-        <div class="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-2xs">
-          <div class="bg-slate-50 px-4 py-2.5 flex justify-between items-center">
-            <div class="flex items-center gap-2">
-              <span class="text-xs uppercase tracking-wider text-slate-400 font-bold">Discipler:</span>
-              <span class="font-bold text-slate-800 text-sm">${disciplerName}</span>
-            </div>
-            <span class="text-xs bg-indigo-100 text-indigo-700 font-semibold px-2 py-0.5 rounded-full">${members.length} disciples</span>
-          </div>
-          <div>${rowsHtml}</div>
-        </div>
-      `;
-    }).join("");
-  }
-}
-
-// ==========================================
-// TAB 3: MEETUP CALENDAR & SIMPLIFIED VIEW
-// ==========================================
-function renderCalendarTab(filteredMembers) {
-  const year = currentCalDate.getFullYear();
-  const month = currentCalDate.getMonth();
-  const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-  calMonthLabel.textContent = `${monthNames[month]} ${year}`;
-  document.getElementById("simple-month-name").textContent = `${monthNames[month]} ${year}`;
-
-  const monthPrefix = `${year}-${String(month + 1).padStart(2, "0")}`;
-  const filteredIds = new Set(filteredMembers.map(m => m.id));
-  const monthSessions = allSessions
-    .filter(s => (s.date || "").startsWith(monthPrefix) && filteredIds.has(s.discipleId))
-    .sort((a, b) => (a.date || "").localeCompare(b.date || ""));
-
-  if (calendarSubView === "grid") {
-    const firstDayIndex = new Date(year, month, 1).getDay();
-    const daysInMonth = new Date(year, month + 1, 0).getDate();
-    const todayStr = new Date().toISOString().split("T")[0];
-
-    let cellsHtml = "";
-    // Leading blank days
-    for (let i = 0; i < firstDayIndex; i++) {
-      cellsHtml += `<div class="min-h-[115px] bg-slate-50/60 p-2"></div>`;
-    }
-
-    // Month days
-    for (let day = 1; day <= daysInMonth; day++) {
-      const dateStr = `${monthPrefix}-${String(day).padStart(2, "0")}`;
-      const dayEvents = monthSessions.filter(s => s.date === dateStr);
-      const isToday = dateStr === todayStr;
-
-      const pillsHtml = dayEvents.map(ev => {
-        const member = allDisciples.find(d => d.id === ev.discipleId);
-        const { primary } = formatDisplayName(member);
-        return `
-          <div data-action="open-drawer" data-id="${ev.discipleId}" title="${primary} — ${ev.topic}" class="cursor-pointer bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-900 rounded px-1.5 py-0.5 text-[11px] truncate font-medium">
-            <span class="font-bold">${primary}:</span> ${ev.topic}
-          </div>
-        `;
-      }).join("");
-
-      cellsHtml += `
-        <div class="min-h-[115px] bg-white p-2 flex flex-col justify-between group hover:bg-slate-50/70 transition">
-          <div>
-            <div class="flex justify-between items-center mb-1.5">
-              <span class="text-xs font-semibold ${isToday ? 'bg-indigo-600 text-white w-6 h-6 rounded-full flex items-center justify-center' : 'text-slate-600'}">${day}</span>
-              <button data-action="add-meetup-date" data-date="${dateStr}" class="opacity-0 group-hover:opacity-100 text-[11px] bg-indigo-600 text-white px-1.5 py-0.5 rounded hover:bg-indigo-700 transition">
-                + Add
-              </button>
-            </div>
-            <div class="space-y-1 max-h-[82px] overflow-y-auto">
-              ${pillsHtml}
-            </div>
-          </div>
-        </div>
-      `;
-    }
-    calDaysGrid.innerHTML = cellsHtml;
-  } else {
-    // Simplified View
-    document.getElementById("simple-month-count").textContent = `${monthSessions.length} meetups`;
-
-    // Left panel: Clean chronological list
-    const simpleListEl = document.getElementById("simple-meetups-list");
-    if (monthSessions.length === 0) {
-      simpleListEl.innerHTML = `<p class="text-xs text-slate-400 italic py-4 text-center">No meetups scheduled or logged for ${monthNames[month]}.</p>`;
-    } else {
-      simpleListEl.innerHTML = monthSessions.map(ev => {
-        const member = allDisciples.find(d => d.id === ev.discipleId);
-        const { primary } = formatDisplayName(member);
-        const dayNum = ev.date.split("-")[2];
-        return `
-          <div class="flex items-start justify-between gap-2 p-2.5 rounded-lg border border-slate-200 bg-slate-50/60 hover:bg-white transition">
-            <div data-action="open-drawer" data-id="${ev.discipleId}" class="cursor-pointer flex items-start gap-2.5">
-              <div class="bg-indigo-100 text-indigo-800 font-bold text-xs px-2 py-1 rounded text-center shrink-0">
-                ${monthNames[month].slice(0, 3)} ${dayNum}
-              </div>
-              <div>
-                <p class="text-xs font-bold text-slate-900">${primary}</p>
-                <p class="text-[11px] text-slate-600">${ev.topic}</p>
-              </div>
-            </div>
-            <button data-action="delete-session" data-id="${ev.id}" class="text-slate-400 hover:text-rose-600 text-xs px-1" title="Remove meetup">&times;</button>
-          </div>
-        `;
-      }).join("");
-    }
-
-    // Right panel: Simplified Member Check-in Status (Met vs Not Yet Met)
-    const statusMode = simpleStatusFilter.value;
-    const checklistEl = document.getElementById("simple-checklist-container");
-
-    const rows = filteredMembers.map(member => {
-      const memberSessions = monthSessions.filter(s => s.discipleId === member.id);
-      const hasMet = memberSessions.length > 0;
-      if (statusMode === "MET" && !hasMet) return "";
-      if (statusMode === "PENDING" && hasMet) return "";
-
-      const { primary } = formatDisplayName(member);
-      const datesText = memberSessions.map(s => s.date.slice(5)).join(", "); // e.g., "12-04, 12-18"
-
-      return `
-        <div class="py-2.5 px-2 flex items-center justify-between gap-3 hover:bg-slate-50">
-          <div data-action="open-drawer" data-id="${member.id}" class="cursor-pointer flex items-center gap-2.5">
-            <span class="w-2.5 h-2.5 rounded-full ${hasMet ? 'bg-emerald-500' : 'bg-slate-300'}"></span>
-            <div>
-              <p class="text-sm font-medium text-slate-900">${primary}</p>
-              <p class="text-[11px] text-slate-500">Discipler: ${member.discipler || "-"}</p>
-            </div>
-          </div>
-          <div class="flex items-center gap-2">
-            ${hasMet 
-              ? `<span class="text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">✓ ${datesText}</span>` 
-              : `<span class="text-xs text-slate-400">Pending</span>`
-            }
-            <button data-action="quick-log-member" data-id="${member.id}" class="text-xs bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold px-2.5 py-1 rounded-md">
-              + Log
-            </button>
-          </div>
-        </div>
-      `;
-    }).join("");
-
-    checklistEl.innerHTML = rows || `<p class="text-xs text-slate-400 text-center py-6">No matching members.</p>`;
-  }
-}
-
-// ==========================================
-// MEETUP MODAL CONTROLS
-// ==========================================
-function openMeetupModal({ date = "", discipleId = "" } = {}) {
-  if (allDisciples.length === 0) return alert("Please add or import members first.");
-  populateMemberDropdown();
-  if (discipleId) meetupDiscipleSelect.value = discipleId;
-  meetupDateInput.value = date || new Date().toISOString().split("T")[0];
-  meetupModal.classList.remove("hidden");
-}
-
-function closeMeetupModal() {
-  meetupModal.classList.add("hidden");
-  meetupForm.reset();
-}
-
-document.getElementById("open-meetup-modal-btn").addEventListener("click", () => openMeetupModal());
-document.getElementById("close-meetup-modal-btn").addEventListener("click", closeMeetupModal);
-document.getElementById("cancel-meetup-modal-btn").addEventListener("click", closeMeetupModal);
-
-meetupForm.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  if (!auth.currentUser) return alert("Please sign in first.");
-
-  try {
-    await addDoc(collection(db, "sessions"), {
-      discipleId: meetupDiscipleSelect.value,
-      date: meetupDateInput.value,
-      topic: document.getElementById("meetup-topic-input").value.trim(),
-      notes: document.getElementById("meetup-notes-input").value.trim(),
-      createdAt: serverTimestamp()
-    });
-    closeMeetupModal();
-  } catch (err) {
-    console.error("Failed to save meetup:", err);
-    alert("Could not save meetup.");
-  }
-});
-
-// ==========================================
-// EVENT DELEGATION FOR ALL BUTTONS & CARDS
-// ==========================================
-document.addEventListener("click", async (e) => {
-  const target = e.target.closest("[data-action]");
-  if (!target) return;
-
-  const action = target.dataset.action;
-  const id = target.dataset.id;
-
-  if (action === "open-drawer") {
-    openNotionDrawer(id);
-  } else if (action === "add-meetup-date") {
-    openMeetupModal({ date: target.dataset.date });
-  } else if (action === "quick-log-member") {
-    openMeetupModal({ discipleId: id });
-  } else if (action === "delete-session") {
-    if (confirm("Delete this meetup entry?")) {
-      await deleteDoc(doc(db, "sessions", id));
-    }
-  } else if (action === "toggle-white") {
-    const member = allDisciples.find(d => d.id === id);
-    if (member) {
-      await updateDoc(doc(db, "disciples", id), {
-        whiteLesson: !member.whiteLesson,
-        updatedAt: serverTimestamp()
-      });
-    }
-  } else if (action === "delete") {
-    if (confirm("Remove this person from the masterlist?")) {
-      await deleteDoc(doc(db, "disciples", id));
-    }
-  }
-});
-
-// ==========================================
-// NOTION SIDE-PEEK DRAWER & SESSION LOGS
-// ==========================================
-function openNotionDrawer(id) {
-  const member = allDisciples.find(d => d.id === id);
-  if (!member) return;
-
-  currentDrawerDiscipleId = id;
-  const { first, last, nick } = getParsedNames(member);
-  document.getElementById("drawer-id").value = member.id;
-  document.getElementById("drawer-nickname").value = nick;
-  document.getElementById("drawer-firstName").value = first;
-  document.getElementById("drawer-lastName").value = last;
-  document.getElementById("drawer-discipler").value = member.discipler || "";
-  document.getElementById("drawer-involvement").value = member.involvement || "Disciple";
-  document.getElementById("drawer-activity").value = member.activity || "Active";
-  document.getElementById("drawer-whiteLesson").checked = !!member.whiteLesson;
-  document.getElementById("drawer-massDiscipleship").value = member.massDiscipleship || "";
-  document.getElementById("session-date").valueAsDate = new Date();
-
-  renderDrawerSessions(id);
-
-  drawerBackdrop.classList.remove("hidden");
-  drawer.classList.remove("translate-x-full");
-}
-
-function closeNotionDrawer() {
-  drawer.classList.add("translate-x-full");
-  drawerBackdrop.classList.add("hidden");
-  currentDrawerDiscipleId = null;
-}
-
-closeDrawerBtn.addEventListener("click", closeNotionDrawer);
-drawerBackdrop.addEventListener("click", closeNotionDrawer);
-
-drawerEditForm.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const id = document.getElementById("drawer-id").value;
-  const firstName = document.getElementById("drawer-firstName").value.trim();
-  const lastName = document.getElementById("drawer-lastName").value.trim();
-  const nickname = document.getElementById("drawer-nickname").value.trim();
-
-  try {
-    await updateDoc(doc(db, "disciples", id), {
-      firstName,
-      lastName,
-      fullName: `${lastName}, ${firstName}`,
-      nickname: nickname || firstName,
-      discipler: document.getElementById("drawer-discipler").value.trim(),
-      involvement: document.getElementById("drawer-involvement").value,
-      activity: document.getElementById("drawer-activity").value,
-      whiteLesson: document.getElementById("drawer-whiteLesson").checked,
-      massDiscipleship: document.getElementById("drawer-massDiscipleship").value.trim(),
-      updatedAt: serverTimestamp()
-    });
-    closeNotionDrawer();
-  } catch (err) {
-    console.error("Failed to save properties:", err);
-    alert("Could not save changes.");
-  }
-});
-
-function renderDrawerSessions(discipleId) {
-  const logs = allSessions
-    .filter(s => s.discipleId === discipleId)
-    .sort((a, b) => (b.date || "").localeCompare(a.date || ""));
-
-  if (logs.length === 0) {
-    sessionLogsList.innerHTML = `<p class="text-xs text-slate-400 italic">No 1-on-1 sessions logged yet.</p>`;
-    return;
-  }
-
-  sessionLogsList.innerHTML = logs.map(log => `
-    <div class="p-3 rounded-lg border border-slate-200 bg-white text-xs space-y-1">
-      <div class="flex justify-between font-semibold text-slate-800">
-        <span>${log.topic}</span>
-        <span class="text-indigo-600">${log.date}</span>
-      </div>
-      ${log.notes ? `<p class="text-slate-600 leading-relaxed">${log.notes}</p>` : ""}
-    </div>
-  `).join("");
-}
-
-sessionLogForm.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const discipleId = document.getElementById("drawer-id").value;
-  if (!discipleId) return;
-
-  try {
-    await addDoc(collection(db, "sessions"), {
-      discipleId,
-      date: document.getElementById("session-date").value,
-      topic: document.getElementById("session-topic").value.trim(),
-      notes: document.getElementById("session-notes").value.trim(),
-      createdAt: serverTimestamp()
-    });
-    document.getElementById("session-topic").value = "";
-    document.getElementById("session-notes").value = "";
-  } catch (err) {
-    console.error("Error logging session:", err);
-    alert("Failed to save session note.");
-  }
 });
