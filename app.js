@@ -86,7 +86,7 @@ nameFormatSelect.addEventListener("change", () => {
 });
 
 // ============================================================
-// NAME FORMATTING & LAST MEETING HELPERS
+// NAME FORMATTING, CALENDAR-SYNCED DATES & NOTION STATUS FORMULA
 // ============================================================
 function getParsedNames(d) {
   let first = (d.firstName || "").trim();
@@ -126,23 +126,94 @@ function formatDisplayName(d) {
   }
 }
 
+// Single Source of Truth: Pulls the latest meeting date directly from Calendar `sessions`
 function getEffectiveLastMeeting(member) {
   const memberSessions = allSessions
     .filter(s => s.discipleId === member.id && s.date)
     .map(s => s.date)
     .sort((a, b) => b.localeCompare(a));
 
-  const latestSessionDate = memberSessions[0] || "";
-  const manualDate = member.lastMeeting || "";
-
-  if (latestSessionDate && manualDate) {
-    return latestSessionDate > manualDate ? latestSessionDate : manualDate;
-  }
-  return latestSessionDate || manualDate || "";
+  return memberSessions[0] || member.lastMeeting || "";
 }
 
-function normalizeActivity(val) {
-  return (val || "").toLowerCase() === "inactive" ? "Inactive" : "Active";
+// Exact Notion `dateBetween(now(), Recent Meetings, "months")` + human-readable duration
+function getTimeSinceLastMeet(dateStr) {
+  if (!dateStr) return { months: null, text: "No meetings yet", isAutoInactive: false };
+
+  const [y, m, d] = dateStr.split("-").map(Number);
+  const meetDate = new Date(y, m - 1, d);
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+  if (meetDate > today) {
+    const diffDays = Math.round((meetDate - today) / (1000 * 60 * 60 * 24));
+    return {
+      months: 0,
+      text: diffDays === 1 ? "Tomorrow (Scheduled)" : `In ${diffDays} days`,
+      isAutoInactive: false
+    };
+  }
+
+  let years = today.getFullYear() - meetDate.getFullYear();
+  let months = today.getMonth() - meetDate.getMonth();
+  let days = today.getDate() - meetDate.getDate();
+
+  if (days < 0) {
+    months -= 1;
+    const prevMonthDays = new Date(today.getFullYear(), today.getMonth(), 0).getDate();
+    days += prevMonthDays;
+  }
+  if (months < 0) {
+    years -= 1;
+    months += 12;
+  }
+
+  const totalMonths = years * 12 + months;
+  const parts = [];
+  if (years > 0) parts.push(`${years} ${years === 1 ? "year" : "years"}`);
+  if (months > 0) parts.push(`${months} ${months === 1 ? "month" : "months"}`);
+  if (days > 0 || parts.length === 0) {
+    parts.push(totalMonths === 0 && days === 0 ? "Today" : `${days} ${days === 1 ? "day" : "days"}`);
+  }
+
+  const formatted = parts.length > 1
+    ? `${parts.slice(0, -1).join(", ")}, and ${parts[parts.length - 1]}`
+    : parts[0];
+
+  return {
+    months: totalMonths,
+    text: formatted,
+    isAutoInactive: totalMonths >= 3
+  };
+}
+
+// Replicates Notion Formula:
+// if(and(Status == "Active", dateBetween(now(), Recent Meetings, "months") >= 3), "Inactive", Status)
+function getComputedActivity(member) {
+  const baseStatus = (member.activity || "").toLowerCase() === "inactive" ? "Inactive" : "Active";
+  const lastMeet = getEffectiveLastMeeting(member);
+  const { isAutoInactive } = getTimeSinceLastMeet(lastMeet);
+
+  if (baseStatus === "Active" && isAutoInactive) {
+    return {
+      effectiveStatus: "Inactive",
+      baseStatus,
+      reason: "Auto-Inactive (3+ mos since last meet)"
+    };
+  }
+  return {
+    effectiveStatus: baseStatus,
+    baseStatus,
+    reason: baseStatus === "Inactive" ? "Manual Inactive" : "Active"
+  };
+}
+
+function formatReadableDate(dateStr) {
+  if (!dateStr) return "—";
+  const [y, m, d] = dateStr.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString("en-US", {
+    month: "long", day: "numeric", year: "numeric"
+  });
 }
 
 function formatTime12h(time24) {
@@ -213,10 +284,6 @@ document.getElementById("dash-meeting-form").addEventListener("submit", async (e
       notes,
       createdAt: serverTimestamp()
     });
-    await updateDoc(doc(db, "disciples", discipleId), {
-      lastMeeting: date,
-      updatedAt: serverTimestamp()
-    });
     document.getElementById("dash-meeting-topic").value = "";
     document.getElementById("dash-meeting-notes").value = "";
   } catch (err) {
@@ -227,7 +294,7 @@ document.getElementById("dash-meeting-form").addEventListener("submit", async (e
 
 function renderDashboard() {
   const total = allDisciples.length;
-  const activeCount = allDisciples.filter(d => normalizeActivity(d.activity) === "Active").length;
+  const activeCount = allDisciples.filter(d => getComputedActivity(d).effectiveStatus === "Active").length;
   const inactiveCount = total - activeCount;
 
   const now = new Date();
@@ -244,7 +311,7 @@ function renderDashboard() {
 
   document.getElementById("dash-stat-total").textContent = total;
   document.getElementById("dash-stat-active").textContent = activeCount;
-  document.getElementById("dash-stat-inactive-sub").textContent = `${inactiveCount} Inactive`;
+  document.getElementById("dash-stat-inactive-sub").textContent = `${inactiveCount} Inactive (3+ mos rule)`;
   document.getElementById("dash-stat-month-meetings").textContent = monthMeetings.length;
   document.getElementById("dash-stat-total-meetings").textContent = `${allSessions.length} all-time logged`;
   document.getElementById("dash-stat-top-discipler").textContent = topLeaderEntry ? topLeaderEntry[0] : "—";
@@ -274,7 +341,7 @@ function renderDashboard() {
           ${s.notes ? `<p class="text-xs text-slate-500 mt-0.5">${s.notes}</p>` : ""}
         </div>
         <div class="text-right shrink-0">
-          <span class="text-xs font-bold text-slate-700">${s.date}</span>
+          <span class="text-xs font-bold text-slate-700">${formatReadableDate(s.date)}</span>
           ${s.startTime ? `<p class="text-[11px] text-slate-400">${formatTime12h(s.startTime)}</p>` : ""}
         </div>
       </div>
@@ -346,7 +413,7 @@ function renderAnalytics() {
   document.getElementById("ana-period-count").textContent = periodSessions.length;
   document.getElementById("ana-period-label").textContent = label;
 
-  const activeCount = allDisciples.filter(d => normalizeActivity(d.activity) === "Active").length;
+  const activeCount = allDisciples.filter(d => getComputedActivity(d).effectiveStatus === "Active").length;
   const rate = allDisciples.length ? Math.round((activeCount / allDisciples.length) * 100) : 0;
   document.getElementById("ana-active-rate").textContent = `${rate}%`;
   document.getElementById("ana-active-sub").textContent = `${activeCount} of ${allDisciples.length} members Active`;
@@ -457,7 +524,7 @@ document.getElementById("export-analytics-pdf").addEventListener("click", () => 
   docPdf.setFontSize(8.5);
   docPdf.text(`Generated on ${generatedDate}`, margin, 28);
 
-  const activeCount = allDisciples.filter(d => normalizeActivity(d.activity) === "Active").length;
+  const activeCount = allDisciples.filter(d => getComputedActivity(d).effectiveStatus === "Active").length;
   const activeRate = allDisciples.length ? Math.round((activeCount / allDisciples.length) * 100) : 0;
   const uniqueReached = new Set(periodSessions.map(s => s.discipleId)).size;
 
@@ -621,7 +688,7 @@ function downloadFile(content, filename, mimeType) {
 }
 
 // ============================================================
-// 3. MASTER LIST (TABLE + NOTION CARDS, FULLY EDITABLE)
+// 3. MASTER LIST (CALENDAR-SYNCED + NOTION AUTO-INACTIVE RULE)
 // ============================================================
 document.getElementById("ml-view-table").addEventListener("click", () => {
   masterListViewMode = "table";
@@ -661,7 +728,7 @@ document.getElementById("member-add-form").addEventListener("submit", async (e) 
     nickname: nickname || firstName,
     discipler: document.getElementById("add-discipler").value.trim(),
     involvement: document.getElementById("add-involvement").value,
-    lastMeeting: document.getElementById("add-lastMeeting").value || "",
+    lastMeeting: "",
     activity: document.getElementById("add-activity").value,
     updatedAt: serverTimestamp()
   });
@@ -681,7 +748,8 @@ function renderMasterList() {
       (d.nickname || "").toLowerCase().includes(term) ||
       (d.discipler || "").toLowerCase().includes(term);
     const matchesRole = roleFilter === "ALL" || d.involvement === roleFilter;
-    const matchesAct = actFilter === "ALL" || normalizeActivity(d.activity) === actFilter;
+    const { effectiveStatus } = getComputedActivity(d);
+    const matchesAct = actFilter === "ALL" || effectiveStatus === actFilter;
     return matchesSearch && matchesRole && matchesAct;
   });
 
@@ -690,7 +758,8 @@ function renderMasterList() {
     tbody.innerHTML = filtered.map(d => {
       const { primary, secondary } = formatDisplayName(d);
       const lastMeet = getEffectiveLastMeeting(d);
-      const act = normalizeActivity(d.activity);
+      const sinceInfo = getTimeSinceLastMeet(lastMeet);
+      const { effectiveStatus, reason } = getComputedActivity(d);
 
       return `
         <tr class="hover:bg-slate-50 transition">
@@ -709,13 +778,25 @@ function renderMasterList() {
             </select>
           </td>
           <td class="p-3.5">
-            <input type="date" data-inline="lastMeeting" data-id="${d.id}" value="${lastMeet}" class="border border-slate-200 rounded px-2 py-1 text-xs bg-white" />
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-medium text-slate-700">${formatReadableDate(lastMeet)}</span>
+              <button data-action="quick-cal-log" data-id="${d.id}" title="Log new meetup on Calendar" class="text-[11px] text-indigo-600 hover:bg-indigo-50 px-1.5 py-0.5 rounded font-semibold">
+                + Meet
+              </button>
+            </div>
           </td>
           <td class="p-3.5">
-            <select data-inline="activity" data-id="${d.id}" class="rounded-full px-2.5 py-1 text-xs font-semibold border ${act === 'Active' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-600 border-slate-300'}">
-              <option value="Active" ${act === "Active" ? "selected" : ""}>Active</option>
-              <option value="Inactive" ${act === "Inactive" ? "selected" : ""}>Inactive</option>
-            </select>
+            <span class="text-xs ${sinceInfo.isAutoInactive ? 'text-amber-700 font-medium' : 'text-slate-500'}">
+              ${sinceInfo.text}
+            </span>
+          </td>
+          <td class="p-3.5">
+            <div class="flex flex-col items-start gap-0.5">
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${effectiveStatus === 'Active' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-600 border border-slate-300'}">
+                ${effectiveStatus}
+              </span>
+              ${reason === "Auto-Inactive (3+ mos since last meet)" ? `<span class="text-[10px] text-amber-600">3+ mos inactive</span>` : ""}
+            </div>
           </td>
           <td class="p-3.5 text-right space-x-2">
             <button data-action="open-drawer" data-id="${d.id}" class="text-indigo-600 hover:underline text-xs font-semibold">Edit All</button>
@@ -735,13 +816,15 @@ function renderMasterList() {
       const items = filtered.filter(d => (d.involvement || "Disciple") === col.title);
       const cardsHtml = items.map(d => {
         const { primary, secondary } = formatDisplayName(d);
-        const lastMeet = getEffectiveLastMeeting(d) || "No meetings yet";
-        const act = normalizeActivity(d.activity);
+        const lastMeet = getEffectiveLastMeeting(d);
+        const sinceInfo = getTimeSinceLastMeet(lastMeet);
+        const { effectiveStatus } = getComputedActivity(d);
+
         return `
           <div data-action="open-drawer" data-id="${d.id}" class="notion-card cursor-pointer bg-white p-3.5 rounded-xl border border-slate-200 shadow-2xs space-y-2">
             <div class="flex justify-between items-start gap-2">
               <p class="font-bold text-sm text-slate-900 leading-snug">${primary}</p>
-              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${act === 'Active' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'}">${act}</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${effectiveStatus === 'Active' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'}">${effectiveStatus}</span>
             </div>
             ${secondary ? `<p class="text-[11px] text-slate-400">${secondary}</p>` : ""}
             <div class="pt-2 border-t border-slate-100 text-[11px] text-slate-600 space-y-1">
@@ -750,8 +833,12 @@ function renderMasterList() {
                 <span class="font-semibold text-slate-800">${d.discipler || "—"}</span>
               </div>
               <div class="flex justify-between">
-                <span class="text-slate-400">Last Meeting:</span>
-                <span class="font-medium text-indigo-700">${lastMeet}</span>
+                <span class="text-slate-400">Recent Meeting:</span>
+                <span class="font-medium text-indigo-700">${formatReadableDate(lastMeet)}</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-slate-400">Elapsed:</span>
+                <span class="text-slate-500">${sinceInfo.text}</span>
               </div>
             </div>
           </div>
@@ -788,25 +875,13 @@ document.addEventListener("change", async (e) => {
 function getRoleEventTheme(involvement) {
   switch (involvement) {
     case "Disciple Making Disciple":
-      return {
-        pillClass: "bg-purple-50 text-purple-900 border-l-4 border-purple-600 hover:bg-purple-100",
-        badgeClass: "bg-purple-600 text-white"
-      };
+      return { pillClass: "bg-purple-50 text-purple-900 border-l-4 border-purple-600 hover:bg-purple-100" };
     case "Discipler":
-      return {
-        pillClass: "bg-indigo-50 text-indigo-900 border-l-4 border-indigo-600 hover:bg-indigo-100",
-        badgeClass: "bg-indigo-600 text-white"
-      };
+      return { pillClass: "bg-indigo-50 text-indigo-900 border-l-4 border-indigo-600 hover:bg-indigo-100" };
     case "Kids Disciple":
-      return {
-        pillClass: "bg-teal-50 text-teal-900 border-l-4 border-teal-600 hover:bg-teal-100",
-        badgeClass: "bg-teal-600 text-white"
-      };
+      return { pillClass: "bg-teal-50 text-teal-900 border-l-4 border-teal-600 hover:bg-teal-100" };
     default:
-      return {
-        pillClass: "bg-sky-50 text-sky-900 border-l-4 border-sky-600 hover:bg-sky-100",
-        badgeClass: "bg-sky-600 text-white"
-      };
+      return { pillClass: "bg-sky-50 text-sky-900 border-l-4 border-sky-600 hover:bg-sky-100" };
   }
 }
 
@@ -949,7 +1024,6 @@ document.getElementById("event-modal-form").addEventListener("submit", async (e)
     await updateDoc(doc(db, "sessions", id), payload);
   } else {
     await addDoc(collection(db, "sessions"), { ...payload, createdAt: serverTimestamp() });
-    await updateDoc(doc(db, "disciples", discipleId), { lastMeeting: date, updatedAt: serverTimestamp() });
   }
   closeEventModal();
 });
@@ -963,29 +1037,51 @@ deleteEventBtn.addEventListener("click", async () => {
 });
 
 // ============================================================
-// NOTION SLIDE-OVER DRAWER (FULL PROFILE EDITOR)
+// NOTION SLIDE-OVER DRAWER & QUICK-LOG TRIGGERS
 // ============================================================
 const drawer = document.getElementById("notion-drawer");
 const drawerBackdrop = document.getElementById("notion-drawer-backdrop");
+let activeDrawerMemberId = null;
 
 document.addEventListener("click", (e) => {
+  const quickCalBtn = e.target.closest("[data-action='quick-cal-log']");
+  if (quickCalBtn) {
+    e.stopPropagation();
+    openEventModal({ discipleId: quickCalBtn.dataset.id });
+    return;
+  }
+
   const trigger = e.target.closest("[data-action='open-drawer']");
   if (trigger) openMemberDrawer(trigger.dataset.id);
+});
+
+document.getElementById("drawer-log-calendar-btn").addEventListener("click", () => {
+  if (activeDrawerMemberId) {
+    const targetId = activeDrawerMemberId;
+    closeMemberDrawer();
+    openEventModal({ discipleId: targetId });
+  }
 });
 
 function openMemberDrawer(id) {
   const m = allDisciples.find(d => d.id === id);
   if (!m) return;
+  activeDrawerMemberId = id;
 
   const { first, last, nick } = getParsedNames(m);
+  const lastMeet = getEffectiveLastMeeting(m);
+  const sinceInfo = getTimeSinceLastMeet(lastMeet);
+  const { baseStatus } = getComputedActivity(m);
+
   document.getElementById("drawer-id").value = m.id;
   document.getElementById("drawer-nickname").value = nick;
   document.getElementById("drawer-firstName").value = first;
   document.getElementById("drawer-lastName").value = last;
   document.getElementById("drawer-discipler").value = m.discipler || "";
   document.getElementById("drawer-involvement").value = m.involvement || "Disciple";
-  document.getElementById("drawer-lastMeeting").value = getEffectiveLastMeeting(m);
-  document.getElementById("drawer-activity").value = normalizeActivity(m.activity);
+  document.getElementById("drawer-recentMeeting-display").textContent = formatReadableDate(lastMeet);
+  document.getElementById("drawer-daysSince-display").textContent = sinceInfo.text;
+  document.getElementById("drawer-activity").value = baseStatus;
 
   const memberLogs = allSessions
     .filter(s => s.discipleId === id)
@@ -996,12 +1092,12 @@ function openMemberDrawer(id) {
       <div class="p-3 rounded-lg border border-slate-200 bg-slate-50 text-xs">
         <div class="flex justify-between font-bold text-slate-800">
           <span>${l.topic}</span>
-          <span class="text-indigo-600">${l.date}</span>
+          <span class="text-indigo-600">${formatReadableDate(l.date)}</span>
         </div>
         ${l.notes ? `<p class="text-slate-600 mt-1">${l.notes}</p>` : ""}
       </div>
     `).join("")
-    : `<p class="text-xs text-slate-400 italic">No meetings logged for this member yet.</p>`;
+    : `<p class="text-xs text-slate-400 italic">No meetings logged on the Calendar for this member yet.</p>`;
 
   drawerBackdrop.classList.remove("hidden");
   drawer.classList.remove("translate-x-full");
@@ -1010,6 +1106,99 @@ function openMemberDrawer(id) {
 function closeMemberDrawer() {
   drawer.classList.add("translate-x-full");
   drawerBackdrop.classList.add("hidden");
+  activeDrawerMemberId = null;
 }
 
-document.getElement
+document.getElementById("close-drawer-btn").addEventListener("click", closeMemberDrawer);
+drawerBackdrop.addEventListener("click", closeMemberDrawer);
+
+document.getElementById("drawer-edit-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const id = document.getElementById("drawer-id").value;
+  const firstName = document.getElementById("drawer-firstName").value.trim();
+  const lastName = document.getElementById("drawer-lastName").value.trim();
+  const nickname = document.getElementById("drawer-nickname").value.trim();
+
+  await updateDoc(doc(db, "disciples", id), {
+    firstName,
+    lastName,
+    fullName: `${lastName}, ${firstName}`,
+    nickname: nickname || firstName,
+    discipler: document.getElementById("drawer-discipler").value.trim(),
+    involvement: document.getElementById("drawer-involvement").value,
+    activity: document.getElementById("drawer-activity").value,
+    updatedAt: serverTimestamp()
+  });
+  closeMemberDrawer();
+});
+
+document.getElementById("drawer-delete-member").addEventListener("click", async () => {
+  const id = document.getElementById("drawer-id").value;
+  if (id && confirm("Permanently remove this member from the Master List?")) {
+    await deleteDoc(doc(db, "disciples", id));
+    closeMemberDrawer();
+  }
+});
+
+// CSV Importer
+document.getElementById("csv-upload").addEventListener("change", (e) => {
+  const file = e.target.files[0];
+  if (!file || !auth.currentUser) return alert("Please sign in before importing a CSV.");
+
+  const reader = new FileReader();
+  reader.onload = async (event) => {
+    const lines = event.target.result.split(/\r?\n/).filter(l => l.trim() !== "");
+    if (lines.length < 2) return alert("CSV appears empty.");
+
+    const parseCSVRow = (row) => {
+      const res = [];
+      let cur = "", inQuotes = false;
+      for (let ch of row) {
+        if (ch === '"') inQuotes = !inQuotes;
+        else if (ch === ',' && !inQuotes) { res.push(cur.trim()); cur = ""; }
+        else cur += ch;
+      }
+      res.push(cur.trim());
+      return res;
+    };
+
+    const headers = parseCSVRow(lines[0]).map(h => h.toLowerCase());
+    const batch = writeBatch(db);
+    let count = 0;
+
+    for (let i = 1; i < lines.length; i++) {
+      const cols = parseCSVRow(lines[i]);
+      const getCol = (name) => {
+        const idx = headers.findIndex(h => h.includes(name));
+        return idx !== -1 && cols[idx] ? cols[idx] : "";
+      };
+
+      const lastName = getCol("last name");
+      const firstName = getCol("first name");
+      const fullName = getCol("full name") || (lastName && firstName ? `${lastName}, ${firstName}` : "");
+      if (!fullName) continue;
+
+      const parsed = getParsedNames({ firstName, lastName, fullName });
+      const rawAct = getCol("activity") || getCol("column 1");
+      const activity = rawAct.toLowerCase() === "inactive" ? "Inactive" : "Active";
+
+      batch.set(doc(collection(db, "disciples")), {
+        firstName: parsed.first,
+        lastName: parsed.last,
+        fullName: `${parsed.last}, ${parsed.first}`.replace(/^,\s*/, ""),
+        nickname: getCol("nickname") || parsed.first,
+        discipler: getCol("discipler") || "Unassigned",
+        involvement: getCol("involvement") || "Disciple",
+        lastMeeting: "",
+        activity,
+        updatedAt: serverTimestamp()
+      });
+      count++;
+    }
+
+    await batch.commit();
+    alert(`Imported ${count} members into Firestore!`);
+    e.target.value = "";
+  };
+  reader.readAsText(file);
+});
