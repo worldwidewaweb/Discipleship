@@ -126,7 +126,6 @@ function formatDisplayName(d) {
   }
 }
 
-// Compute effective Last Meeting date (latest of manual override or logged sessions)
 function getEffectiveLastMeeting(member) {
   const memberSessions = allSessions
     .filter(s => s.discipleId === member.id && s.date)
@@ -142,9 +141,17 @@ function getEffectiveLastMeeting(member) {
   return latestSessionDate || manualDate || "";
 }
 
-// Normalize Activity to strictly "Active" or "Inactive"
 function normalizeActivity(val) {
   return (val || "").toLowerCase() === "inactive" ? "Inactive" : "Active";
+}
+
+function formatTime12h(time24) {
+  if (!time24 || !time24.includes(":")) return "";
+  const [hStr, mStr] = time24.split(":");
+  let h = parseInt(hStr, 10);
+  const ampm = h >= 12 ? "PM" : "AM";
+  h = h % 12 || 12;
+  return `${h}:${mStr} ${ampm}`;
 }
 
 // ============================================================
@@ -206,7 +213,6 @@ document.getElementById("dash-meeting-form").addEventListener("submit", async (e
       notes,
       createdAt: serverTimestamp()
     });
-    // Also update member's lastMeeting field
     await updateDoc(doc(db, "disciples", discipleId), {
       lastMeeting: date,
       updatedAt: serverTimestamp()
@@ -228,7 +234,6 @@ function renderDashboard() {
   const monthPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
   const monthMeetings = allSessions.filter(s => (s.date || "").startsWith(monthPrefix));
 
-  // Top discipler this month
   const disciplerCounts = {};
   monthMeetings.forEach(s => {
     const member = allDisciples.find(d => d.id === s.discipleId);
@@ -245,7 +250,6 @@ function renderDashboard() {
   document.getElementById("dash-stat-top-discipler").textContent = topLeaderEntry ? topLeaderEntry[0] : "—";
   document.getElementById("dash-stat-top-count").textContent = topLeaderEntry ? `${topLeaderEntry[1]} meetups led` : "0 meetups led";
 
-  // Recent Discipleship Meetings (latest 8)
   const recent = [...allSessions]
     .sort((a, b) => (b.date || "").localeCompare(a.date || ""))
     .slice(0, 8);
@@ -271,7 +275,7 @@ function renderDashboard() {
         </div>
         <div class="text-right shrink-0">
           <span class="text-xs font-bold text-slate-700">${s.date}</span>
-          ${s.startTime ? `<p class="text-[11px] text-slate-400">${s.startTime}</p>` : ""}
+          ${s.startTime ? `<p class="text-[11px] text-slate-400">${formatTime12h(s.startTime)}</p>` : ""}
         </div>
       </div>
     `;
@@ -279,7 +283,7 @@ function renderDashboard() {
 }
 
 // ============================================================
-// 2. ANALYTICS VIEW & DOWNLOADS
+// 2. ANALYTICS VIEW & EXECUTIVE PDF/CSV/JSON DOWNLOADS
 // ============================================================
 document.querySelectorAll(".period-btn").forEach(btn => {
   btn.addEventListener("click", () => {
@@ -310,7 +314,6 @@ function getAnalyticsSnapshot() {
   const { cutoff, label } = getPeriodCutoffDate(analyticsPeriod);
   const periodSessions = allSessions.filter(s => (s.date || "") >= cutoff);
 
-  // Top 10 Disciplers
   const disciplerMap = {};
   periodSessions.forEach(s => {
     const m = allDisciples.find(d => d.id === s.discipleId);
@@ -322,7 +325,6 @@ function getAnalyticsSnapshot() {
     .sort((a, b) => b.count - a.count)
     .slice(0, 10);
 
-  // Top 10 Disciples
   const discipleMap = {};
   periodSessions.forEach(s => {
     discipleMap[s.discipleId] = (discipleMap[s.discipleId] || 0) + 1;
@@ -352,7 +354,6 @@ function renderAnalytics() {
   const uniqueReached = new Set(periodSessions.map(s => s.discipleId)).size;
   document.getElementById("ana-unique-disciples").textContent = uniqueReached;
 
-  // Render Top 10 Disciplers
   document.getElementById("top-disciplers-list").innerHTML = topDisciplers.length
     ? topDisciplers.map((item, idx) => `
       <div class="px-5 py-2.5 flex items-center justify-between text-sm">
@@ -365,7 +366,6 @@ function renderAnalytics() {
     `).join("")
     : `<p class="text-xs text-slate-400 p-6 text-center">No meetings logged in this timeframe.</p>`;
 
-  // Render Top 10 Disciples
   document.getElementById("top-disciples-list").innerHTML = topDisciples.length
     ? topDisciples.map((item, idx) => `
       <div class="px-5 py-2.5 flex items-center justify-between text-sm">
@@ -385,7 +385,6 @@ function renderAnalytics() {
 }
 
 function renderCharts(periodSessions) {
-  // Group sessions by YYYY-MM for trend bar chart
   const monthBuckets = {};
   periodSessions.forEach(s => {
     const ym = (s.date || "").slice(0, 7) || "Unknown";
@@ -409,7 +408,6 @@ function renderCharts(periodSessions) {
     options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
   });
 
-  // Involvement breakdown doughnut chart
   const roleCounts = { "Disciple Making Disciple": 0, "Discipler": 0, "Disciple": 0, "Kids Disciple": 0 };
   allDisciples.forEach(d => {
     const r = d.involvement || "Disciple";
@@ -431,8 +429,170 @@ function renderCharts(periodSessions) {
   });
 }
 
-// Download Handlers (PDF, CSV, JSON)
-document.getElementById("export-analytics-pdf").addEventListener("click", () => window.print());
+// Executive Multi-Page PDF Download
+document.getElementById("export-analytics-pdf").addEventListener("click", () => {
+  const { jsPDF } = window.jspdf;
+  const docPdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+  const { label, periodSessions, topDisciplers, topDisciples } = getAnalyticsSnapshot();
+
+  const pageWidth = docPdf.internal.pageSize.getWidth();
+  const pageHeight = docPdf.internal.pageSize.getHeight();
+  const margin = 14;
+  const generatedDate = new Date().toLocaleDateString("en-PH", {
+    year: "numeric", month: "long", day: "numeric"
+  });
+
+  docPdf.setFillColor(49, 46, 129);
+  docPdf.rect(0, 0, pageWidth, 34, "F");
+
+  docPdf.setTextColor(255, 255, 255);
+  docPdf.setFont("helvetica", "bold");
+  docPdf.setFontSize(16);
+  docPdf.text("CBC CAVITE DISCIPLESHIP MINISTRY", margin, 14);
+
+  docPdf.setFont("helvetica", "normal");
+  docPdf.setFontSize(10);
+  docPdf.setTextColor(199, 210, 254);
+  docPdf.text(`Discipleship Analytics & Monitoring Report  •  ${label}`, margin, 21);
+  docPdf.setFontSize(8.5);
+  docPdf.text(`Generated on ${generatedDate}`, margin, 28);
+
+  const activeCount = allDisciples.filter(d => normalizeActivity(d.activity) === "Active").length;
+  const activeRate = allDisciples.length ? Math.round((activeCount / allDisciples.length) * 100) : 0;
+  const uniqueReached = new Set(periodSessions.map(s => s.discipleId)).size;
+
+  const kpis = [
+    { title: "TOTAL MASTERLIST", value: String(allDisciples.length), sub: `${activeCount} Active members` },
+    { title: "PERIOD MEETINGS", value: String(periodSessions.length), sub: label },
+    { title: "ACTIVE RATE", value: `${activeRate}%`, sub: `${allDisciples.length - activeCount} Inactive` },
+    { title: "UNIQUE REACHED", value: String(uniqueReached), sub: "Disciples mentored" }
+  ];
+
+  const cardGap = 4;
+  const cardWidth = (pageWidth - margin * 2 - cardGap * 3) / 4;
+  let yPos = 42;
+
+  kpis.forEach((kpi, i) => {
+    const x = margin + i * (cardWidth + cardGap);
+    docPdf.setFillColor(248, 250, 252);
+    docPdf.setDrawColor(226, 232, 240);
+    docPdf.roundedRect(x, yPos, cardWidth, 22, 2, 2, "FD");
+
+    docPdf.setFont("helvetica", "bold");
+    docPdf.setFontSize(7);
+    docPdf.setTextColor(100, 116, 139);
+    docPdf.text(kpi.title, x + 3, yPos + 6);
+
+    docPdf.setFontSize(14);
+    docPdf.setTextColor(67, 56, 202);
+    docPdf.text(kpi.value, x + 3, yPos + 14);
+
+    docPdf.setFont("helvetica", "normal");
+    docPdf.setFontSize(7);
+    docPdf.setTextColor(148, 163, 184);
+    docPdf.text(kpi.sub, x + 3, yPos + 19.5);
+  });
+
+  yPos += 29;
+  docPdf.setFont("helvetica", "bold");
+  docPdf.setFontSize(11);
+  docPdf.setTextColor(15, 23, 42);
+  docPdf.text("Visual Analytics Overview", margin, yPos);
+  yPos += 3;
+
+  const trendCanvas = document.getElementById("meetings-trend-chart");
+  const pieCanvas = document.getElementById("involvement-pie-chart");
+  if (trendCanvas && pieCanvas) {
+    const trendImg = trendCanvas.toDataURL("image/png", 1.0);
+    const pieImg = pieCanvas.toDataURL("image/png", 1.0);
+
+    docPdf.setDrawColor(226, 232, 240);
+    docPdf.roundedRect(margin, yPos, 114, 54, 2, 2, "S");
+    docPdf.addImage(trendImg, "PNG", margin + 2, yPos + 2, 110, 50);
+
+    docPdf.roundedRect(margin + 118, yPos, 64, 54, 2, 2, "S");
+    docPdf.addImage(pieImg, "PNG", margin + 120, yPos + 2, 60, 50);
+    yPos += 62;
+  }
+
+  docPdf.setFont("helvetica", "bold");
+  docPdf.setFontSize(11);
+  docPdf.setTextColor(15, 23, 42);
+  docPdf.text("Most Active Disciplers (Top 10)", margin, yPos);
+
+  docPdf.autoTable({
+    startY: yPos + 3,
+    margin: { left: margin, right: margin },
+    head: [["Rank", "Discipler Name", "Meetings Led"]],
+    body: topDisciplers.length
+      ? topDisciplers.map((d, idx) => [`#${idx + 1}`, d.name, `${d.count} sessions`])
+      : [["—", "No meetings recorded in this period", "0"]],
+    theme: "striped",
+    headStyles: { fillColor: [67, 56, 202], textColor: 255, fontSize: 8.5, fontStyle: "bold" },
+    bodyStyles: { fontSize: 8.5, textColor: [30, 41, 59] },
+    columnStyles: { 0: { cellWidth: 18 }, 2: { cellWidth: 35, halign: "right" } }
+  });
+
+  let nextY = docPdf.lastAutoTable.finalY + 9;
+  docPdf.setFont("helvetica", "bold");
+  docPdf.setFontSize(11);
+  docPdf.setTextColor(15, 23, 42);
+  docPdf.text("Most Active Disciples (Top 10)", margin, nextY);
+
+  docPdf.autoTable({
+    startY: nextY + 3,
+    margin: { left: margin, right: margin },
+    head: [["Rank", "Disciple Name", "Assigned Discipler", "Sessions Attended"]],
+    body: topDisciples.length
+      ? topDisciples.map((d, idx) => [`#${idx + 1}`, d.name, d.discipler, `${d.count} sessions`])
+      : [["—", "No sessions recorded in this period", "—", "0"]],
+    theme: "striped",
+    headStyles: { fillColor: [5, 150, 105], textColor: 255, fontSize: 8.5, fontStyle: "bold" },
+    bodyStyles: { fontSize: 8.5, textColor: [30, 41, 59] },
+    columnStyles: { 0: { cellWidth: 18 }, 3: { cellWidth: 38, halign: "right" } }
+  });
+
+  nextY = docPdf.lastAutoTable.finalY + 9;
+  docPdf.setFont("helvetica", "bold");
+  docPdf.setFontSize(11);
+  docPdf.setTextColor(15, 23, 42);
+  docPdf.text("Discipleship Meeting Log (Selected Period)", margin, nextY);
+
+  const sortedSessions = [...periodSessions].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+  docPdf.autoTable({
+    startY: nextY + 3,
+    margin: { left: margin, right: margin },
+    head: [["Date", "Disciple", "Discipler", "Topic / Lesson", "Notes"]],
+    body: sortedSessions.length
+      ? sortedSessions.map(s => {
+          const m = allDisciples.find(d => d.id === s.discipleId);
+          return [
+            s.date || "—",
+            formatDisplayName(m).primary,
+            m?.discipler || "—",
+            s.topic || "—",
+            s.notes || "—"
+          ];
+        })
+      : [["—", "No meetings logged in this timeframe", "—", "—", "—"]],
+    theme: "grid",
+    headStyles: { fillColor: [30, 41, 59], textColor: 255, fontSize: 8, fontStyle: "bold" },
+    bodyStyles: { fontSize: 8, textColor: [51, 65, 85] },
+    columnStyles: { 0: { cellWidth: 24 }, 1: { cellWidth: 38 }, 2: { cellWidth: 30 } }
+  });
+
+  const totalPages = docPdf.internal.getNumberOfPages();
+  for (let p = 1; p <= totalPages; p++) {
+    docPdf.setPage(p);
+    docPdf.setFont("helvetica", "normal");
+    docPdf.setFontSize(8);
+    docPdf.setTextColor(148, 163, 184);
+    docPdf.text("CBC Cavite Discipleship Monitoring System — Confidential Ministry Report", margin, pageHeight - 8);
+    docPdf.text(`Page ${p} of ${totalPages}`, pageWidth - margin - 18, pageHeight - 8);
+  }
+
+  docPdf.save(`CBC_Cavite_Discipleship_Report_${analyticsPeriod}_${new Date().toISOString().slice(0, 10)}.pdf`);
+});
 
 document.getElementById("export-analytics-csv").addEventListener("click", () => {
   const { label, topDisciplers, topDisciples } = getAnalyticsSnapshot();
@@ -486,7 +646,6 @@ document.getElementById("ml-view-cards").addEventListener("click", () => {
 });
 document.getElementById("ml-search-input").addEventListener("input", renderMasterList);
 
-// Add Member
 document.getElementById("member-add-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   if (!auth.currentUser) return alert("Please sign in first.");
@@ -565,7 +724,6 @@ function renderMasterList() {
       `;
     }).join("");
   } else {
-    // Notion Cards View grouped by Involvement
     const columns = [
       { title: "Kids Disciple", pill: "bg-teal-100 text-teal-800" },
       { title: "Disciple", pill: "bg-sky-100 text-sky-800" },
@@ -613,7 +771,6 @@ function renderMasterList() {
   }
 }
 
-// Inline Table Edit Auto-Save
 document.addEventListener("change", async (e) => {
   const inlineField = e.target.dataset?.inline;
   const id = e.target.dataset?.id;
@@ -626,30 +783,74 @@ document.addEventListener("change", async (e) => {
 });
 
 // ============================================================
-// 4. CALENDAR OF MEETINGS (FULLCALENDAR GOOGLE/APPLE STYLE)
+// 4. CALENDAR OF MEETINGS (COHESIVE INDIGO & SLATE THEME)
 // ============================================================
+function getRoleEventTheme(involvement) {
+  switch (involvement) {
+    case "Disciple Making Disciple":
+      return {
+        pillClass: "bg-purple-50 text-purple-900 border-l-4 border-purple-600 hover:bg-purple-100",
+        badgeClass: "bg-purple-600 text-white"
+      };
+    case "Discipler":
+      return {
+        pillClass: "bg-indigo-50 text-indigo-900 border-l-4 border-indigo-600 hover:bg-indigo-100",
+        badgeClass: "bg-indigo-600 text-white"
+      };
+    case "Kids Disciple":
+      return {
+        pillClass: "bg-teal-50 text-teal-900 border-l-4 border-teal-600 hover:bg-teal-100",
+        badgeClass: "bg-teal-600 text-white"
+      };
+    default:
+      return {
+        pillClass: "bg-sky-50 text-sky-900 border-l-4 border-sky-600 hover:bg-sky-100",
+        badgeClass: "bg-sky-600 text-white"
+      };
+  }
+}
+
 function renderCalendar() {
   const calEl = document.getElementById("fullcalendar-el");
-  const events = allSessions.map(s => {
-    const member = allDisciples.find(d => d.id === s.discipleId);
-    const { primary } = formatDisplayName(member);
-    const startStr = s.startTime ? `${s.date}T${s.startTime}` : s.date;
-    const endStr = s.endTime ? `${s.date}T${s.endTime}` : undefined;
+  if (!calEl || !window.FullCalendar) return;
 
-    return {
-      id: s.id,
-      title: `${primary} • ${s.topic}`,
-      start: startStr,
-      end: endStr,
-      backgroundColor: "#4f46e5",
-      borderColor: "#4338ca",
-      extendedProps: { ...s }
-    };
-  });
+  const events = allSessions
+    .filter(s => s.date)
+    .map(s => {
+      const member = allDisciples.find(d => d.id === s.discipleId);
+      const { primary } = formatDisplayName(member);
+      const hasTime = Boolean(s.startTime && s.startTime.includes(":"));
+      const startStr = hasTime ? `${s.date}T${s.startTime}` : s.date;
+      const endStr = hasTime && s.endTime && s.endTime.includes(":") ? `${s.date}T${s.endTime}` : undefined;
+
+      return {
+        id: s.id,
+        title: `${primary} — ${s.topic || "Meetup"}`,
+        start: startStr,
+        ...(endStr ? { end: endStr } : {}),
+        allDay: !hasTime,
+        extendedProps: {
+          ...s,
+          memberName: primary,
+          involvement: member?.involvement || "Disciple",
+          formattedTime: hasTime ? formatTime12h(s.startTime) : ""
+        }
+      };
+    });
 
   if (!calendarInstance) {
     calendarInstance = new FullCalendar.Calendar(calEl, {
       initialView: "dayGridMonth",
+      height: "auto",
+      expandRows: true,
+      nowIndicator: true,
+      buttonText: {
+        today: "Today",
+        month: "Month",
+        week: "Week",
+        day: "Day",
+        list: "Agenda"
+      },
       headerToolbar: {
         left: "prev,next today",
         center: "title",
@@ -657,8 +858,22 @@ function renderCalendar() {
       },
       editable: true,
       selectable: true,
-      dayMaxEvents: true,
+      dayMaxEvents: 3,
       events,
+      eventContent: (arg) => {
+        const props = arg.event.extendedProps;
+        const theme = getRoleEventTheme(props.involvement);
+        const wrapper = document.createElement("div");
+        wrapper.className = `w-full px-2 py-1 rounded-md text-[11px] leading-tight transition cursor-pointer shadow-2xs truncate ${theme.pillClass}`;
+        wrapper.innerHTML = `
+          <div class="flex items-center gap-1.5 truncate">
+            ${props.formattedTime ? `<span class="text-[10px] font-bold opacity-75 shrink-0">${props.formattedTime}</span>` : ""}
+            <span class="font-bold truncate">${props.memberName}</span>
+          </div>
+          <div class="text-[10px] opacity-80 truncate">${props.topic || "Discipleship Meetup"}</div>
+        `;
+        return { domNodes: [wrapper] };
+      },
       select: (info) => {
         const datePart = info.startStr.split("T")[0];
         const timePart = info.startStr.includes("T") ? info.startStr.split("T")[1].slice(0, 5) : "15:00";
@@ -681,6 +896,10 @@ function renderCalendar() {
     calendarInstance.removeAllEvents();
     calendarInstance.addEventSource(events);
   }
+
+  requestAnimationFrame(() => {
+    calendarInstance.updateSize();
+  });
 }
 
 // Event Modal Logic
@@ -793,97 +1012,4 @@ function closeMemberDrawer() {
   drawerBackdrop.classList.add("hidden");
 }
 
-document.getElementById("close-drawer-btn").addEventListener("click", closeMemberDrawer);
-drawerBackdrop.addEventListener("click", closeMemberDrawer);
-
-document.getElementById("drawer-edit-form").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const id = document.getElementById("drawer-id").value;
-  const firstName = document.getElementById("drawer-firstName").value.trim();
-  const lastName = document.getElementById("drawer-lastName").value.trim();
-  const nickname = document.getElementById("drawer-nickname").value.trim();
-
-  await updateDoc(doc(db, "disciples", id), {
-    firstName,
-    lastName,
-    fullName: `${lastName}, ${firstName}`,
-    nickname: nickname || firstName,
-    discipler: document.getElementById("drawer-discipler").value.trim(),
-    involvement: document.getElementById("drawer-involvement").value,
-    lastMeeting: document.getElementById("drawer-lastMeeting").value,
-    activity: document.getElementById("drawer-activity").value,
-    updatedAt: serverTimestamp()
-  });
-  closeMemberDrawer();
-});
-
-document.getElementById("drawer-delete-member").addEventListener("click", async () => {
-  const id = document.getElementById("drawer-id").value;
-  if (id && confirm("Permanently remove this member from the Master List?")) {
-    await deleteDoc(doc(db, "disciples", id));
-    closeMemberDrawer();
-  }
-});
-
-// CSV Importer (Compatible with your Discipleship MasterList Google Sheet)
-document.getElementById("csv-upload").addEventListener("change", (e) => {
-  const file = e.target.files[0];
-  if (!file || !auth.currentUser) return alert("Please sign in before importing a CSV.");
-
-  const reader = new FileReader();
-  reader.onload = async (event) => {
-    const lines = event.target.result.split(/\r?\n/).filter(l => l.trim() !== "");
-    if (lines.length < 2) return alert("CSV appears empty.");
-
-    const parseCSVRow = (row) => {
-      const res = [];
-      let cur = "", inQuotes = false;
-      for (let ch of row) {
-        if (ch === '"') inQuotes = !inQuotes;
-        else if (ch === ',' && !inQuotes) { res.push(cur.trim()); cur = ""; }
-        else cur += ch;
-      }
-      res.push(cur.trim());
-      return res;
-    };
-
-    const headers = parseCSVRow(lines[0]).map(h => h.toLowerCase());
-    const batch = writeBatch(db);
-    let count = 0;
-
-    for (let i = 1; i < lines.length; i++) {
-      const cols = parseCSVRow(lines[i]);
-      const getCol = (name) => {
-        const idx = headers.findIndex(h => h.includes(name));
-        return idx !== -1 && cols[idx] ? cols[idx] : "";
-      };
-
-      const lastName = getCol("last name");
-      const firstName = getCol("first name");
-      const fullName = getCol("full name") || (lastName && firstName ? `${lastName}, ${firstName}` : "");
-      if (!fullName) continue;
-
-      const parsed = getParsedNames({ firstName, lastName, fullName });
-      const rawAct = getCol("activity") || getCol("column 1");
-      const activity = rawAct.toLowerCase() === "inactive" ? "Inactive" : "Active";
-
-      batch.set(doc(collection(db, "disciples")), {
-        firstName: parsed.first,
-        lastName: parsed.last,
-        fullName: `${parsed.last}, ${parsed.first}`.replace(/^,\s*/, ""),
-        nickname: getCol("nickname") || parsed.first,
-        discipler: getCol("discipler") || "Unassigned",
-        involvement: getCol("involvement") || "Disciple",
-        lastMeeting: "",
-        activity,
-        updatedAt: serverTimestamp()
-      });
-      count++;
-    }
-
-    await batch.commit();
-    alert(`Imported ${count} members into Firestore!`);
-    e.target.value = "";
-  };
-  reader.readAsText(file);
-});
+document.getElement
