@@ -97,6 +97,15 @@
   box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.16);
 }
 
+/* Checklist Row Hover */
+.checklist-row {
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+.checklist-row:hover {
+  background-color: #ffffff;
+  border-color: #cbd5e1;
+}
+
 /* Master List Table Rows */
 .ml-table-row {
   transition: background-color 0.14s ease;
