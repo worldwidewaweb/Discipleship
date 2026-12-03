@@ -56,7 +56,6 @@ async function uploadSingleFileToCentralDrive(file, dateStr, labelName) {
   const fileName = `${dateStr}_${safeLabel}_${file.name}`;
   const base64Data = await fileToBase64(file);
 
-  // Use text/plain content type to avoid CORS preflight issues with Google Apps Script
   const res = await fetch(APPS_SCRIPT_UPLOAD_URL, {
     method: "POST",
     headers: { "Content-Type": "text/plain;charset=utf-8" },
@@ -89,7 +88,7 @@ let allDisciples = [];
 let allSessions = [];
 let activeTab = "dashboard";
 let analyticsPeriod = "monthly";
-let masterListViewMode = "table"; // "table" | "cards"
+let masterListViewMode = "table";
 let trendChart = null;
 let pieChart = null;
 let calendarInstance = null;
@@ -1044,12 +1043,47 @@ function getLogoDataUrl() {
   const img = document.getElementById("church-logo-img");
   if (!img || !img.complete || img.naturalWidth === 0) return null;
   try {
-    const canvas = document.createElement("canvas");
-    canvas.width = img.naturalWidth;
-    canvas.height = img.naturalHeight;
-    const ctx = canvas.getContext("2d");
-    ctx.drawImage(img, 0, 0);
-    return canvas.toDataURL("image/png");
+    const w = img.naturalWidth;
+    const h = img.naturalHeight;
+    const tempCanvas = document.createElement("canvas");
+    tempCanvas.width = w;
+    tempCanvas.height = h;
+    const tempCtx = tempCanvas.getContext("2d");
+    tempCtx.drawImage(img, 0, 0);
+
+    // Auto-trim surrounding white background so the circular yellow seal fills the PDF badge
+    const pixels = tempCtx.getImageData(0, 0, w, h).data;
+    let minX = w, minY = h, maxX = 0, maxY = 0;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const idx = (y * w + x) * 4;
+        const r = pixels[idx], g = pixels[idx + 1], b = pixels[idx + 2], a = pixels[idx + 3];
+        if (a > 20 && (r < 242 || g < 242 || b < 242)) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+
+    if (maxX <= minX || maxY <= minY) {
+      return tempCanvas.toDataURL("image/png");
+    }
+
+    const cropW = maxX - minX + 1;
+    const cropH = maxY - minY + 1;
+    const size = Math.max(cropW, cropH);
+    const outCanvas = document.createElement("canvas");
+    outCanvas.width = size;
+    outCanvas.height = size;
+    const outCtx = outCanvas.getContext("2d");
+    outCtx.drawImage(
+      tempCanvas,
+      minX, minY, cropW, cropH,
+      Math.floor((size - cropW) / 2), Math.floor((size - cropH) / 2), cropW, cropH
+    );
+    return outCanvas.toDataURL("image/png");
   } catch {
     return null;
   }
@@ -1073,11 +1107,11 @@ document.getElementById("export-analytics-pdf").addEventListener("click", () => 
   docPdf.rect(0, 35, pageWidth, 1.5, "F");
 
   const logoData = getLogoDataUrl();
-  const textStartX = logoData ? margin + 26 : margin;
+  const textStartX = logoData ? margin + 27 : margin;
   if (logoData) {
     docPdf.setFillColor(255, 255, 255);
-    docPdf.circle(margin + 11, 18, 11, "F");
-    docPdf.addImage(logoData, "PNG", margin + 1, 8, 20, 20);
+    docPdf.circle(margin + 11.5, 18, 11.5, "F");
+    docPdf.addImage(logoData, "PNG", margin + 0.5, 7, 22, 22);
   }
 
   docPdf.setTextColor(255, 255, 255);
