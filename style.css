@@ -21,10 +21,6 @@
 }
 
 /* Modern Apple / Google Calendar Styling */
-#fullcalendar-el {
-  min-height: 620px;
-}
-
 .fc {
   --fc-border-color: #e2e8f0;
   --fc-today-bg-color: #eef2ff;
@@ -53,7 +49,7 @@
   color: #334155 !important;
   font-size: 0.75rem !important;
   font-weight: 600 !important;
-  padding: 0.4rem 0.85rem !important;
+  padding: 0.4rem 0.8rem !important;
   text-transform: capitalize;
   border-radius: 0.5rem !important;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
@@ -73,16 +69,12 @@
 
 .fc .fc-col-header-cell {
   background-color: #f8fafc;
-  padding: 0.65rem 0;
+  padding: 0.6rem 0;
   font-size: 0.7rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: #64748b;
-}
-
-.fc .fc-daygrid-day-frame {
-  min-height: 105px;
 }
 
 .fc .fc-daygrid-day-number {
@@ -105,16 +97,12 @@
 }
 
 .fc-event {
+  border: none !important;
+  border-left: 3px solid rgba(0, 0, 0, 0.25) !important;
   border-radius: 6px !important;
-  padding: 2px 6px !important;
+  padding: 3px 6px !important;
   font-size: 0.73rem !important;
   font-weight: 600;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
   cursor: pointer;
-}
-
-.fc-event-main {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
