@@ -12,7 +12,7 @@
   <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.3/dist/jspdf.plugin.autotable.min.js"></script>
   <!-- FullCalendar for Google/Apple Calendar Experience -->
   <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
-  <link rel="stylesheet" href="./styles.css?v=9" />
+  <link rel="stylesheet" href="./styles.css?v=10" />
 </head>
 <body class="bg-slate-50 text-slate-800 font-sans min-h-screen flex flex-col">
 
@@ -93,7 +93,7 @@
         <div class="bg-white p-5 rounded-xl shadow-2xs border border-slate-200">
           <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Active Members</p>
           <p id="dash-stat-active" class="text-3xl font-bold text-emerald-600 mt-1">0</p>
-          <p id="dash-stat-inactive-sub" class="text-[11px] text-slate-500 mt-1">0 Inactive (3+ mos rule)</p>
+          <p id="dash-stat-inactive-sub" class="text-[11px] text-slate-500 mt-1">0 Inactive (no meet / &ge;3 mos)</p>
         </div>
         <div class="bg-white p-5 rounded-xl shadow-2xs border border-slate-200">
           <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Meetings This Month</p>
@@ -244,18 +244,18 @@
     </section>
 
     <!-- ============================================================ -->
-    <!-- TAB 3: MASTER LIST (CALENDAR-SYNCED + NOTION AUTO-STATUS)    -->
+    <!-- TAB 3: MASTER LIST (100% CALENDAR-DRIVEN STATUS & DATES)     -->
     <!-- ============================================================ -->
     <section id="view-masterlist" class="hidden space-y-6">
-      <!-- Add Member Form (Dates are logged via Calendar of Meetings) -->
+      <!-- Add Member Form -->
       <div class="bg-white p-5 rounded-xl shadow-2xs border border-slate-200">
         <div class="flex flex-wrap justify-between items-center mb-3 gap-2">
           <h2 class="text-sm font-bold text-slate-800">Add New Member to Master List</h2>
           <span class="text-[11px] text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded-full font-medium">
-            📅 Last Meeting &amp; Active/Inactive status auto-sync from Calendar (Inactive if &ge; 3 mos)
+            📅 Status is Active if last Calendar meetup &lt; 3 mos; Inactive if no meetings yet or &ge; 3 mos
           </span>
         </div>
-        <form id="member-add-form" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-7 gap-2.5">
+        <form id="member-add-form" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5">
           <input type="text" id="add-lastName" placeholder="Last Name" required class="border border-slate-300 p-2 rounded-lg text-xs" />
           <input type="text" id="add-firstName" placeholder="First Name" required class="border border-slate-300 p-2 rounded-lg text-xs" />
           <input type="text" id="add-nickname" placeholder="Nickname" class="border border-slate-300 p-2 rounded-lg text-xs" />
@@ -265,10 +265,6 @@
             <option value="Kids Disciple">Kids Disciple</option>
             <option value="Discipler">Discipler</option>
             <option value="Disciple Making Disciple">Disciple Making Disciple</option>
-          </select>
-          <select id="add-activity" class="border border-slate-300 p-2 rounded-lg text-xs bg-white" title="Base Status (auto-switches to Inactive after 3 months without a meeting)">
-            <option value="Active">Base Status: Active</option>
-            <option value="Inactive">Base Status: Inactive</option>
           </select>
           <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg text-xs py-2 transition">
             + Add Member
@@ -337,7 +333,7 @@
       <div class="bg-white p-4 rounded-xl shadow-2xs border border-slate-200 flex flex-wrap justify-between items-center gap-3">
         <div>
           <h2 class="text-base font-bold text-slate-900">Calendar of Discipleship Meetings</h2>
-          <p class="text-xs text-slate-500">Click any date to log a meetup—automatically updates Recent Meeting &amp; Active/Inactive status in Master List.</p>
+          <p class="text-xs text-slate-500">Click any date to log a meetup—automatically updates Recent Meeting &amp; Active/Inactive status across the Master List.</p>
         </div>
         <div class="flex flex-wrap items-center gap-4">
           <div class="hidden sm:flex items-center gap-3 text-[11px] text-slate-600 font-medium bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-200/80">
@@ -460,11 +456,11 @@
             </div>
           </div>
           <div class="grid grid-cols-3 items-center gap-2">
-            <span class="text-slate-500 text-xs">Base Status</span>
-            <select id="drawer-activity" class="col-span-2 border border-slate-200 rounded-lg px-2.5 py-1.5 text-sm bg-white">
-              <option value="Active">Active (Auto-Inactive if &ge; 3 mos)</option>
-              <option value="Inactive">Inactive (Manual)</option>
-            </select>
+            <span class="text-slate-500 text-xs">Discipleship Status</span>
+            <div class="col-span-2 flex items-center gap-2">
+              <span id="drawer-status-badge" class="px-2.5 py-1 rounded-full text-xs font-semibold">Inactive</span>
+              <span id="drawer-status-reason" class="text-[11px] text-slate-400"></span>
+            </div>
           </div>
         </div>
 
@@ -488,6 +484,6 @@
     </div>
   </aside>
 
-  <script type="module" src="./app.js?v=9"></script>
+  <script type="module" src="./app.js?v=10"></script>
 </body>
 </html>
