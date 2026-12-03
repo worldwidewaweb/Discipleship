@@ -10,18 +10,115 @@
   background: #cbd5e1;
   border-radius: 9999px;
 }
-
-/* Notion Card Styling */
-.notion-card {
-  transition: transform 0.14s ease, box-shadow 0.14s ease;
-}
-.notion-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.08);
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
 }
 
 /* ============================================================ */
-/* FULLCALENDAR — COHESIVE INDIGO & SLATE SYSTEM THEME          */
+/* KEYFRAME ANIMATIONS & MICRO-INTERACTIONS                     */
+/* ============================================================ */
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes modalBackdropFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes modalSpringIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.view-section:not(.hidden) {
+  animation: fadeSlideUp 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.modal-backdrop:not(.hidden) {
+  animation: modalBackdropFade 0.18s ease-out;
+}
+
+.modal-backdrop:not(.hidden) .modal-card {
+  animation: modalSpringIn 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.dropdown-panel:not(.hidden) {
+  animation: fadeSlideUp 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Interactive Buttons */
+.btn-interactive {
+  transition: transform 0.14s cubic-bezier(0.16, 1, 0.3, 1),
+              background-color 0.15s ease,
+              box-shadow 0.15s ease,
+              border-color 0.15s ease;
+}
+.btn-interactive:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+}
+.btn-interactive:active {
+  transform: translateY(0) scale(0.985);
+}
+
+/* KPI Stat Cards */
+.kpi-card {
+  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1),
+              box-shadow 0.18s ease,
+              border-color 0.18s ease;
+}
+.kpi-card:hover {
+  transform: translateY(-2px);
+  border-color: #cbd5e1;
+  box-shadow: 0 8px 20px -4px rgba(15, 23, 42, 0.07);
+}
+
+/* Form Inputs */
+.input-field {
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+.input-field:focus {
+  outline: none;
+  border-color: #f59e0b;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.16);
+}
+
+/* Master List Table Rows */
+.ml-table-row {
+  transition: background-color 0.14s ease;
+}
+.ml-table-row:hover {
+  background-color: #f8fafc;
+}
+
+/* Board View Cards */
+.notion-card {
+  transition: transform 0.16s cubic-bezier(0.16, 1, 0.3, 1),
+              box-shadow 0.16s ease,
+              border-color 0.16s ease;
+}
+.notion-card:hover {
+  transform: translateY(-2px);
+  border-color: #fbbf24;
+  box-shadow: 0 8px 18px -4px rgba(15, 23, 42, 0.08);
+}
+
+/* ============================================================ */
+/* FULLCALENDAR — COHESIVE NAVY, GOLD & SLATE THEME             */
 /* ============================================================ */
 #fullcalendar-el {
   min-height: 640px;
@@ -29,7 +126,7 @@
 
 .fc {
   --fc-border-color: #e2e8f0;
-  --fc-today-bg-color: #eef2ff;
+  --fc-today-bg-color: #fffbeb;
   --fc-neutral-bg-color: #f8fafc;
   --fc-page-bg-color: #ffffff;
   --fc-button-bg-color: #f1f5f9;
@@ -37,8 +134,8 @@
   --fc-button-text-color: #475569;
   --fc-button-hover-bg-color: #e2e8f0;
   --fc-button-hover-border-color: #cbd5e1;
-  --fc-button-active-bg-color: #4f46e5;
-  --fc-button-active-border-color: #4f46e5;
+  --fc-button-active-bg-color: #0f172a;
+  --fc-button-active-border-color: #0f172a;
   font-family: inherit;
   font-size: 0.85rem;
 }
@@ -53,7 +150,7 @@
   font-size: 1.2rem !important;
   font-weight: 800;
   letter-spacing: -0.02em;
-  color: #1e1b4b;
+  color: #0f172a;
 }
 
 .fc .fc-button-group {
@@ -77,7 +174,7 @@
 }
 
 .fc .fc-button-primary:hover {
-  background-color: rgba(255, 255, 255, 0.7) !important;
+  background-color: rgba(255, 255, 255, 0.8) !important;
   color: #0f172a !important;
 }
 
@@ -87,19 +184,19 @@
 
 .fc .fc-button-active {
   background-color: #ffffff !important;
-  color: #4338ca !important;
+  color: #0f172a !important;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08) !important;
 }
 
 .fc .fc-today-button {
-  background-color: #eef2ff !important;
-  color: #4338ca !important;
-  border: 1px solid #c7d2fe !important;
+  background-color: #fef3c7 !important;
+  color: #92400e !important;
+  border: 1px solid #fde68a !important;
   margin-left: 0.5rem !important;
 }
 
 .fc .fc-today-button:hover:not(:disabled) {
-  background-color: #e0e7ff !important;
+  background-color: #fde68a !important;
 }
 
 .fc .fc-today-button:disabled {
@@ -125,6 +222,11 @@
 .fc .fc-daygrid-day-frame {
   min-height: 108px;
   padding: 2px;
+  transition: background-color 0.15s ease;
+}
+
+.fc .fc-daygrid-day-frame:hover {
+  background-color: #f8fafc;
 }
 
 .fc .fc-day-other {
@@ -139,12 +241,12 @@
 }
 
 .fc .fc-day-today {
-  background-color: #f5f7ff !important;
+  background-color: #fffbeb !important;
 }
 
 .fc .fc-day-today .fc-daygrid-day-number {
-  background-color: #4f46e5;
-  color: #ffffff;
+  background-color: #0f172a;
+  color: #fbbf24;
   border-radius: 9999px;
   width: 24px;
   height: 24px;
