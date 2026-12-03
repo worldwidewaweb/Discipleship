@@ -3,7 +3,7 @@ import {
   getFirestore, collection, addDoc, onSnapshot, deleteDoc, doc, updateDoc, serverTimestamp, query, orderBy, enableIndexedDbPersistence, writeBatch 
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { 
-  getAuth, GoogleAuthProvider, signInWithPopup, reauthenticateWithPopup, signOut, onAuthStateChanged 
+  getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged 
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
 // CBC Cavite Discipleship Firebase Config
@@ -17,156 +17,71 @@ const firebaseConfig = {
   measurementId: "G-XWSJVES3TL"
 };
 
+// ============================================================
+// CENTRAL GOOGLE DRIVE WEBHOOK CONFIG (GOOGLE APPS SCRIPT)
+// ============================================================
+const APPS_SCRIPT_UPLOAD_URL = "https://script.google.com/macros/s/AKfycby0rWnJQ263DHwGQhfzvzPqn8td6GANko-hcmCMJ_akKUYjaBGCEv-voi4XGz1LWD41tg/exec";
+// Must match UPLOAD_SECRET inside your Google Apps Script:
+const APPS_SCRIPT_UPLOAD_SECRET = "CBC_CAVITE_2026_UPLOAD_KEY";
+
 const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
 const auth = getAuth(app);
 const provider = new GoogleAuthProvider();
-// Request Google Drive file-creation scope so meetup photos save to user's Drive
-provider.addScope("https://www.googleapis.com/auth/drive.file");
 
 enableIndexedDbPersistence(db).catch((err) => console.warn("Offline persistence:", err.code));
 
 // ============================================================
-// GOOGLE DRIVE OAUTH TOKEN MANAGEMENT (OPTION 1: AUTO RE-AUTH)
+// CENTRAL GOOGLE DRIVE UPLOAD HELPER (VIA APPS SCRIPT)
 // ============================================================
-const DRIVE_TOKEN_KEY = "cbc_gdrive_access_token";
-const DRIVE_EXPIRY_KEY = "cbc_gdrive_token_expiry";
-const DRIVE_FOLDER_NAME = "CBC Cavite Meetup Photos";
-
-function saveDriveToken(token) {
-  if (!token) return;
-  sessionStorage.setItem(DRIVE_TOKEN_KEY, token);
-  // Google OAuth tokens last 60 mins; refresh proactively at 55 mins
-  sessionStorage.setItem(DRIVE_EXPIRY_KEY, String(Date.now() + 55 * 60 * 1000));
-}
-
-function clearDriveToken() {
-  sessionStorage.removeItem(DRIVE_TOKEN_KEY);
-  sessionStorage.removeItem(DRIVE_EXPIRY_KEY);
-}
-
-async function ensureDriveAccessToken(forceRefresh = false) {
-  const cachedToken = sessionStorage.getItem(DRIVE_TOKEN_KEY);
-  const expiry = Number(sessionStorage.getItem(DRIVE_EXPIRY_KEY) || 0);
-
-  if (!forceRefresh && cachedToken && Date.now() < expiry) {
-    return cachedToken;
-  }
-
-  if (!auth.currentUser) {
-    throw new Error("Please sign in with Google first.");
-  }
-
-  // Trigger lightweight Google re-auth popup to obtain a fresh 1-hour Drive token
-  const result = await reauthenticateWithPopup(auth.currentUser, provider);
-  const credential = GoogleAuthProvider.credentialFromResult(result);
-  const freshToken = credential?.accessToken;
-  if (!freshToken) {
-    throw new Error("Could not obtain Google Drive permission token.");
-  }
-  saveDriveToken(freshToken);
-  return freshToken;
-}
-
-async function getOrCreateDriveFolder(token) {
-  const q = encodeURIComponent(`name='${DRIVE_FOLDER_NAME}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
-  const searchRes = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)`, {
-    headers: { Authorization: `Bearer ${token}` }
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = reader.result;
+      const base64 = dataUrl.split(",")[1];
+      resolve(base64);
+    };
+    reader.onerror = () => reject(new Error("Failed to read image file."));
+    reader.readAsDataURL(file);
   });
+}
 
-  if (searchRes.status === 401) {
-    throw new Error("TOKEN_EXPIRED");
-  }
-  if (!searchRes.ok) {
-    throw new Error("Failed to check Google Drive folder.");
-  }
-
-  const searchData = await searchRes.json();
-  if (searchData.files && searchData.files.length > 0) {
-    return searchData.files[0].id;
+async function uploadSingleFileToCentralDrive(file, dateStr, labelName) {
+  if (!APPS_SCRIPT_UPLOAD_URL || APPS_SCRIPT_UPLOAD_URL.includes("PASTE_YOUR")) {
+    throw new Error("Please paste your Google Apps Script Web App URL into APPS_SCRIPT_UPLOAD_URL in app.js.");
   }
 
-  // Create the dedicated folder in user's Google Drive
-  const createRes = await fetch("https://www.googleapis.com/drive/v3/files", {
+  const safeLabel = (labelName || "Meetup").replace(/[^a-zA-Z0-9_-]/g, "_");
+  const fileName = `${dateStr}_${safeLabel}_${file.name}`;
+  const base64Data = await fileToBase64(file);
+
+  // Use text/plain content type to avoid CORS preflight issues with Google Apps Script
+  const res = await fetch(APPS_SCRIPT_UPLOAD_URL, {
     method: "POST",
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json"
-    },
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
     body: JSON.stringify({
-      name: DRIVE_FOLDER_NAME,
-      mimeType: "application/vnd.google-apps.folder"
+      secret: APPS_SCRIPT_UPLOAD_SECRET,
+      fileName,
+      mimeType: file.type || "image/jpeg",
+      base64Data
     })
   });
 
-  if (!createRes.ok) {
-    throw new Error("Failed to create Google Drive folder.");
+  if (!res.ok) {
+    throw new Error(`Upload request failed (${res.status})`);
   }
-  const folder = await createRes.json();
-  return folder.id;
-}
 
-async function uploadSingleFileToDrive(file, dateStr, labelName) {
-  let token = await ensureDriveAccessToken(false);
+  const data = await res.json();
+  if (!data.ok) {
+    throw new Error(data.error || "Google Apps Script upload failed.");
+  }
 
-  const performUpload = async (activeToken) => {
-    const folderId = await getOrCreateDriveFolder(activeToken);
-    const safeLabel = (labelName || "Meetup").replace(/[^a-zA-Z0-9_-]/g, "_");
-    const fileName = `${dateStr}_${safeLabel}_${file.name}`;
-
-    const metadata = {
-      name: fileName,
-      parents: [folderId]
-    };
-
-    const form = new FormData();
-    form.append("metadata", new Blob([JSON.stringify(metadata)], { type: "application/json" }));
-    form.append("file", file);
-
-    const uploadRes = await fetch(
-      "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,webViewLink",
-      {
-        method: "POST",
-        headers: { Authorization: `Bearer ${activeToken}` },
-        body: form
-      }
-    );
-
-    if (uploadRes.status === 401) {
-      throw new Error("TOKEN_EXPIRED");
-    }
-    if (!uploadRes.ok) {
-      throw new Error(`Upload failed (${uploadRes.status})`);
-    }
-
-    const uploadedFile = await uploadRes.json();
-
-    // Grant link-view permission so co-leaders can also view the thumbnail on the calendar card
-    await fetch(`https://www.googleapis.com/drive/v3/files/${uploadedFile.id}/permissions`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${activeToken}`,
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({ role: "reader", type: "anyone" })
-    }).catch(() => {});
-
-    return {
-      id: uploadedFile.id,
-      name: uploadedFile.name,
-      webViewLink: uploadedFile.webViewLink || `https://drive.google.com/file/d/${uploadedFile.id}/view`
-    };
+  return {
+    id: data.id,
+    name: data.name,
+    webViewLink: data.webViewLink || `https://drive.google.com/file/d/${data.id}/view`
   };
-
-  try {
-    return await performUpload(token);
-  } catch (err) {
-    if (err.message === "TOKEN_EXPIRED") {
-      token = await ensureDriveAccessToken(true);
-      return await performUpload(token);
-    }
-    throw err;
-  }
 }
 
 // App State
@@ -186,22 +101,8 @@ const logoutBtn = document.getElementById("logout-btn");
 const authBanner = document.getElementById("auth-warning-banner");
 
 // Auth Listeners
-loginBtn.addEventListener("click", async () => {
-  try {
-    const result = await signInWithPopup(auth, provider);
-    const credential = GoogleAuthProvider.credentialFromResult(result);
-    if (credential?.accessToken) {
-      saveDriveToken(credential.accessToken);
-    }
-  } catch (err) {
-    console.error("Sign-in error:", err);
-  }
-});
-
-logoutBtn.addEventListener("click", () => {
-  clearDriveToken();
-  signOut(auth);
-});
+loginBtn.addEventListener("click", () => signInWithPopup(auth, provider));
+logoutBtn.addEventListener("click", () => signOut(auth));
 
 onAuthStateChanged(auth, (user) => {
   if (user) {
@@ -1665,7 +1566,7 @@ function renderCalendar() {
 }
 
 // ============================================================
-// CALENDAR EVENT MODAL + GOOGLE DRIVE UPLOAD BIN LOGIC
+// CALENDAR EVENT MODAL + CENTRAL GOOGLE DRIVE UPLOAD BIN LOGIC
 // ============================================================
 const eventModal = document.getElementById("event-modal");
 const deleteEventBtn = document.getElementById("delete-event-btn");
@@ -1680,7 +1581,6 @@ let existingDrivePhotos = [];
 let pendingPhotoFiles = [];
 
 function renderPhotoGalleries() {
-  // 1. Existing Drive Photos
   if (existingDrivePhotos.length === 0) {
     savedPhotosGrid.classList.add("hidden");
     savedPhotosGrid.innerHTML = "";
@@ -1698,7 +1598,6 @@ function renderPhotoGalleries() {
     `).join("");
   }
 
-  // 2. Pending Local Photos (to be uploaded on Save)
   if (pendingPhotoFiles.length === 0) {
     pendingPhotosGrid.classList.add("hidden");
     pendingPhotosGrid.innerHTML = "";
@@ -1782,7 +1681,6 @@ function openEventModal(ev = {}) {
   document.getElementById("ev-group-batch-id").value = isGroupEdit ? ev.groupBatchId : "";
   activeGroupSessionsForEdit = isGroupEdit ? (ev.sessions || []) : [];
 
-  // Reset & populate photo states
   pendingPhotoFiles.forEach(p => { if (p.previewUrl) URL.revokeObjectURL(p.previewUrl); });
   pendingPhotoFiles = [];
   existingDrivePhotos = Array.isArray(ev.drivePhotos) ? [...ev.drivePhotos] : [];
@@ -1841,7 +1739,6 @@ document.getElementById("event-modal-form").addEventListener("submit", async (e)
   const date = document.getElementById("ev-date").value;
   const activity = document.getElementById("ev-activity").value;
 
-  // Determine label for Google Drive filename
   let driveLabel = activity;
   if (groupBatchId || meetingType === "group") {
     driveLabel = `${modalGroupPicker.getDisciplerName()}_${activity}`;
@@ -1854,12 +1751,11 @@ document.getElementById("event-modal-form").addEventListener("submit", async (e)
   try {
     submitBtn.disabled = true;
 
-    // Upload any pending photos to Google Drive first
     const newlyUploadedPhotos = [];
     if (pendingPhotoFiles.length > 0) {
       for (let i = 0; i < pendingPhotoFiles.length; i++) {
-        setUploadStatus(`Uploading photo ${i + 1} of ${pendingPhotoFiles.length} to Google Drive...`);
-        const uploaded = await uploadSingleFileToDrive(pendingPhotoFiles[i].file, date, driveLabel);
+        setUploadStatus(`Uploading photo ${i + 1} of ${pendingPhotoFiles.length} to central Google Drive...`);
+        const uploaded = await uploadSingleFileToCentralDrive(pendingPhotoFiles[i].file, date, driveLabel);
         newlyUploadedPhotos.push(uploaded);
       }
     }
@@ -1880,7 +1776,6 @@ document.getElementById("event-modal-form").addEventListener("submit", async (e)
 
       selectedIds.forEach((discipleId, idx) => {
         const existing = existingByDisciple.get(discipleId);
-        // Store drivePhotos on the primary attendee record so group galleries don't duplicate
         const photosForDoc = idx === 0 ? finalDrivePhotos : [];
         if (existing) {
           batch.update(doc(db, "sessions", existing.id), {
