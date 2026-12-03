@@ -12,7 +12,7 @@
   <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.3/dist/jspdf.plugin.autotable.min.js"></script>
   <!-- FullCalendar for Google/Apple Calendar Experience -->
   <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
-  <link rel="stylesheet" href="./styles.css?v=8" />
+  <link rel="stylesheet" href="./styles.css?v=9" />
 </head>
 <body class="bg-slate-50 text-slate-800 font-sans min-h-screen flex flex-col">
 
@@ -93,7 +93,7 @@
         <div class="bg-white p-5 rounded-xl shadow-2xs border border-slate-200">
           <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Active Members</p>
           <p id="dash-stat-active" class="text-3xl font-bold text-emerald-600 mt-1">0</p>
-          <p id="dash-stat-inactive-sub" class="text-[11px] text-slate-500 mt-1">0 Inactive</p>
+          <p id="dash-stat-inactive-sub" class="text-[11px] text-slate-500 mt-1">0 Inactive (3+ mos rule)</p>
         </div>
         <div class="bg-white p-5 rounded-xl shadow-2xs border border-slate-200">
           <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Meetings This Month</p>
@@ -110,7 +110,7 @@
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div class="lg:col-span-5 bg-white p-6 rounded-xl shadow-2xs border border-slate-200">
           <h2 class="text-base font-bold text-slate-900 mb-1">Add New Discipleship Meeting</h2>
-          <p class="text-xs text-slate-500 mb-4">Log a completed or upcoming meetup—updates Last Meeting & Calendar automatically.</p>
+          <p class="text-xs text-slate-500 mb-4">Syncs directly with the Calendar & updates the Master List automatically.</p>
 
           <form id="dash-meeting-form" class="space-y-3.5">
             <div>
@@ -244,12 +244,18 @@
     </section>
 
     <!-- ============================================================ -->
-    <!-- TAB 3: MASTER LIST (TABLE + NOTION CARDS, FULLY EDITABLE)    -->
+    <!-- TAB 3: MASTER LIST (CALENDAR-SYNCED + NOTION AUTO-STATUS)    -->
     <!-- ============================================================ -->
     <section id="view-masterlist" class="hidden space-y-6">
+      <!-- Add Member Form (Dates are logged via Calendar of Meetings) -->
       <div class="bg-white p-5 rounded-xl shadow-2xs border border-slate-200">
-        <h2 class="text-sm font-bold text-slate-800 mb-3">Add New Member to Master List</h2>
-        <form id="member-add-form" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-2.5">
+        <div class="flex flex-wrap justify-between items-center mb-3 gap-2">
+          <h2 class="text-sm font-bold text-slate-800">Add New Member to Master List</h2>
+          <span class="text-[11px] text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded-full font-medium">
+            📅 Last Meeting &amp; Active/Inactive status auto-sync from Calendar (Inactive if &ge; 3 mos)
+          </span>
+        </div>
+        <form id="member-add-form" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-7 gap-2.5">
           <input type="text" id="add-lastName" placeholder="Last Name" required class="border border-slate-300 p-2 rounded-lg text-xs" />
           <input type="text" id="add-firstName" placeholder="First Name" required class="border border-slate-300 p-2 rounded-lg text-xs" />
           <input type="text" id="add-nickname" placeholder="Nickname" class="border border-slate-300 p-2 rounded-lg text-xs" />
@@ -260,10 +266,9 @@
             <option value="Discipler">Discipler</option>
             <option value="Disciple Making Disciple">Disciple Making Disciple</option>
           </select>
-          <input type="date" id="add-lastMeeting" title="Last Meeting Date (Optional)" class="border border-slate-300 p-2 rounded-lg text-xs" />
-          <select id="add-activity" class="border border-slate-300 p-2 rounded-lg text-xs bg-white">
-            <option value="Active">Active</option>
-            <option value="Inactive">Inactive</option>
+          <select id="add-activity" class="border border-slate-300 p-2 rounded-lg text-xs bg-white" title="Base Status (auto-switches to Inactive after 3 months without a meeting)">
+            <option value="Active">Base Status: Active</option>
+            <option value="Inactive">Base Status: Inactive</option>
           </select>
           <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg text-xs py-2 transition">
             + Add Member
@@ -271,6 +276,7 @@
         </form>
       </div>
 
+      <!-- Master List Toolbar -->
       <div class="bg-white p-4 rounded-xl shadow-2xs border border-slate-200 flex flex-wrap justify-between items-center gap-3">
         <div class="flex flex-wrap items-center gap-3">
           <div class="inline-flex bg-slate-100 p-1 rounded-lg">
@@ -300,6 +306,7 @@
         <input type="text" id="ml-search-input" placeholder="Search name, nickname, or discipler..." class="border border-slate-300 px-3 py-1.5 rounded-lg text-xs w-72" />
       </div>
 
+      <!-- Master List Table View -->
       <div id="ml-table-container" class="bg-white rounded-xl shadow-2xs border border-slate-200 overflow-hidden">
         <div class="overflow-x-auto">
           <table class="w-full text-left border-collapse">
@@ -308,8 +315,9 @@
                 <th class="p-3.5">Name</th>
                 <th class="p-3.5">Discipler</th>
                 <th class="p-3.5">Involvement</th>
-                <th class="p-3.5">Last Meeting</th>
-                <th class="p-3.5">Activity</th>
+                <th class="p-3.5">Recent Meeting (Calendar)</th>
+                <th class="p-3.5">Days Since Last Meet</th>
+                <th class="p-3.5">Discipleship Status</th>
                 <th class="p-3.5 text-right">Actions</th>
               </tr>
             </thead>
@@ -318,6 +326,7 @@
         </div>
       </div>
 
+      <!-- Master List Notion Cards View -->
       <div id="ml-cards-container" class="hidden grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-start"></div>
     </section>
 
@@ -328,7 +337,7 @@
       <div class="bg-white p-4 rounded-xl shadow-2xs border border-slate-200 flex flex-wrap justify-between items-center gap-3">
         <div>
           <h2 class="text-base font-bold text-slate-900">Calendar of Discipleship Meetings</h2>
-          <p class="text-xs text-slate-500">Click any date or drag across hours to schedule a meetup. Drag events to reschedule.</p>
+          <p class="text-xs text-slate-500">Click any date to log a meetup—automatically updates Recent Meeting &amp; Active/Inactive status in Master List.</p>
         </div>
         <div class="flex flex-wrap items-center gap-4">
           <div class="hidden sm:flex items-center gap-3 text-[11px] text-slate-600 font-medium bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-200/80">
@@ -403,7 +412,7 @@
   </div>
 
   <!-- ============================================================ -->
-  <!-- NOTION SLIDE-OVER DRAWER (EDIT MEMBER + SESSION LOGS)        -->
+  <!-- NOTION SLIDE-OVER DRAWER (EDIT MEMBER + CALENDAR HISTORY)    -->
   <!-- ============================================================ -->
   <div id="notion-drawer-backdrop" class="hidden fixed inset-0 bg-slate-900/30 z-40"></div>
   <aside id="notion-drawer" class="fixed top-0 right-0 h-full w-full max-w-lg bg-white shadow-2xl border-l border-slate-200 z-50 transform translate-x-full transition-transform duration-200 flex flex-col">
@@ -444,14 +453,17 @@
             </select>
           </div>
           <div class="grid grid-cols-3 items-center gap-2">
-            <span class="text-slate-500 text-xs">Last Meeting</span>
-            <input type="date" id="drawer-lastMeeting" class="col-span-2 border border-slate-200 rounded-lg px-2.5 py-1.5 text-sm" />
+            <span class="text-slate-500 text-xs">Recent Meeting</span>
+            <div class="col-span-2 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-700 font-medium flex justify-between items-center">
+              <span id="drawer-recentMeeting-display">—</span>
+              <span id="drawer-daysSince-display" class="text-[11px] text-slate-400"></span>
+            </div>
           </div>
           <div class="grid grid-cols-3 items-center gap-2">
-            <span class="text-slate-500 text-xs">Activity</span>
+            <span class="text-slate-500 text-xs">Base Status</span>
             <select id="drawer-activity" class="col-span-2 border border-slate-200 rounded-lg px-2.5 py-1.5 text-sm bg-white">
-              <option value="Active">Active</option>
-              <option value="Inactive">Inactive</option>
+              <option value="Active">Active (Auto-Inactive if &ge; 3 mos)</option>
+              <option value="Inactive">Inactive (Manual)</option>
             </select>
           </div>
         </div>
@@ -465,12 +477,17 @@
       </form>
 
       <div class="border-t border-slate-200 pt-5">
-        <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">Discipleship Meeting History</h4>
+        <div class="flex justify-between items-center mb-3">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">Calendar Meeting History</h4>
+          <button type="button" id="drawer-log-calendar-btn" class="text-xs font-semibold text-indigo-600 hover:underline">
+            + Log on Calendar
+          </button>
+        </div>
         <div id="drawer-sessions-list" class="space-y-2.5"></div>
       </div>
     </div>
   </aside>
 
-  <script type="module" src="./app.js?v=8"></script>
+  <script type="module" src="./app.js?v=9"></script>
 </body>
 </html>
