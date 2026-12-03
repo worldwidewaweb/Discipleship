@@ -68,9 +68,13 @@ function switchTab(tabName) {
 
   document.querySelectorAll(".main-tab-btn").forEach(btn => {
     const isTarget = btn.dataset.tab === tabName;
+    const svg = btn.querySelector("svg");
     btn.className = isTarget
-      ? "main-tab-btn py-3.5 text-sm font-semibold border-b-2 border-indigo-600 text-indigo-700 whitespace-nowrap flex items-center gap-2"
-      : "main-tab-btn py-3.5 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap flex items-center gap-2";
+      ? "main-tab-btn py-3.5 text-sm font-semibold border-b-2 border-amber-500 text-slate-900 whitespace-nowrap inline-flex items-center gap-2 transition-colors"
+      : "main-tab-btn py-3.5 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-900 whitespace-nowrap inline-flex items-center gap-2 transition-colors";
+    if (svg) {
+      svg.classList.toggle("text-amber-500", isTarget);
+    }
   });
 
   renderCurrentView();
@@ -132,7 +136,6 @@ function getNicknameLabel(d) {
   return nick ? `${nick} (${full})` : full;
 }
 
-// Single Source of Truth: Latest meeting date strictly from Calendar `sessions`
 function getEffectiveLastMeeting(member) {
   const memberSessions = allSessions
     .filter(s => s.discipleId === member.id && s.date)
@@ -142,7 +145,6 @@ function getEffectiveLastMeeting(member) {
   return memberSessions[0] || "";
 }
 
-// Human-readable elapsed duration + exact month/day calculation
 function getTimeSinceLastMeet(dateStr) {
   if (!dateStr) {
     return { totalMonths: null, totalDays: null, text: "—" };
@@ -197,11 +199,6 @@ function getTimeSinceLastMeet(dateStr) {
   };
 }
 
-// 4-Tier Global Rule across Whole Master List:
-// 1. No meetings yet -> "No Data"
-// 2. More than 1 year (> 365 days / >= 12 months) -> "For Evaluation"
-// 3. >= 3 months and <= 1 year -> "Inactive"
-// 4. < 3 months (or scheduled ahead) -> "Active"
 function getComputedActivity(member) {
   const lastMeet = getEffectiveLastMeeting(member);
   if (!lastMeet) {
@@ -228,7 +225,7 @@ function getComputedActivity(member) {
     return {
       effectiveStatus: "Inactive",
       reason: "3+ mos since last meet",
-      badgeClass: "bg-amber-50 text-amber-700 border border-amber-200",
+      badgeClass: "bg-amber-50 text-amber-800 border border-amber-200",
       cardBadgeClass: "bg-amber-100 text-amber-800"
     };
   }
@@ -300,12 +297,12 @@ function setupDiscipleAutocomplete({ searchInputId, hiddenIdInputId, disciplerIn
         const displayNick = nick || first;
         const fullName = `${first} ${last}`.trim();
         return `
-          <button type="button" data-pick-id="${m.id}" class="w-full text-left px-3.5 py-2 hover:bg-indigo-50 transition flex items-center justify-between gap-2">
+          <button type="button" data-pick-id="${m.id}" class="w-full text-left px-3.5 py-2 hover:bg-amber-50/70 transition flex items-center justify-between gap-2">
             <div>
               <span class="font-bold text-xs text-slate-900">${displayNick}</span>
               <span class="text-[11px] text-slate-400 ml-1">(${fullName})</span>
             </div>
-            <span class="text-[10px] font-medium text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded">${m.discipler || "Unassigned"}</span>
+            <span class="text-[10px] font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded">${m.discipler || "Unassigned"}</span>
           </button>
         `;
       }).join("");
@@ -465,14 +462,14 @@ function renderDashboard() {
     const member = allDisciples.find(d => d.id === s.discipleId);
     const { primary } = formatDisplayName(member);
     return `
-      <div class="py-3 flex items-start justify-between gap-3">
+      <div class="py-3 flex items-start justify-between gap-3 hover:bg-slate-50/70 px-2 rounded-lg transition-colors">
         <div>
           <div class="flex flex-wrap items-center gap-2">
             <span class="font-semibold text-sm text-slate-900">${primary}</span>
-            <span class="text-[11px] bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded font-medium">Discipler: ${member?.discipler || "—"}</span>
+            <span class="text-[11px] bg-slate-100 text-slate-700 px-2 py-0.5 rounded font-medium">Discipler: ${member?.discipler || "—"}</span>
           </div>
           <div class="flex flex-wrap items-center gap-1.5 mt-1">
-            ${s.lesson ? `<span class="text-[11px] font-semibold bg-slate-100 text-slate-700 px-2 py-0.5 rounded">${s.lesson}</span>` : ""}
+            ${s.lesson ? `<span class="text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200/80 px-2 py-0.5 rounded">${s.lesson}</span>` : ""}
             <span class="text-xs text-slate-700 font-medium">${s.topic || ""}</span>
           </div>
         </div>
@@ -492,8 +489,8 @@ document.querySelectorAll(".period-btn").forEach(btn => {
     analyticsPeriod = btn.dataset.period;
     document.querySelectorAll(".period-btn").forEach(b => {
       b.className = b.dataset.period === analyticsPeriod
-        ? "period-btn px-3 py-1.5 rounded-md text-xs font-semibold bg-white text-indigo-700 shadow-2xs"
-        : "period-btn px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900";
+        ? "period-btn px-3 py-1.5 rounded-md text-xs font-semibold bg-white text-slate-900 shadow-2xs transition"
+        : "period-btn px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 transition";
     });
     renderAnalytics();
   });
@@ -558,27 +555,27 @@ function renderAnalytics() {
 
   document.getElementById("top-disciplers-list").innerHTML = topDisciplers.length
     ? topDisciplers.map((item, idx) => `
-      <div class="px-5 py-2.5 flex items-center justify-between text-sm">
+      <div class="px-5 py-2.5 flex items-center justify-between text-sm hover:bg-slate-50 transition-colors">
         <div class="flex items-center gap-3">
-          <span class="w-6 h-6 rounded-full bg-indigo-50 text-indigo-700 font-bold text-xs flex items-center justify-center">${idx + 1}</span>
+          <span class="w-6 h-6 rounded-full ${idx === 0 ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-700'} font-bold text-xs flex items-center justify-center">${idx + 1}</span>
           <span class="font-semibold text-slate-800">${item.name}</span>
         </div>
-        <span class="text-xs font-bold bg-indigo-100 text-indigo-800 px-2.5 py-0.5 rounded-full">${item.count} meetings</span>
+        <span class="text-xs font-bold bg-slate-100 text-slate-800 px-2.5 py-0.5 rounded-full">${item.count} meetings</span>
       </div>
     `).join("")
     : `<p class="text-xs text-slate-400 p-6 text-center">No meetings logged in this timeframe.</p>`;
 
   document.getElementById("top-disciples-list").innerHTML = topDisciples.length
     ? topDisciples.map((item, idx) => `
-      <div class="px-5 py-2.5 flex items-center justify-between text-sm">
+      <div class="px-5 py-2.5 flex items-center justify-between text-sm hover:bg-slate-50 transition-colors">
         <div class="flex items-center gap-3">
-          <span class="w-6 h-6 rounded-full bg-emerald-50 text-emerald-700 font-bold text-xs flex items-center justify-center">${idx + 1}</span>
+          <span class="w-6 h-6 rounded-full ${idx === 0 ? 'bg-amber-100 text-amber-800' : 'bg-emerald-50 text-emerald-700'} font-bold text-xs flex items-center justify-center">${idx + 1}</span>
           <div>
             <p class="font-semibold text-slate-800">${item.name}</p>
             <p class="text-[11px] text-slate-400">Discipler: ${item.discipler}</p>
           </div>
         </div>
-        <span class="text-xs font-bold bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full">${item.count} sessions</span>
+        <span class="text-xs font-bold bg-emerald-50 text-emerald-700 px-2.5 py-0.5 rounded-full">${item.count} sessions</span>
       </div>
     `).join("")
     : `<p class="text-xs text-slate-400 p-6 text-center">No sessions logged in this timeframe.</p>`;
@@ -603,7 +600,8 @@ function renderCharts(periodSessions) {
       datasets: [{
         label: "Discipleship Meetings",
         data: sortedKeys.length ? sortedKeys.map(k => monthBuckets[k]) : [0],
-        backgroundColor: "#4f46e5",
+        backgroundColor: "#0f172a",
+        hoverBackgroundColor: "#f59e0b",
         borderRadius: 6
       }]
     },
@@ -624,11 +622,27 @@ function renderCharts(periodSessions) {
       labels: Object.keys(roleCounts),
       datasets: [{
         data: Object.values(roleCounts),
-        backgroundColor: ["#7c3aed", "#4f46e5", "#0284c7", "#0d9488"]
+        backgroundColor: ["#7c3aed", "#0f172a", "#0284c7", "#f59e0b"]
       }]
     },
     options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom", labels: { boxWidth: 12, font: { size: 11 } } } } }
   });
+}
+
+// Helper to embed Church Logo in PDF
+function getLogoDataUrl() {
+  const img = document.getElementById("church-logo-img");
+  if (!img || !img.complete || img.naturalWidth === 0) return null;
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(img, 0, 0);
+    return canvas.toDataURL("image/png");
+  } catch {
+    return null;
+  }
 }
 
 // Executive Multi-Page PDF Download
@@ -644,20 +658,32 @@ document.getElementById("export-analytics-pdf").addEventListener("click", () => 
     year: "numeric", month: "long", day: "numeric"
   });
 
-  docPdf.setFillColor(49, 46, 129);
-  docPdf.rect(0, 0, pageWidth, 34, "F");
+  // Navy & Gold Header Banner
+  docPdf.setFillColor(15, 23, 42);
+  docPdf.rect(0, 0, pageWidth, 36, "F");
+  docPdf.setFillColor(245, 184, 26);
+  docPdf.rect(0, 35, pageWidth, 1.5, "F");
+
+  const logoData = getLogoDataUrl();
+  const textStartX = logoData ? margin + 26 : margin;
+  if (logoData) {
+    docPdf.setFillColor(255, 255, 255);
+    docPdf.circle(margin + 11, 18, 11, "F");
+    docPdf.addImage(logoData, "PNG", margin + 1, 8, 20, 20);
+  }
 
   docPdf.setTextColor(255, 255, 255);
   docPdf.setFont("helvetica", "bold");
-  docPdf.setFontSize(16);
-  docPdf.text("CBC CAVITE DISCIPLESHIP MINISTRY", margin, 14);
+  docPdf.setFontSize(15);
+  docPdf.text("COMMUNITY BAPTIST CHURCH - FAMILY CAVITE", textStartX, 14);
 
   docPdf.setFont("helvetica", "normal");
   docPdf.setFontSize(10);
-  docPdf.setTextColor(199, 210, 254);
-  docPdf.text(`Discipleship Analytics & Monitoring Report  •  ${label}`, margin, 21);
+  docPdf.setTextColor(251, 191, 36);
+  docPdf.text(`Discipleship Analytics & Monitoring Report  •  ${label}`, textStartX, 21);
   docPdf.setFontSize(8.5);
-  docPdf.text(`Generated on ${generatedDate}`, margin, 28);
+  docPdf.setTextColor(203, 213, 225);
+  docPdf.text(`Generated on ${generatedDate}`, textStartX, 28);
 
   const activeCount = allDisciples.filter(d => getComputedActivity(d).effectiveStatus === "Active").length;
   const activeRate = allDisciples.length ? Math.round((activeCount / allDisciples.length) * 100) : 0;
@@ -672,7 +698,7 @@ document.getElementById("export-analytics-pdf").addEventListener("click", () => 
 
   const cardGap = 4;
   const cardWidth = (pageWidth - margin * 2 - cardGap * 3) / 4;
-  let yPos = 42;
+  let yPos = 44;
 
   kpis.forEach((kpi, i) => {
     const x = margin + i * (cardWidth + cardGap);
@@ -686,7 +712,7 @@ document.getElementById("export-analytics-pdf").addEventListener("click", () => 
     docPdf.text(kpi.title, x + 3, yPos + 6);
 
     docPdf.setFontSize(14);
-    docPdf.setTextColor(67, 56, 202);
+    docPdf.setTextColor(15, 23, 42);
     docPdf.text(kpi.value, x + 3, yPos + 14);
 
     docPdf.setFont("helvetica", "normal");
@@ -730,7 +756,7 @@ document.getElementById("export-analytics-pdf").addEventListener("click", () => 
       ? topDisciplers.map((d, idx) => [`#${idx + 1}`, d.name, `${d.count} sessions`])
       : [["—", "No meetings recorded in this period", "0"]],
     theme: "striped",
-    headStyles: { fillColor: [67, 56, 202], textColor: 255, fontSize: 8.5, fontStyle: "bold" },
+    headStyles: { fillColor: [15, 23, 42], textColor: 255, fontSize: 8.5, fontStyle: "bold" },
     bodyStyles: { fontSize: 8.5, textColor: [30, 41, 59] },
     columnStyles: { 0: { cellWidth: 18 }, 2: { cellWidth: 35, halign: "right" } }
   });
@@ -789,27 +815,27 @@ document.getElementById("export-analytics-pdf").addEventListener("click", () => 
     docPdf.setFont("helvetica", "normal");
     docPdf.setFontSize(8);
     docPdf.setTextColor(148, 163, 184);
-    docPdf.text("CBC Cavite Discipleship Monitoring System — Confidential Ministry Report", margin, pageHeight - 8);
+    docPdf.text("CBC Family Cavite Discipleship Monitoring System — Confidential Ministry Report", margin, pageHeight - 8);
     docPdf.text(`Page ${p} of ${totalPages}`, pageWidth - margin - 18, pageHeight - 8);
   }
 
-  docPdf.save(`CBC_Cavite_Discipleship_Report_${analyticsPeriod}_${new Date().toISOString().slice(0, 10)}.pdf`);
+  docPdf.save(`CBC_Family_Cavite_Report_${analyticsPeriod}_${new Date().toISOString().slice(0, 10)}.pdf`);
 });
 
 document.getElementById("export-analytics-csv").addEventListener("click", () => {
   const { label, topDisciplers, topDisciples } = getAnalyticsSnapshot();
-  let csv = `CBC Cavite Discipleship Analytics (${label})\n\n`;
+  let csv = `CBC Family Cavite Discipleship Analytics (${label})\n\n`;
   csv += "TOP 10 DISCIPLERS\nRank,Discipler,Meetings Led\n";
   topDisciplers.forEach((d, i) => { csv += `${i + 1},"${d.name}",${d.count}\n`; });
   csv += "\nTOP 10 DISCIPLES\nRank,Disciple,Discipler,Sessions Attended\n";
   topDisciples.forEach((d, i) => { csv += `${i + 1},"${d.name}","${d.discipler}",${d.count}\n`; });
 
-  downloadFile(csv, `CBC_Discipleship_Analytics_${analyticsPeriod}.csv`, "text/csv");
+  downloadFile(csv, `CBC_Family_Cavite_Analytics_${analyticsPeriod}.csv`, "text/csv");
 });
 
 document.getElementById("export-analytics-json").addEventListener("click", () => {
   const snapshot = getAnalyticsSnapshot();
-  downloadFile(JSON.stringify(snapshot, null, 2), `CBC_Discipleship_Analytics_${analyticsPeriod}.json`, "application/json");
+  downloadFile(JSON.stringify(snapshot, null, 2), `CBC_Family_Cavite_Analytics_${analyticsPeriod}.json`, "application/json");
 });
 
 function downloadFile(content, filename, mimeType) {
@@ -823,14 +849,14 @@ function downloadFile(content, filename, mimeType) {
 }
 
 // ============================================================
-// 3. MASTER LIST (4-TIER CALENDAR-SYNCED STATUSES)
+// 3. MASTER LIST (CLEAN READ-ONLY + EDIT ALL MODAL CARD)
 // ============================================================
 document.getElementById("ml-view-table").addEventListener("click", () => {
   masterListViewMode = "table";
   document.getElementById("ml-table-container").classList.remove("hidden");
   document.getElementById("ml-cards-container").classList.add("hidden");
-  document.getElementById("ml-view-table").className = "px-3 py-1.5 rounded-md text-xs font-semibold bg-white text-indigo-700 shadow-2xs";
-  document.getElementById("ml-view-cards").className = "px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900";
+  document.getElementById("ml-view-table").className = "px-3 py-1.5 rounded-md text-xs font-semibold bg-white text-slate-900 shadow-2xs inline-flex items-center gap-1.5 transition";
+  document.getElementById("ml-view-cards").className = "px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 inline-flex items-center gap-1.5 transition";
   renderMasterList();
 });
 
@@ -838,8 +864,8 @@ document.getElementById("ml-view-cards").addEventListener("click", () => {
   masterListViewMode = "cards";
   document.getElementById("ml-cards-container").classList.remove("hidden");
   document.getElementById("ml-table-container").classList.add("hidden");
-  document.getElementById("ml-view-cards").className = "px-3 py-1.5 rounded-md text-xs font-semibold bg-white text-indigo-700 shadow-2xs";
-  document.getElementById("ml-view-table").className = "px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900";
+  document.getElementById("ml-view-cards").className = "px-3 py-1.5 rounded-md text-xs font-semibold bg-white text-slate-900 shadow-2xs inline-flex items-center gap-1.5 transition";
+  document.getElementById("ml-view-table").className = "px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 inline-flex items-center gap-1.5 transition";
   renderMasterList();
 });
 
@@ -868,6 +894,15 @@ document.getElementById("member-add-form").addEventListener("submit", async (e) 
   e.target.reset();
 });
 
+function getInvolvementPillClass(involvement) {
+  switch (involvement) {
+    case "Disciple Making Disciple": return "bg-purple-50 text-purple-800 border border-purple-200";
+    case "Discipler": return "bg-indigo-50 text-indigo-800 border border-indigo-200";
+    case "Kids Disciple": return "bg-teal-50 text-teal-800 border border-teal-200";
+    default: return "bg-sky-50 text-sky-800 border border-sky-200";
+  }
+}
+
 function renderMasterList() {
   const term = document.getElementById("ml-search-input").value.toLowerCase();
   const roleFilter = document.getElementById("ml-filter-involvement").value;
@@ -888,38 +923,37 @@ function renderMasterList() {
 
   if (masterListViewMode === "table") {
     const tbody = document.getElementById("ml-table-body");
+    if (filtered.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="7" class="p-8 text-center text-xs text-slate-400">No members match your current filters.</td></tr>`;
+      return;
+    }
+
     tbody.innerHTML = filtered.map(d => {
       const { primary, secondary } = formatDisplayName(d);
       const lastMeet = getEffectiveLastMeeting(d);
       const sinceInfo = getTimeSinceLastMeet(lastMeet);
       const { effectiveStatus, reason, badgeClass } = getComputedActivity(d);
+      const roleClass = getInvolvementPillClass(d.involvement);
 
       return `
-        <tr class="hover:bg-slate-50 transition">
+        <tr class="ml-table-row">
           <td class="p-3.5">
             <div class="font-semibold text-slate-900">${primary}</div>
             ${secondary ? `<div class="text-[11px] text-slate-400">${secondary}</div>` : ""}
           </td>
-          <td class="p-3.5">
-            <input type="text" data-inline="discipler" data-id="${d.id}" value="${d.discipler || ""}" class="border border-transparent hover:border-slate-300 focus:border-indigo-500 rounded px-2 py-1 text-xs w-32 bg-transparent focus:bg-white" />
+          <td class="p-3.5 text-xs font-medium text-slate-700">
+            ${d.discipler || "—"}
           </td>
           <td class="p-3.5">
-            <select data-inline="involvement" data-id="${d.id}" class="border border-slate-200 rounded px-2 py-1 text-xs bg-white">
-              ${["Kids Disciple", "Disciple", "Discipler", "Disciple Making Disciple"].map(r =>
-                `<option value="${r}" ${d.involvement === r ? "selected" : ""}>${r}</option>`
-              ).join("")}
-            </select>
+            <span class="px-2.5 py-0.5 rounded-md text-xs font-medium ${roleClass}">
+              ${d.involvement || "Disciple"}
+            </span>
           </td>
-          <td class="p-3.5">
-            <div class="flex items-center gap-2">
-              <span class="text-xs font-medium text-slate-700">${formatReadableDate(lastMeet)}</span>
-              <button data-action="quick-cal-log" data-id="${d.id}" title="Log new meetup on Calendar" class="text-[11px] text-indigo-600 hover:bg-indigo-50 px-1.5 py-0.5 rounded font-semibold">
-                + Meet
-              </button>
-            </div>
+          <td class="p-3.5 text-xs font-medium text-slate-700">
+            ${formatReadableDate(lastMeet)}
           </td>
-          <td class="p-3.5">
-            <span class="text-xs text-slate-500">${sinceInfo.text}</span>
+          <td class="p-3.5 text-xs text-slate-500">
+            ${sinceInfo.text}
           </td>
           <td class="p-3.5">
             <div class="flex flex-col items-start gap-0.5">
@@ -929,8 +963,13 @@ function renderMasterList() {
               <span class="text-[10px] text-slate-400">${reason}</span>
             </div>
           </td>
-          <td class="p-3.5 text-right space-x-2">
-            <button data-action="open-drawer" data-id="${d.id}" class="text-indigo-600 hover:underline text-xs font-semibold">Edit All</button>
+          <td class="p-3.5 text-right">
+            <button data-action="open-edit-card" data-id="${d.id}" class="btn-interactive inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-900 text-slate-800 hover:text-white">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10" />
+              </svg>
+              Edit All
+            </button>
           </td>
         </tr>
       `;
@@ -952,56 +991,48 @@ function renderMasterList() {
         const { effectiveStatus, cardBadgeClass } = getComputedActivity(d);
 
         return `
-          <div data-action="open-drawer" data-id="${d.id}" class="notion-card cursor-pointer bg-white p-3.5 rounded-xl border border-slate-200 shadow-2xs space-y-2">
+          <div data-action="open-edit-card" data-id="${d.id}" class="notion-card cursor-pointer bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-2.5">
             <div class="flex justify-between items-start gap-2">
               <p class="font-bold text-sm text-slate-900 leading-snug">${primary}</p>
               <span class="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${cardBadgeClass}">${effectiveStatus}</span>
             </div>
             ${secondary ? `<p class="text-[11px] text-slate-400">${secondary}</p>` : ""}
-            <div class="pt-2 border-t border-slate-100 text-[11px] text-slate-600 space-y-1">
+            <div class="pt-2.5 border-t border-slate-100 text-[11px] text-slate-600 space-y-1">
               <div class="flex justify-between">
                 <span class="text-slate-400">Discipler:</span>
                 <span class="font-semibold text-slate-800">${d.discipler || "—"}</span>
               </div>
               <div class="flex justify-between">
                 <span class="text-slate-400">Recent Meeting:</span>
-                <span class="font-medium text-indigo-700">${formatReadableDate(lastMeet)}</span>
+                <span class="font-medium text-slate-800">${formatReadableDate(lastMeet)}</span>
               </div>
               <div class="flex justify-between">
                 <span class="text-slate-400">Elapsed:</span>
                 <span class="text-slate-500">${sinceInfo.text}</span>
               </div>
             </div>
+            <div class="pt-1 flex justify-end">
+              <span class="text-[11px] font-semibold text-slate-700 hover:text-amber-600">Edit All &rarr;</span>
+            </div>
           </div>
         `;
       }).join("");
 
       return `
-        <div class="bg-slate-100/90 p-3 rounded-xl border border-slate-200 space-y-2.5">
+        <div class="bg-slate-100/90 p-3 rounded-xl border border-slate-200/90 space-y-2.5">
           <div class="flex justify-between items-center px-1">
-            <span class="px-2 py-0.5 rounded text-xs font-bold ${col.pill}">${col.title}</span>
+            <span class="px-2.5 py-0.5 rounded text-xs font-bold ${col.pill}">${col.title}</span>
             <span class="text-xs font-bold text-slate-400">${items.length}</span>
           </div>
-          <div class="space-y-2.5">${cardsHtml || `<p class="text-xs text-slate-400 text-center py-6">Empty</p>`}</div>
+          <div class="space-y-2.5">${cardsHtml || `<p class="text-xs text-slate-400 text-center py-6">No members</p>`}</div>
         </div>
       `;
     }).join("");
   }
 }
 
-document.addEventListener("change", async (e) => {
-  const inlineField = e.target.dataset?.inline;
-  const id = e.target.dataset?.id;
-  if (!inlineField || !id) return;
-
-  await updateDoc(doc(db, "disciples", id), {
-    [inlineField]: e.target.value.trim(),
-    updatedAt: serverTimestamp()
-  });
-});
-
 // ============================================================
-// 4. CALENDAR OF MEETINGS (COHESIVE INDIGO & SLATE THEME)
+// 4. CALENDAR OF MEETINGS
 // ============================================================
 function getRoleEventTheme(involvement) {
   switch (involvement) {
@@ -1121,6 +1152,9 @@ function closeEventModal() {
 document.getElementById("cal-new-event-btn").addEventListener("click", () => openEventModal());
 document.getElementById("close-event-modal").addEventListener("click", closeEventModal);
 document.getElementById("cancel-event-modal").addEventListener("click", closeEventModal);
+eventModal.addEventListener("click", (e) => {
+  if (e.target === eventModal) closeEventModal();
+});
 
 document.getElementById("event-modal-form").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -1154,113 +1188,111 @@ deleteEventBtn.addEventListener("click", async () => {
 });
 
 // ============================================================
-// NOTION SLIDE-OVER DRAWER & QUICK-LOG TRIGGERS
+// EDIT ALL MEMBER CARD MODAL
 // ============================================================
-const drawer = document.getElementById("notion-drawer");
-const drawerBackdrop = document.getElementById("notion-drawer-backdrop");
-let activeDrawerMemberId = null;
+const memberEditModal = document.getElementById("member-edit-modal");
+let activeEditMemberId = null;
 
 document.addEventListener("click", (e) => {
-  const quickCalBtn = e.target.closest("[data-action='quick-cal-log']");
-  if (quickCalBtn) {
-    e.stopPropagation();
-    openEventModal({ discipleId: quickCalBtn.dataset.id });
-    return;
-  }
-
-  const trigger = e.target.closest("[data-action='open-drawer']");
-  if (trigger) openMemberDrawer(trigger.dataset.id);
+  const trigger = e.target.closest("[data-action='open-edit-card']");
+  if (trigger) openMemberEditModal(trigger.dataset.id);
 });
 
-document.getElementById("drawer-log-calendar-btn").addEventListener("click", () => {
-  if (activeDrawerMemberId) {
-    const targetId = activeDrawerMemberId;
-    closeMemberDrawer();
+document.getElementById("edit-log-calendar-btn").addEventListener("click", () => {
+  if (activeEditMemberId) {
+    const targetId = activeEditMemberId;
+    closeMemberEditModal();
     openEventModal({ discipleId: targetId });
   }
 });
 
-function openMemberDrawer(id) {
+function openMemberEditModal(id) {
   const m = allDisciples.find(d => d.id === id);
   if (!m) return;
-  activeDrawerMemberId = id;
+  activeEditMemberId = id;
 
   const { first, last, nick } = getParsedNames(m);
   const lastMeet = getEffectiveLastMeeting(m);
   const sinceInfo = getTimeSinceLastMeet(lastMeet);
   const { effectiveStatus, reason, badgeClass } = getComputedActivity(m);
 
-  document.getElementById("drawer-id").value = m.id;
-  document.getElementById("drawer-nickname").value = nick;
-  document.getElementById("drawer-firstName").value = first;
-  document.getElementById("drawer-lastName").value = last;
-  document.getElementById("drawer-discipler").value = m.discipler || "";
-  document.getElementById("drawer-involvement").value = m.involvement || "Disciple";
-  document.getElementById("drawer-recentMeeting-display").textContent = formatReadableDate(lastMeet);
-  document.getElementById("drawer-daysSince-display").textContent = sinceInfo.text;
+  document.getElementById("edit-card-header-title").textContent = formatDisplayName(m).primary;
+  document.getElementById("edit-member-id").value = m.id;
+  document.getElementById("edit-firstName").value = first;
+  document.getElementById("edit-lastName").value = last;
+  document.getElementById("edit-nickname").value = nick;
+  document.getElementById("edit-discipler").value = m.discipler || "";
+  document.getElementById("edit-involvement").value = m.involvement || "Disciple";
+  document.getElementById("edit-recentMeeting-display").textContent = formatReadableDate(lastMeet);
+  document.getElementById("edit-daysSince-display").textContent = sinceInfo.text !== "—" ? `(${sinceInfo.text})` : "";
 
-  const statusBadge = document.getElementById("drawer-status-badge");
+  const statusBadge = document.getElementById("edit-status-badge");
   statusBadge.textContent = effectiveStatus;
-  statusBadge.className = `px-2.5 py-1 rounded-full text-xs font-semibold ${badgeClass}`;
-  document.getElementById("drawer-status-reason").textContent = reason;
+  statusBadge.className = `px-2.5 py-0.5 rounded-full text-xs font-semibold ${badgeClass}`;
+  document.getElementById("edit-status-reason").textContent = reason;
 
   const memberLogs = allSessions
     .filter(s => s.discipleId === id)
     .sort((a, b) => (b.date || "").localeCompare(a.date || ""));
 
-  document.getElementById("drawer-sessions-list").innerHTML = memberLogs.length
+  document.getElementById("edit-sessions-list").innerHTML = memberLogs.length
     ? memberLogs.map(l => `
-      <div class="p-3 rounded-lg border border-slate-200 bg-slate-50 text-xs">
-        <div class="flex justify-between font-bold text-slate-800">
-          <span>${l.lesson || "Lesson"}</span>
-          <span class="text-indigo-600">${formatReadableDate(l.date)}</span>
+      <div class="p-3 rounded-lg border border-slate-200 bg-slate-50/70 text-xs flex justify-between items-start gap-2">
+        <div>
+          <span class="font-bold text-slate-900">${l.lesson || "Lesson"}</span>
+          ${l.topic ? `<p class="text-slate-600 mt-0.5">${l.topic}</p>` : ""}
         </div>
-        ${l.topic ? `<p class="text-slate-600 mt-1">${l.topic}</p>` : ""}
+        <span class="text-slate-700 font-semibold shrink-0">${formatReadableDate(l.date)}</span>
       </div>
     `).join("")
-    : `<p class="text-xs text-slate-400 italic">No meetings logged on the Calendar yet — status is No Data.</p>`;
+    : `<p class="text-xs text-slate-400 italic py-2">No meetings logged on the Calendar yet — status is No Data.</p>`;
 
-  drawerBackdrop.classList.remove("hidden");
-  drawer.classList.remove("translate-x-full");
+  memberEditModal.classList.remove("hidden");
 }
 
-function closeMemberDrawer() {
-  drawer.classList.add("translate-x-full");
-  drawerBackdrop.classList.add("hidden");
-  activeDrawerMemberId = null;
+function closeMemberEditModal() {
+  memberEditModal.classList.add("hidden");
+  activeEditMemberId = null;
 }
 
-document.getElementById("close-drawer-btn").addEventListener("click", closeMemberDrawer);
-drawerBackdrop.addEventListener("click", closeMemberDrawer);
+document.getElementById("close-member-modal-btn").addEventListener("click", closeMemberEditModal);
+document.getElementById("cancel-member-modal-btn").addEventListener("click", closeMemberEditModal);
+memberEditModal.addEventListener("click", (e) => {
+  if (e.target === memberEditModal) closeMemberEditModal();
+});
 
-document.getElementById("drawer-edit-form").addEventListener("submit", async (e) => {
+document.getElementById("member-edit-form").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const id = document.getElementById("drawer-id").value;
-  const firstName = document.getElementById("drawer-firstName").value.trim();
-  const lastName = document.getElementById("drawer-lastName").value.trim();
-  const nickname = document.getElementById("drawer-nickname").value.trim();
+  if (!auth.currentUser) return alert("Please sign in first.");
+
+  const id = document.getElementById("edit-member-id").value;
+  const firstName = document.getElementById("edit-firstName").value.trim();
+  const lastName = document.getElementById("edit-lastName").value.trim();
+  const nickname = document.getElementById("edit-nickname").value.trim();
 
   await updateDoc(doc(db, "disciples", id), {
     firstName,
     lastName,
     fullName: `${lastName}, ${firstName}`,
     nickname: nickname || firstName,
-    discipler: document.getElementById("drawer-discipler").value.trim(),
-    involvement: document.getElementById("drawer-involvement").value,
+    discipler: document.getElementById("edit-discipler").value.trim(),
+    involvement: document.getElementById("edit-involvement").value,
     updatedAt: serverTimestamp()
   });
-  closeMemberDrawer();
+  closeMemberEditModal();
 });
 
-document.getElementById("drawer-delete-member").addEventListener("click", async () => {
-  const id = document.getElementById("drawer-id").value;
+document.getElementById("edit-delete-member").addEventListener("click", async () => {
+  const id = document.getElementById("edit-member-id").value;
   if (id && confirm("Permanently remove this member from the Master List?")) {
     await deleteDoc(doc(db, "disciples", id));
-    closeMemberDrawer();
+    closeMemberEditModal();
   }
 });
 
-// CSV Importer
+// ============================================================
+// CSV IMPORTER
+// ============================================================
 document.getElementById("csv-upload").addEventListener("change", (e) => {
   const file = e.target.files[0];
   if (!file || !auth.currentUser) return alert("Please sign in before importing a CSV.");
