@@ -582,8 +582,8 @@
               <input id="ev-photo-input" type="file" accept="image/*" multiple class="hidden" />
             </div>
 
-            <div id="ev-saved-photos-grid" class="hidden grid-cols-3 sm:grid-cols-4 gap-2 pt-1"></div>
-            <div id="ev-pending-photos-grid" class="hidden grid-cols-3 sm:grid-cols-4 gap-2 pt-1"></div>
+            <div id="ev-saved-photos-grid" class="hidden gap-2 pt-1"></div>
+            <div id="ev-pending-photos-grid" class="hidden gap-2 pt-1"></div>
             <p id="ev-upload-status" class="hidden text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2"></p>
           </div>
 
@@ -602,6 +602,26 @@
             </div>
           </div>
         </form>
+      </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- HD PHOTO LIGHTBOX MODAL                                      -->
+    <!-- ============================================================ -->
+    <div id="photo-lightbox-modal" class="hidden fixed inset-0 z-[60] bg-slate-950/90 backdrop-blur-sm flex flex-col items-center justify-center p-4">
+      <div class="w-full max-w-5xl flex items-center justify-between gap-3 mb-3 text-white">
+        <p id="lightbox-caption" class="text-xs sm:text-sm font-semibold truncate">Meetup Photo</p>
+        <div class="flex items-center gap-2 shrink-0">
+          <a id="lightbox-drive-link" href="#" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition">
+            Open in Google Drive &#8599;
+          </a>
+          <button id="close-lightbox-btn" type="button" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-rose-600 text-white text-lg leading-none flex items-center justify-center transition cursor-pointer" title="Close (Esc)">
+            &times;
+          </button>
+        </div>
+      </div>
+      <div class="max-w-5xl max-h-[82vh] flex items-center justify-center">
+        <img id="lightbox-img" src="" alt="Meetup photo HD preview" class="max-w-full max-h-[82vh] rounded-xl shadow-2xl object-contain bg-slate-900" />
       </div>
     </div>
 
