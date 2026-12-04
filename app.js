@@ -367,6 +367,33 @@ function getMeetingTypeBadge(meetingType) {
   return `<span class="text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-600 border border-slate-200 px-1.5 py-0.5 rounded">1-on-1</span>`;
 }
 
+function getGroupBatchKey(session) {
+  const member = allDisciples.find(d => d.id === session.discipleId);
+  const disciplerName = (session.disciplerName || member?.discipler || "Unassigned").trim();
+  return session.groupBatchId || `grp_${session.date}_${disciplerName}_${getSessionActivityLabel(session)}`;
+}
+
+// Resolves photos for both 1-on-1 and Group sessions (sharing across siblings in the same group batch)
+function getPhotosForSession(session) {
+  if (!session) return [];
+  if (Array.isArray(session.drivePhotos) && session.drivePhotos.length > 0) {
+    return session.drivePhotos;
+  }
+  if (session.meetingType === "group") {
+    const targetKey = getGroupBatchKey(session);
+    const siblingWithPhotos = allSessions.find(s =>
+      s.meetingType === "group" &&
+      getGroupBatchKey(s) === targetKey &&
+      Array.isArray(s.drivePhotos) &&
+      s.drivePhotos.length > 0
+    );
+    if (siblingWithPhotos) {
+      return siblingWithPhotos.drivePhotos;
+    }
+  }
+  return [];
+}
+
 // ============================================================
 // 1-ON-1 DISCIPLE NICKNAME AUTOCOMPLETE (SEARCH & SUGGEST)
 // ============================================================
@@ -820,6 +847,26 @@ document.getElementById("dash-meeting-form").addEventListener("submit", async (e
   }
 });
 
+document.getElementById("dash-recent-meetings-list").addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-dash-photo-session]");
+  if (!btn) return;
+  const session = allSessions.find(s => s.id === btn.dataset.dashPhotoSession);
+  if (!session) return;
+  const photos = getPhotosForSession(session);
+  if (photos.length === 0) return;
+
+  const photo = photos[0];
+  const captionPrefix = session.meetingType === "group"
+    ? `Group — ${session.disciplerName || "Discipler"}`
+    : formatDisplayName(allDisciples.find(d => d.id === session.discipleId)).primary;
+
+  openPhotoLightbox({
+    src: `https://drive.google.com/thumbnail?id=${photo.id}&sz=w2000`,
+    caption: `${captionPrefix} · ${getSessionActivityLabel(session)} (${formatReadableDate(session.date)})`,
+    driveUrl: photo.webViewLink || `https://drive.google.com/file/d/${photo.id}/view`
+  });
+});
+
 function renderDashboard() {
   const total = allDisciples.length;
   let activeCount = 0;
@@ -855,7 +902,47 @@ function renderDashboard() {
   document.getElementById("dash-stat-top-discipler").textContent = topLeaderEntry ? topLeaderEntry[0] : "—";
   document.getElementById("dash-stat-top-count").textContent = topLeaderEntry ? `${topLeaderEntry[1]} meetups led` : "0 meetups led";
 
-  const recent = [...allSessions]
+  // Combine group discipleship sessions into a single feed item under their discipler
+  const feedItems = [];
+  const groupedFeedMap = new Map();
+
+  allSessions.forEach(s => {
+    if (!s.date) return;
+    if (s.meetingType === "group") {
+      const member = allDisciples.find(d => d.id === s.discipleId);
+      const disciplerName = (s.disciplerName || member?.discipler || "Unassigned").trim();
+      const batchKey = getGroupBatchKey(s);
+
+      if (!groupedFeedMap.has(batchKey)) {
+        const groupItem = {
+          type: "group",
+          batchKey,
+          disciplerName,
+          date: s.date,
+          activity: getSessionActivityLabel(s),
+          sessions: [],
+          photos: []
+        };
+        groupedFeedMap.set(batchKey, groupItem);
+        feedItems.push(groupItem);
+      }
+
+      const entry = groupedFeedMap.get(batchKey);
+      entry.sessions.push(s);
+      if (entry.photos.length === 0) {
+        const foundPhotos = getPhotosForSession(s);
+        if (foundPhotos.length > 0) entry.photos = foundPhotos;
+      }
+    } else {
+      feedItems.push({
+        type: "one-on-one",
+        session: s,
+        date: s.date
+      });
+    }
+  });
+
+  const recent = feedItems
     .sort((a, b) => (b.date || "").localeCompare(a.date || ""))
     .slice(0, 8);
 
@@ -865,22 +952,55 @@ function renderDashboard() {
     return;
   }
 
-  recentEl.innerHTML = recent.map(s => {
+  recentEl.innerHTML = recent.map(item => {
+    if (item.type === "group") {
+      const attendeeNames = item.sessions
+        .map(s => formatDisplayName(allDisciples.find(d => d.id === s.discipleId)).primary)
+        .sort((a, b) => a.localeCompare(b));
+      const photoCount = item.photos.length;
+      const refSessionId = item.sessions[0]?.id || "";
+
+      return `
+        <div class="py-3.5 flex items-start justify-between gap-3 hover:bg-slate-50/70 px-2 rounded-lg transition-colors">
+          <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="font-bold text-sm text-slate-900">Discipler: ${item.disciplerName}</span>
+              ${getMeetingTypeBadge("group")}
+              <span class="text-[11px] bg-slate-100 text-slate-700 px-2 py-0.5 rounded font-medium">${attendeeNames.length} ${attendeeNames.length === 1 ? "disciple" : "disciples"}</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
+              <span class="text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200/80 px-2 py-0.5 rounded">${item.activity}</span>
+              ${photoCount > 0 ? `<button type="button" data-dash-photo-session="${refSessionId}" class="text-[10px] font-semibold bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 px-2 py-0.5 rounded transition cursor-pointer">${photoCount} photo${photoCount > 1 ? "s" : ""} · View</button>` : ""}
+            </div>
+            <div class="mt-2 flex flex-wrap items-center gap-1.5">
+              <span class="text-[11px] font-semibold text-slate-400 mr-0.5">Disciples:</span>
+              ${attendeeNames.map(name => `<span class="text-[11px] font-medium bg-slate-100 text-slate-700 px-2 py-0.5 rounded-md">${name}</span>`).join("")}
+            </div>
+          </div>
+          <div class="text-right shrink-0">
+            <span class="text-xs font-bold text-slate-700">${formatReadableDate(item.date)}</span>
+          </div>
+        </div>
+      `;
+    }
+
+    const s = item.session;
     const member = allDisciples.find(d => d.id === s.discipleId);
     const { primary } = formatDisplayName(member);
     const activityLabel = getSessionActivityLabel(s);
-    const hasPhotos = Array.isArray(s.drivePhotos) && s.drivePhotos.length > 0;
+    const photos = getPhotosForSession(s);
+
     return `
-      <div class="py-3 flex items-start justify-between gap-3 hover:bg-slate-50/70 px-2 rounded-lg transition-colors">
+      <div class="py-3.5 flex items-start justify-between gap-3 hover:bg-slate-50/70 px-2 rounded-lg transition-colors">
         <div>
           <div class="flex flex-wrap items-center gap-2">
             <span class="font-semibold text-sm text-slate-900">${primary}</span>
             ${getMeetingTypeBadge(s.meetingType)}
             <span class="text-[11px] bg-slate-100 text-slate-700 px-2 py-0.5 rounded font-medium">Discipler: ${member?.discipler || s.disciplerName || "—"}</span>
           </div>
-          <div class="flex flex-wrap items-center gap-1.5 mt-1">
+          <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
             <span class="text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200/80 px-2 py-0.5 rounded">${activityLabel}</span>
-            ${hasPhotos ? `<span class="text-[10px] font-semibold bg-sky-50 text-sky-700 border border-sky-200 px-1.5 py-0.5 rounded">${s.drivePhotos.length} photo${s.drivePhotos.length > 1 ? "s" : ""}</span>` : ""}
+            ${photos.length > 0 ? `<button type="button" data-dash-photo-session="${s.id}" class="text-[10px] font-semibold bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 px-2 py-0.5 rounded transition cursor-pointer">${photos.length} photo${photos.length > 1 ? "s" : ""} · View</button>` : ""}
           </div>
         </div>
         <div class="text-right shrink-0">
@@ -1528,7 +1648,7 @@ function downloadFile(content, filename, mimeType) {
 }
 
 // ============================================================
-// 3. MASTER LIST (CLEAN READ-ONLY + EDIT ALL MODAL CARD)
+// 3. MASTER LIST (CLEAN READ-ONLY + RIGHT-SIDE EDIT DRAWER)
 // ============================================================
 document.getElementById("ml-view-table").addEventListener("click", () => {
   masterListViewMode = "table";
@@ -1739,7 +1859,7 @@ function buildCalendarEvents() {
     if (s.meetingType === "group") {
       const member = allDisciples.find(d => d.id === s.discipleId);
       const disciplerName = (s.disciplerName || member?.discipler || "Unassigned").trim();
-      const batchKey = s.groupBatchId || `grp_${s.date}_${disciplerName}_${getSessionActivityLabel(s)}`;
+      const batchKey = getGroupBatchKey(s);
 
       if (!groupedBatches.has(batchKey)) {
         groupedBatches.set(batchKey, {
@@ -2175,15 +2295,14 @@ document.getElementById("event-modal-form").addEventListener("submit", async (e)
       const existingByDisciple = new Map(activeGroupSessionsForEdit.map(s => [s.discipleId, s]));
       const selectedSet = new Set(selectedIds);
 
-      selectedIds.forEach((discipleId, idx) => {
+      selectedIds.forEach((discipleId) => {
         const existing = existingByDisciple.get(discipleId);
-        const photosForDoc = idx === 0 ? finalDrivePhotos : [];
         if (existing) {
           batch.update(doc(db, "sessions", existing.id), {
             disciplerName,
             date,
             activity,
-            drivePhotos: photosForDoc
+            drivePhotos: finalDrivePhotos
           });
         } else {
           const ref = doc(collection(db, "sessions"));
@@ -2194,7 +2313,7 @@ document.getElementById("event-modal-form").addEventListener("submit", async (e)
             groupBatchId,
             date,
             activity,
-            drivePhotos: photosForDoc,
+            drivePhotos: finalDrivePhotos,
             createdAt: serverTimestamp()
           });
         }
@@ -2237,7 +2356,7 @@ document.getElementById("event-modal-form").addEventListener("submit", async (e)
       const batch = writeBatch(db);
       const newBatchId = `grp_${Date.now()}`;
 
-      selectedIds.forEach((discipleId, idx) => {
+      selectedIds.forEach((discipleId) => {
         const ref = doc(collection(db, "sessions"));
         batch.set(ref, {
           discipleId,
@@ -2246,7 +2365,7 @@ document.getElementById("event-modal-form").addEventListener("submit", async (e)
           groupBatchId: newBatchId,
           date,
           activity,
-          drivePhotos: idx === 0 ? finalDrivePhotos : [],
+          drivePhotos: finalDrivePhotos,
           createdAt: serverTimestamp()
         });
       });
@@ -2284,7 +2403,7 @@ deleteEventBtn.addEventListener("click", async () => {
 });
 
 // ============================================================
-// EDIT ALL MEMBER CARD MODAL
+// RIGHT-SIDE DRAWER: EDIT ALL MEMBER CARD & MEETING RECORDS
 // ============================================================
 const memberEditModal = document.getElementById("member-edit-modal");
 let activeEditMemberId = null;
@@ -2302,6 +2421,24 @@ document.getElementById("edit-log-calendar-btn").addEventListener("click", () =>
   }
 });
 
+document.getElementById("edit-sessions-list").addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-record-photo-session]");
+  if (!btn) return;
+  const sessionId = btn.dataset.recordPhotoSession;
+  const photoIdx = Number(btn.dataset.recordPhotoIndex);
+  const session = allSessions.find(s => s.id === sessionId);
+  if (!session) return;
+  const photos = getPhotosForSession(session);
+  const photo = photos[photoIdx];
+  if (!photo) return;
+
+  openPhotoLightbox({
+    src: `https://drive.google.com/thumbnail?id=${photo.id}&sz=w2000`,
+    caption: `${getSessionActivityLabel(session)} — ${formatReadableDate(session.date)}`,
+    driveUrl: photo.webViewLink || `https://drive.google.com/file/d/${photo.id}/view`
+  });
+});
+
 function openMemberEditModal(id) {
   const m = allDisciples.find(d => d.id === id);
   if (!m) return;
@@ -2311,7 +2448,9 @@ function openMemberEditModal(id) {
   const lastMeet = getEffectiveLastMeeting(m);
   const sinceInfo = getTimeSinceLastMeet(lastMeet);
   const { effectiveStatus, reason, badgeClass } = getComputedActivity(m);
+  const initials = `${(first[0] || "").toUpperCase()}${(last[0] || "").toUpperCase()}` || "M";
 
+  document.getElementById("edit-avatar-initials").textContent = initials;
   document.getElementById("edit-card-header-title").textContent = formatDisplayName(m).primary;
   document.getElementById("edit-member-id").value = m.id;
   document.getElementById("edit-firstName").value = first;
@@ -2324,24 +2463,61 @@ function openMemberEditModal(id) {
 
   const statusBadge = document.getElementById("edit-status-badge");
   statusBadge.textContent = effectiveStatus;
-  statusBadge.className = `px-2.5 py-0.5 rounded-full text-xs font-semibold ${badgeClass}`;
+  statusBadge.className = `px-3 py-1 rounded-full text-xs font-semibold ${badgeClass}`;
   document.getElementById("edit-status-reason").textContent = reason;
 
   const memberLogs = allSessions
     .filter(s => s.discipleId === id)
     .sort((a, b) => (b.date || "").localeCompare(a.date || ""));
 
+  document.getElementById("edit-sessions-count").textContent = `${memberLogs.length} ${memberLogs.length === 1 ? "record" : "records"}`;
+
   document.getElementById("edit-sessions-list").innerHTML = memberLogs.length
-    ? memberLogs.map(l => `
-      <div class="p-3 rounded-lg border border-slate-200 bg-slate-50/70 text-xs flex justify-between items-center gap-2">
-        <div class="flex items-center gap-1.5">
-          <span class="font-bold text-slate-900">${getSessionActivityLabel(l)}</span>
-          ${getMeetingTypeBadge(l.meetingType)}
+    ? memberLogs.map(l => {
+      const photos = getPhotosForSession(l);
+      const leader = l.disciplerName || m.discipler || "—";
+      const photosHtml = photos.length
+        ? `
+          <div class="mt-2.5 pt-2.5 border-t border-slate-200/70">
+            <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+              Meeting Photos (${photos.length})
+            </p>
+            <div class="grid ${photos.length === 1 ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-3"} gap-2">
+              ${photos.map((p, pIdx) => `
+                <button
+                  type="button"
+                  data-record-photo-session="${l.id}"
+                  data-record-photo-index="${pIdx}"
+                  class="group relative aspect-square rounded-lg overflow-hidden border border-slate-200 bg-slate-900 cursor-zoom-in focus:outline-none"
+                  title="Click to view in HD"
+                >
+                  <img
+                    src="https://drive.google.com/thumbnail?id=${p.id}&sz=w800"
+                    alt="${p.name || "Meeting photo"}"
+                    class="w-full h-full object-cover group-hover:scale-105 transition duration-200"
+                  />
+                </button>
+              `).join("")}
+            </div>
+          </div>
+        `
+        : "";
+
+      return `
+        <div class="p-3.5 rounded-xl border border-slate-200/90 bg-white shadow-2xs space-y-1">
+          <div class="flex justify-between items-start gap-2">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-xs font-bold text-slate-900">${getSessionActivityLabel(l)}</span>
+              ${getMeetingTypeBadge(l.meetingType)}
+              <span class="text-[11px] text-slate-500">· Discipler: <strong class="font-semibold text-slate-700">${leader}</strong></span>
+            </div>
+            <span class="text-xs text-slate-700 font-semibold shrink-0">${formatReadableDate(l.date)}</span>
+          </div>
+          ${photosHtml}
         </div>
-        <span class="text-slate-700 font-semibold shrink-0">${formatReadableDate(l.date)}</span>
-      </div>
-    `).join("")
-    : `<p class="text-xs text-slate-400 italic py-2">No meetings logged on the Calendar yet — status is No Data.</p>`;
+      `;
+    }).join("")
+    : `<p class="text-xs text-slate-400 italic py-4 text-center bg-slate-50 rounded-xl border border-dashed border-slate-200">No meetings logged on the Calendar yet — status is No Data.</p>`;
 
   memberEditModal.classList.remove("hidden");
 }
