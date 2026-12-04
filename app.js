@@ -244,6 +244,10 @@ let allDisciples = [];
 let allSessions = [];
 let activeTab = "dashboard";
 let analyticsPeriod = "monthly";
+let selectedMonthValue = toLocalIsoDate(new Date()).slice(0, 7);
+let selectedWeekStart = "";
+let selectedQuarterKey = "";
+let selectedYearValue = String(new Date().getFullYear());
 let masterListViewMode = "table";
 let trendChart = null;
 let donutChart = null;
@@ -503,6 +507,13 @@ function formatReadableDate(dateStr) {
   return new Date(y, m - 1, d).toLocaleDateString("en-US", {
     month: "long", day: "numeric", year: "numeric"
   });
+}
+
+function toLocalIsoDate(dateObj) {
+  const y = dateObj.getFullYear();
+  const m = String(dateObj.getMonth() + 1).padStart(2, "0");
+  const d = String(dateObj.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
 }
 
 function getSessionActivityLabel(session) {
@@ -1317,38 +1328,415 @@ function renderDashboard() {
 }
 
 // ============================================================
-// 2. ANALYTICS VIEW & EXECUTIVE PDF/CSV/JSON DOWNLOADS
+// 2. ANALYTICS VIEW (ALL / WEEK / MONTH / QUARTER / YEARLY + OVERVIEW)
 // ============================================================
+const weekSelectEl = document.getElementById("analytics-week-select");
+const monthInputEl = document.getElementById("analytics-month-input");
+const quarterSelectEl = document.getElementById("analytics-quarter-select");
+const yearSelectEl = document.getElementById("analytics-year-select");
+
+function getMondayOfDate(dateObj) {
+  const d = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
+  const day = d.getDay();
+  const diff = day === 0 ? -6 : 1 - day;
+  d.setDate(d.getDate() + diff);
+  return d;
+}
+
+function populatePeriodPickers() {
+  const now = new Date();
+  const currentMonday = getMondayOfDate(now);
+
+  const weekOptions = [];
+  for (let i = 0; i < 16; i++) {
+    const start = new Date(currentMonday);
+    start.setDate(currentMonday.getDate() - i * 7);
+    const end = new Date(start);
+    end.setDate(start.getDate() + 6);
+    const startStr = toLocalIsoDate(start);
+    const endStr = toLocalIsoDate(end);
+    const label = `${start.toLocaleDateString("en-US", { month: "short", day: "numeric" })} – ${end.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}${i === 0 ? " (This Week)" : ""}`;
+    weekOptions.push({ value: startStr, endStr, label });
+  }
+  if (!selectedWeekStart && weekOptions.length) selectedWeekStart = weekOptions[0].value;
+  if (weekSelectEl) {
+    weekSelectEl.innerHTML = weekOptions.map(w => `<option value="${w.value}">${escapeHtml(w.label)}</option>`).join("");
+    weekSelectEl.value = selectedWeekStart;
+  }
+
+  if (monthInputEl) {
+    monthInputEl.value = selectedMonthValue;
+  }
+
+  const curQ = Math.floor(now.getMonth() / 3);
+  const qOptions = [];
+  for (let i = 0; i < 8; i++) {
+    const totalQ = now.getFullYear() * 4 + curQ - i;
+    const year = Math.floor(totalQ / 4);
+    const qIdx = ((totalQ % 4) + 4) % 4;
+    const startMonth = qIdx * 3;
+    const startStr = toLocalIsoDate(new Date(year, startMonth, 1));
+    const endStr = toLocalIsoDate(new Date(year, startMonth + 3, 0));
+    const key = `${year}-Q${qIdx + 1}`;
+    qOptions.push({ key, startStr, endStr, label: `Q${qIdx + 1} ${year}${i === 0 ? " (Current)" : ""}` });
+  }
+  if (!selectedQuarterKey && qOptions.length) selectedQuarterKey = qOptions[0].key;
+  if (quarterSelectEl) {
+    quarterSelectEl.innerHTML = qOptions.map(q => `<option value="${q.key}">${escapeHtml(q.label)}</option>`).join("");
+    quarterSelectEl.value = selectedQuarterKey;
+  }
+
+  const yearsSet = new Set();
+  for (let i = 0; i < 5; i++) yearsSet.add(String(now.getFullYear() - i));
+  allSessions.forEach(s => {
+    const y = (s.date || "").slice(0, 4);
+    if (/^\d{4}$/.test(y)) yearsSet.add(y);
+  });
+  const sortedYears = Array.from(yearsSet).sort((a, b) => b.localeCompare(a));
+  if (!sortedYears.includes(selectedYearValue) && sortedYears.length) {
+    selectedYearValue = sortedYears[0];
+  }
+  if (yearSelectEl) {
+    yearSelectEl.innerHTML = sortedYears.map(y => `<option value="${y}">${y}</option>`).join("");
+    yearSelectEl.value = selectedYearValue;
+  }
+}
+
+function updatePeriodPickerVisibility() {
+  if (weekSelectEl) weekSelectEl.classList.toggle("hidden", analyticsPeriod !== "weekly");
+  if (monthInputEl) monthInputEl.classList.toggle("hidden", analyticsPeriod !== "monthly");
+  if (quarterSelectEl) quarterSelectEl.classList.toggle("hidden", analyticsPeriod !== "quarterly");
+  if (yearSelectEl) yearSelectEl.classList.toggle("hidden", analyticsPeriod !== "yearly");
+}
+
 document.querySelectorAll(".period-btn").forEach(btn => {
   btn.addEventListener("click", () => {
     analyticsPeriod = btn.dataset.period;
     document.querySelectorAll(".period-btn").forEach(b => {
       b.className = b.dataset.period === analyticsPeriod
-        ? "period-btn px-3 py-1.5 rounded-md text-xs font-semibold bg-white text-slate-900 shadow-2xs transition cursor-pointer"
-        : "period-btn px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 transition cursor-pointer";
+        ? "period-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-2xs transition cursor-pointer"
+        : "period-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition cursor-pointer";
     });
+    updatePeriodPickerVisibility();
     renderAnalytics();
   });
 });
 
-function toLocalIsoDate(dateObj) {
-  const y = dateObj.getFullYear();
-  const m = String(dateObj.getMonth() + 1).padStart(2, "0");
-  const d = String(dateObj.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
+if (weekSelectEl) {
+  weekSelectEl.addEventListener("change", () => {
+    selectedWeekStart = weekSelectEl.value;
+    renderAnalytics();
+  });
+}
+if (monthInputEl) {
+  monthInputEl.addEventListener("change", () => {
+    if (monthInputEl.value) {
+      selectedMonthValue = monthInputEl.value;
+      renderAnalytics();
+    }
+  });
+}
+if (quarterSelectEl) {
+  quarterSelectEl.addEventListener("change", () => {
+    selectedQuarterKey = quarterSelectEl.value;
+    renderAnalytics();
+  });
+}
+if (yearSelectEl) {
+  yearSelectEl.addEventListener("change", () => {
+    selectedYearValue = yearSelectEl.value;
+    renderAnalytics();
+  });
 }
 
-function getPeriodCutoffDate(period) {
-  const now = new Date();
-  const d = new Date(now);
-  switch (period) {
-    case "weekly": d.setDate(now.getDate() - 7); return { cutoff: toLocalIsoDate(d), label: "Last 7 Days" };
-    case "monthly": d.setMonth(now.getMonth() - 1); return { cutoff: toLocalIsoDate(d), label: "Last 30 Days" };
-    case "quarterly": d.setMonth(now.getMonth() - 3); return { cutoff: toLocalIsoDate(d), label: "Last 3 Months (Quarter)" };
-    case "halfYear": d.setMonth(now.getMonth() - 6); return { cutoff: toLocalIsoDate(d), label: "Last 6 Months (Half Year)" };
-    case "yearly":
-    default: d.setFullYear(now.getFullYear() - 1); return { cutoff: toLocalIsoDate(d), label: "Last 12 Months (Yearly)" };
+function getSelectedRangeAndMeetings() {
+  populatePeriodPickers();
+
+  if (analyticsPeriod === "all") {
+    const meetings = allSessions.filter(s => Boolean(s.date));
+    return {
+      startStr: "",
+      endStr: "",
+      label: "All Time",
+      daysInRange: Math.max(1, new Set(meetings.map(s => s.date)).size || 30),
+      periodMeetings: meetings
+    };
   }
+
+  if (analyticsPeriod === "weekly") {
+    const startStr = selectedWeekStart || toLocalIsoDate(getMondayOfDate(new Date()));
+    const [y, m, d] = startStr.split("-").map(Number);
+    const endDate = new Date(y, m - 1, d + 6);
+    const endStr = toLocalIsoDate(endDate);
+    const meetings = allSessions.filter(s => s.date && s.date >= startStr && s.date <= endStr);
+    const label = `${new Date(y, m - 1, d).toLocaleDateString("en-US", { month: "short", day: "numeric" })} – ${endDate.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`;
+    return { startStr, endStr, label, daysInRange: 7, periodMeetings: meetings };
+  }
+
+  if (analyticsPeriod === "monthly") {
+    const ym = selectedMonthValue || toLocalIsoDate(new Date()).slice(0, 7);
+    const [yStr, mStr] = ym.split("-");
+    const y = Number(yStr) || new Date().getFullYear();
+    const m = Number(mStr) || (new Date().getMonth() + 1);
+    const startStr = `${y}-${String(m).padStart(2, "0")}-01`;
+    const daysInMonth = new Date(y, m, 0).getDate();
+    const endStr = `${y}-${String(m).padStart(2, "0")}-${String(daysInMonth).padStart(2, "0")}`;
+    const meetings = allSessions.filter(s => s.date && s.date >= startStr && s.date <= endStr);
+    const label = new Date(y, m - 1, 1).toLocaleDateString("en-US", { month: "long", year: "numeric" });
+    return { startStr, endStr, label, daysInRange: daysInMonth, periodMeetings: meetings };
+  }
+
+  if (analyticsPeriod === "quarterly") {
+    const [yPart, qPart] = (selectedQuarterKey || `${new Date().getFullYear()}-Q${Math.floor(new Date().getMonth() / 3) + 1}`).split("-Q");
+    const y = Number(yPart) || new Date().getFullYear();
+    const qIdx = Math.max(0, Math.min(3, (Number(qPart) || 1) - 1));
+    const startMonth = qIdx * 3;
+    const startDate = new Date(y, startMonth, 1);
+    const endDate = new Date(y, startMonth + 3, 0);
+    const startStr = toLocalIsoDate(startDate);
+    const endStr = toLocalIsoDate(endDate);
+    const daysInRange = Math.max(1, Math.round((endDate - startDate) / (1000 * 60 * 60 * 24)) + 1);
+    const meetings = allSessions.filter(s => s.date && s.date >= startStr && s.date <= endStr);
+    return { startStr, endStr, label: `Q${qIdx + 1} ${y}`, daysInRange, periodMeetings: meetings };
+  }
+
+  const y = Number(selectedYearValue) || new Date().getFullYear();
+  const startStr = `${y}-01-01`;
+  const endStr = `${y}-12-31`;
+  const isLeap = (y % 4 === 0 && y % 100 !== 0) || (y % 400 === 0);
+  const meetings = allSessions.filter(s => s.date && s.date >= startStr && s.date <= endStr);
+  return { startStr, endStr, label: `Year ${y}`, daysInRange: isLeap ? 366 : 365, periodMeetings: meetings };
+}
+
+function resolveLeaderForSession(session) {
+  const member = allDisciples.find(d => d.id === session.discipleId);
+  return (session.mentor || member?.discipler || session.disciplerName || "Unassigned").trim();
+}
+
+function getAnalyticsSnapshot() {
+  const { startStr, endStr, label, daysInRange, periodMeetings } = getSelectedRangeAndMeetings();
+
+  const disciplerMap = new Map();
+  periodMeetings.forEach(s => {
+    const leaderName = resolveLeaderForSession(s);
+    const matchedMember = allDisciples.find(d => {
+      const { first, last, nick } = getParsedNames(d);
+      const full = `${first} ${last}`.trim().toLowerCase();
+      const labelNickFull = (nick ? `${nick} (${full})` : full).toLowerCase();
+      const target = leaderName.toLowerCase();
+      return full === target || labelNickFull === target || (nick || "").toLowerCase() === target;
+    });
+
+    const key = matchedMember ? `member:${matchedMember.id}` : `name:${leaderName.toLowerCase()}`;
+    const current = disciplerMap.get(key) || {
+      key,
+      name: matchedMember ? formatDisplayName(matchedMember).primary : leaderName,
+      lookupName: leaderName,
+      memberId: matchedMember?.id || null,
+      count: 0
+    };
+    current.count += 1;
+    disciplerMap.set(key, current);
+  });
+
+  const rankedDisciplers = Array.from(disciplerMap.values()).sort((a, b) => b.count - a.count);
+  const topDisciplers = rankedDisciplers.slice(0, 10);
+  const honorableDisciplers = rankedDisciplers.slice(10, 13);
+
+  const discipleMap = new Map();
+  periodMeetings.forEach(s => {
+    if (!s.discipleId) return;
+    const m = allDisciples.find(d => d.id === s.discipleId);
+    const current = discipleMap.get(s.discipleId) || {
+      key: `member:${s.discipleId}`,
+      name: formatDisplayName(m).primary,
+      lookupName: formatDisplayName(m).primary,
+      discipler: m?.discipler || "—",
+      memberId: s.discipleId,
+      count: 0
+    };
+    current.count += 1;
+    discipleMap.set(s.discipleId, current);
+  });
+
+  const rankedDisciples = Array.from(discipleMap.values()).sort((a, b) => b.count - a.count);
+  const topDisciples = rankedDisciples.slice(0, 10);
+  const honorableDisciples = rankedDisciples.slice(10, 13);
+
+  return {
+    period: analyticsPeriod,
+    startStr,
+    endStr,
+    label,
+    daysInRange,
+    periodSessions: periodMeetings,
+    periodMeetings,
+    topDisciplers,
+    honorableDisciplers,
+    topDisciples,
+    honorableDisciples
+  };
+}
+
+function getRankBadgeStyle(rankIndex) {
+  if (rankIndex === 0) {
+    return {
+      rowClass: "bg-amber-50/80 hover:bg-amber-100/70",
+      badgeClass: "bg-amber-400 text-slate-950 ring-2 ring-amber-200",
+      pillClass: "bg-amber-100 text-amber-900 border border-amber-300"
+    };
+  }
+  if (rankIndex === 1) {
+    return {
+      rowClass: "bg-slate-50/90 hover:bg-slate-100/80",
+      badgeClass: "bg-slate-400 text-white ring-2 ring-slate-200",
+      pillClass: "bg-slate-200/80 text-slate-800 border border-slate-300"
+    };
+  }
+  if (rankIndex === 2) {
+    return {
+      rowClass: "bg-orange-50/50 hover:bg-orange-100/60",
+      badgeClass: "bg-orange-600 text-white ring-2 ring-orange-200",
+      pillClass: "bg-orange-100 text-orange-900 border border-orange-300"
+    };
+  }
+  return {
+    rowClass: "hover:bg-slate-50",
+    badgeClass: "bg-slate-100 text-slate-700",
+    pillClass: "bg-slate-100 text-slate-800"
+  };
+}
+
+function renderLeaderListHTML(items, startRankIndex, roleKind) {
+  return items.map((item, idx) => {
+    const absIdx = startRankIndex + idx;
+    const style = getRankBadgeStyle(absIdx);
+    const subLine = roleKind === "disciple" && item.discipler
+      ? `<p class="text-[11px] text-slate-400">Discipler: ${escapeHtml(item.discipler)}</p>`
+      : "";
+
+    return `
+      <button
+        type="button"
+        data-overview-kind="${roleKind}"
+        data-overview-member-id="${escapeHtml(item.memberId || "")}"
+        data-overview-name="${escapeHtml(item.lookupName || item.name)}"
+        class="w-full text-left px-5 py-2.5 flex items-center justify-between gap-3 text-sm transition-colors cursor-pointer ${style.rowClass}"
+      >
+        <div class="flex items-center gap-3 min-w-0">
+          <span class="w-6 h-6 rounded-full ${style.badgeClass} font-bold text-xs flex items-center justify-center shrink-0">${absIdx + 1}</span>
+          <div class="min-w-0">
+            <p class="font-semibold text-slate-800 truncate">${escapeHtml(item.name)}</p>
+            ${subLine}
+          </div>
+        </div>
+        <span class="text-xs font-bold ${style.pillClass} px-2.5 py-0.5 rounded-full shrink-0">${item.count} ${item.count === 1 ? "meeting" : "meetings"}</span>
+      </button>
+    `;
+  }).join("");
+}
+
+function renderAnalytics() {
+  updatePeriodPickerVisibility();
+  const {
+    label,
+    daysInRange,
+    periodMeetings,
+    topDisciplers,
+    honorableDisciplers,
+    topDisciples,
+    honorableDisciples
+  } = getAnalyticsSnapshot();
+
+  const totalDisciples = allDisciples.length;
+  const activeCount = allDisciples.filter(d => getComputedActivity(d).effectiveStatus === "Active").length;
+  const activeRate = totalDisciples ? Math.round((activeCount / totalDisciples) * 100) : 0;
+  const uniqueReached = new Set(periodMeetings.map(s => s.discipleId).filter(Boolean)).size;
+
+  const totalDiscEl = document.getElementById("ana-total-disciples");
+  if (totalDiscEl) totalDiscEl.textContent = totalDisciples;
+  const totalDiscSubEl = document.getElementById("ana-total-disciples-sub");
+  if (totalDiscSubEl) totalDiscSubEl.textContent = `${uniqueReached} reached in period`;
+
+  document.getElementById("ana-period-count").textContent = periodMeetings.length;
+  document.getElementById("ana-period-label").textContent = label;
+
+  document.getElementById("ana-active-rate").textContent = `${activeRate}%`;
+  document.getElementById("ana-active-sub").textContent = `${activeCount} of ${totalDisciples} members Active`;
+
+  const avgEl = document.getElementById("ana-average-value");
+  const avgSubEl = document.getElementById("ana-average-sub");
+  if (avgEl && avgSubEl) {
+    let avgDisplay = "0.0";
+    let avgSub = "";
+    if (analyticsPeriod === "weekly") {
+      avgDisplay = (periodMeetings.length / 7).toFixed(1);
+      avgSub = "Meetings per day (7d)";
+    } else if (analyticsPeriod === "monthly") {
+      const weeks = Math.max(1, daysInRange / 7);
+      avgDisplay = (periodMeetings.length / weeks).toFixed(1);
+      avgSub = "Meetings per week";
+    } else if (analyticsPeriod === "quarterly") {
+      avgDisplay = (periodMeetings.length / 3).toFixed(1);
+      avgSub = "Meetings per month (3m)";
+    } else if (analyticsPeriod === "yearly") {
+      avgDisplay = (periodMeetings.length / 12).toFixed(1);
+      avgSub = "Meetings per month (12m)";
+    } else {
+      const activeMonths = Math.max(1, new Set(periodMeetings.map(s => (s.date || "").slice(0, 7)).filter(Boolean)).size);
+      avgDisplay = (periodMeetings.length / activeMonths).toFixed(1);
+      avgSub = `Across ${activeMonths} active mo`;
+    }
+    avgEl.textContent = avgDisplay;
+    avgSubEl.textContent = avgSub;
+  }
+
+  const ratioEl = document.getElementById("ana-ratio-value");
+  const ratioSubEl = document.getElementById("ana-ratio-sub");
+  if (ratioEl && ratioSubEl) {
+    const disciplerRoleCount = allDisciples.filter(d => {
+      const inv = (d.involvement || "").toLowerCase();
+      return inv === "discipler" || inv === "disciple making disciple";
+    }).length;
+    const distinctLeadersInPeriod = new Set(periodMeetings.map(s => resolveLeaderForSession(s)).filter(n => n && n !== "Unassigned")).size;
+    const ratioLeaderBase = disciplerRoleCount > 0 ? disciplerRoleCount : Math.max(1, distinctLeadersInPeriod);
+    const discipleToLeaderRatio = totalDisciples > 0 ? (totalDisciples / ratioLeaderBase).toFixed(1) : "0.0";
+
+    ratioEl.textContent = `1 : ${discipleToLeaderRatio}`;
+    ratioSubEl.textContent = `${disciplerRoleCount} leaders · ${uniqueReached}/${totalDisciples} met`;
+  }
+
+  const topDiscListEl = document.getElementById("top-disciplers-list");
+  const honDiscWrapEl = document.getElementById("honorable-disciplers-wrap");
+  const honDiscListEl = document.getElementById("honorable-disciplers-list");
+
+  topDiscListEl.innerHTML = topDisciplers.length
+    ? renderLeaderListHTML(topDisciplers, 0, "discipler")
+    : `<p class="text-xs text-slate-400 p-6 text-center">No meetings logged in this timeframe.</p>`;
+
+  if (honorableDisciplers.length > 0 && honDiscWrapEl && honDiscListEl) {
+    honDiscWrapEl.classList.remove("hidden");
+    honDiscListEl.innerHTML = renderLeaderListHTML(honorableDisciplers, 10, "discipler");
+  } else if (honDiscWrapEl) {
+    honDiscWrapEl.classList.add("hidden");
+  }
+
+  const topDisListEl = document.getElementById("top-disciples-list");
+  const honDisWrapEl = document.getElementById("honorable-disciples-wrap");
+  const honDisListEl = document.getElementById("honorable-disciples-list");
+
+  topDisListEl.innerHTML = topDisciples.length
+    ? renderLeaderListHTML(topDisciples, 0, "disciple")
+    : `<p class="text-xs text-slate-400 p-6 text-center">No meetings logged in this timeframe.</p>`;
+
+  if (honorableDisciples.length > 0 && honDisWrapEl && honDisListEl) {
+    honDisWrapEl.classList.remove("hidden");
+    honDisListEl.innerHTML = renderLeaderListHTML(honorableDisciples, 10, "disciple");
+  } else if (honDisWrapEl) {
+    honDisWrapEl.classList.add("hidden");
+  }
+
+  renderCharts();
 }
 
 function buildHistoricalBuckets(period) {
@@ -1357,168 +1745,197 @@ function buildHistoricalBuckets(period) {
   const buckets = [];
 
   if (period === "weekly") {
-    for (let i = 7; i >= 0; i--) {
-      const end = new Date(today);
-      end.setDate(today.getDate() - i * 7);
-      const start = new Date(end);
-      start.setDate(end.getDate() - 6);
+    const anchorMonday = selectedWeekStart
+      ? (() => {
+          const [y, m, d] = selectedWeekStart.split("-").map(Number);
+          return new Date(y, m - 1, d);
+        })()
+      : getMondayOfDate(today);
 
+    for (let i = 7; i >= 0; i--) {
+      const start = new Date(anchorMonday);
+      start.setDate(anchorMonday.getDate() - i * 7);
+      const end = new Date(start);
+      end.setDate(start.getDate() + 6);
       const startStr = toLocalIsoDate(start);
       const endStr = toLocalIsoDate(end);
       const count = allSessions.filter(s => s.date && s.date >= startStr && s.date <= endStr).length;
       const shortLabel = start.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-
-      buckets.push({ label: i === 0 ? `${shortLabel} (Now)` : shortLabel, count, isSelected: i === 0 });
+      buckets.push({ label: shortLabel, count, isSelected: startStr === selectedWeekStart });
     }
     return {
-      title: "Weekly Discipleship History (Last 8 Weeks)",
-      subtitle: "Comparing previous 7-day periods — current window highlighted in gold",
+      title: "Weekly Discipleship History (8 Weeks Around Selection)",
+      subtitle: "Comparing weekly totals — selected week highlighted in gold",
       buckets
     };
   }
 
-  if (period === "monthly") {
+  if (period === "monthly" || period === "all") {
+    const [selYStr, selMStr] = (selectedMonthValue || toLocalIsoDate(today).slice(0, 7)).split("-");
+    const anchorDate = new Date(Number(selYStr) || today.getFullYear(), (Number(selMStr) || (today.getMonth() + 1)) - 1, 1);
+
     for (let i = 11; i >= 0; i--) {
-      const d = new Date(today.getFullYear(), today.getMonth() - i, 1);
+      const d = new Date(anchorDate.getFullYear(), anchorDate.getMonth() - i, 1);
       const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
       const count = allSessions.filter(s => (s.date || "").startsWith(ym)).length;
       const monthName = d.toLocaleDateString("en-US", { month: "short", year: "2-digit" });
-      buckets.push({ label: monthName, count, isSelected: i === 0 });
+      buckets.push({ label: monthName, count, isSelected: period !== "all" && ym === selectedMonthValue });
     }
     return {
-      title: "Monthly Discipleship History (Last 12 Months)",
-      subtitle: "Comparing previous months — current month highlighted in gold",
+      title: period === "all" ? "Monthly Discipleship History (Last 12 Months)" : "Monthly Discipleship History (12-Month Window)",
+      subtitle: period === "all" ? "All-time KPIs active above" : "Comparing previous months — selected month highlighted in gold",
       buckets
     };
   }
 
   if (period === "quarterly") {
-    const curQ = Math.floor(today.getMonth() / 3);
+    const [yPart, qPart] = (selectedQuarterKey || `${today.getFullYear()}-Q${Math.floor(today.getMonth() / 3) + 1}`).split("-Q");
+    const anchorYear = Number(yPart) || today.getFullYear();
+    const anchorQ = Math.max(0, Math.min(3, (Number(qPart) || 1) - 1));
+    const anchorTotalQ = anchorYear * 4 + anchorQ;
+
     for (let i = 7; i >= 0; i--) {
-      const totalQ = today.getFullYear() * 4 + curQ - i;
+      const totalQ = anchorTotalQ - i;
       const year = Math.floor(totalQ / 4);
       const qIdx = ((totalQ % 4) + 4) % 4;
       const startMonth = qIdx * 3;
       const startStr = toLocalIsoDate(new Date(year, startMonth, 1));
       const endStr = toLocalIsoDate(new Date(year, startMonth + 3, 0));
       const count = allSessions.filter(s => s.date && s.date >= startStr && s.date <= endStr).length;
-      buckets.push({ label: `Q${qIdx + 1} ${year}`, count, isSelected: i === 0 });
+      const key = `${year}-Q${qIdx + 1}`;
+      buckets.push({ label: `Q${qIdx + 1} ${year}`, count, isSelected: key === selectedQuarterKey });
     }
     return {
-      title: "Quarterly Discipleship History (Last 8 Quarters)",
-      subtitle: "Comparing previous quarters — current quarter highlighted in gold",
+      title: "Quarterly Discipleship History (8 Quarters)",
+      subtitle: "Comparing previous quarters — selected quarter highlighted in gold",
       buckets
     };
   }
 
-  if (period === "halfYear") {
-    const curH = today.getMonth() < 6 ? 0 : 1;
-    for (let i = 5; i >= 0; i--) {
-      const totalH = today.getFullYear() * 2 + curH - i;
-      const year = Math.floor(totalH / 2);
-      const hIdx = ((totalH % 2) + 2) % 2;
-      const startMonth = hIdx * 6;
-      const startStr = toLocalIsoDate(new Date(year, startMonth, 1));
-      const endStr = toLocalIsoDate(new Date(year, startMonth + 6, 0));
-      const count = allSessions.filter(s => s.date && s.date >= startStr && s.date <= endStr).length;
-      buckets.push({ label: `H${hIdx + 1} ${year}`, count, isSelected: i === 0 });
-    }
-    return {
-      title: "Half-Year Discipleship History (Last 3 Years)",
-      subtitle: "Comparing previous 6-month halves — current half-year highlighted in gold",
-      buckets
-    };
-  }
-
-  const curYear = today.getFullYear();
+  const anchorYear = Number(selectedYearValue) || today.getFullYear();
   for (let i = 4; i >= 0; i--) {
-    const year = curYear - i;
-    const prefix = `${year}-`;
-    const count = allSessions.filter(s => (s.date || "").startsWith(prefix)).length;
-    buckets.push({ label: String(year), count, isSelected: i === 0 });
+    const year = anchorYear - i;
+    const count = allSessions.filter(s => (s.date || "").startsWith(`${year}-`)).length;
+    buckets.push({ label: String(year), count, isSelected: String(year) === String(anchorYear) });
   }
   return {
-    title: "Yearly Discipleship History (Last 5 Years)",
-    subtitle: "Comparing previous years — current year highlighted in gold",
+    title: "Yearly Discipleship History (5-Year Window)",
+    subtitle: "Comparing previous years — selected year highlighted in gold",
     buckets
   };
 }
 
-function getAnalyticsSnapshot() {
-  const { cutoff, label } = getPeriodCutoffDate(analyticsPeriod);
-  const periodMeetings = allSessions.filter(s => (s.date || "") >= cutoff);
+// ============================================================
+// OVERVIEW MODAL FOR CLICKED TOP 10 / HONORABLE MENTION PERSON
+// ============================================================
+const personOverviewModal = document.getElementById("person-overview-modal");
+const closePersonOverviewBtn = document.getElementById("close-person-overview-btn");
 
-  const disciplerMap = {};
-  periodMeetings.forEach(s => {
-    const m = allDisciples.find(d => d.id === s.discipleId);
-    const leader = s.mentor || m?.discipler || s.disciplerName || "Unassigned";
-    disciplerMap[leader] = (disciplerMap[leader] || 0) + 1;
-  });
-  const topDisciplers = Object.entries(disciplerMap)
-    .map(([name, count]) => ({ name, count }))
-    .sort((a, b) => b.count - a.count)
-    .slice(0, 10);
+function openPersonOverview({ kind, memberId, lookupName }) {
+  if (!personOverviewModal) return;
 
-  const discipleMap = {};
-  periodMeetings.forEach(s => {
-    if (s.discipleId) {
-      discipleMap[s.discipleId] = (discipleMap[s.discipleId] || 0) + 1;
-    }
-  });
-  const topDisciples = Object.entries(discipleMap)
-    .map(([id, count]) => {
-      const m = allDisciples.find(d => d.id === id);
-      return { name: formatDisplayName(m).primary, discipler: m?.discipler || "—", count };
-    })
-    .sort((a, b) => b.count - a.count)
-    .slice(0, 10);
+  const { startStr, endStr, label, periodMeetings } = getSelectedRangeAndMeetings();
+  const matchedMember = memberId
+    ? allDisciples.find(d => d.id === memberId)
+    : allDisciples.find(d => {
+        const { first, last, nick } = getParsedNames(d);
+        const full = `${first} ${last}`.trim().toLowerCase();
+        const nickFull = (nick ? `${nick} (${full})` : full).toLowerCase();
+        const q = (lookupName || "").toLowerCase();
+        return full === q || nickFull === q || (nick || "").toLowerCase() === q;
+      });
 
-  return { cutoff, label, periodSessions: periodMeetings, periodMeetings, topDisciplers, topDisciples };
-}
+  const displayName = matchedMember
+    ? formatDisplayName(matchedMember).primary
+    : (lookupName || "Member");
 
-function renderAnalytics() {
-  const { label, periodMeetings, topDisciplers, topDisciples } = getAnalyticsSnapshot();
+  const inPeriodSessions = kind === "discipler"
+    ? periodMeetings.filter(s => resolveLeaderForSession(s).toLowerCase() === (lookupName || displayName).toLowerCase())
+    : periodMeetings.filter(s => s.discipleId === matchedMember?.id);
 
-  document.getElementById("ana-period-count").textContent = periodMeetings.length;
-  document.getElementById("ana-period-label").textContent = label;
+  const allTimeSessions = kind === "discipler"
+    ? allSessions.filter(s => resolveLeaderForSession(s).toLowerCase() === (lookupName || displayName).toLowerCase())
+    : (matchedMember ? getDiscipleMeetings(matchedMember.id) : []);
 
-  const activeCount = allDisciples.filter(d => getComputedActivity(d).effectiveStatus === "Active").length;
-  const rate = allDisciples.length ? Math.round((activeCount / allDisciples.length) * 100) : 0;
-  document.getElementById("ana-active-rate").textContent = `${rate}%`;
-  document.getElementById("ana-active-sub").textContent = `${activeCount} of ${allDisciples.length} members Active`;
+  const sortedHistory = [...allTimeSessions].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
 
-  const uniqueReached = new Set(periodMeetings.map(s => s.discipleId)).size;
-  document.getElementById("ana-unique-disciples").textContent = uniqueReached;
+  document.getElementById("overview-person-name").textContent = displayName;
+  document.getElementById("overview-person-badge").textContent = matchedMember?.involvement || (kind === "discipler" ? "Discipler / Mentor" : "Disciple");
+  document.getElementById("overview-person-meta").textContent = matchedMember?.discipler
+    ? `Assigned Discipler: ${matchedMember.discipler} · Timeframe: ${label}`
+    : `Timeframe: ${label}`;
 
-  document.getElementById("top-disciplers-list").innerHTML = topDisciplers.length
-    ? topDisciplers.map((item, idx) => `
-      <div class="px-5 py-2.5 flex items-center justify-between text-sm hover:bg-slate-50 transition-colors">
-        <div class="flex items-center gap-3">
-          <span class="w-6 h-6 rounded-full ${idx === 0 ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-700'} font-bold text-xs flex items-center justify-center">${idx + 1}</span>
-          <span class="font-semibold text-slate-800">${escapeHtml(item.name)}</span>
-        </div>
-        <span class="text-xs font-bold bg-slate-100 text-slate-800 px-2.5 py-0.5 rounded-full">${item.count} ${item.count === 1 ? "meeting" : "meetings"}</span>
-      </div>
-    `).join("")
-    : `<p class="text-xs text-slate-400 p-6 text-center">No meetings logged in this timeframe.</p>`;
+  document.getElementById("overview-period-meetings").textContent = inPeriodSessions.length;
+  document.getElementById("overview-alltime-meetings").textContent = allTimeSessions.length;
 
-  document.getElementById("top-disciples-list").innerHTML = topDisciples.length
-    ? topDisciples.map((item, idx) => `
-      <div class="px-5 py-2.5 flex items-center justify-between text-sm hover:bg-slate-50 transition-colors">
-        <div class="flex items-center gap-3">
-          <span class="w-6 h-6 rounded-full ${idx === 0 ? 'bg-amber-100 text-amber-800' : 'bg-emerald-50 text-emerald-700'} font-bold text-xs flex items-center justify-center">${idx + 1}</span>
-          <div>
-            <p class="font-semibold text-slate-800">${escapeHtml(item.name)}</p>
-            <p class="text-[11px] text-slate-400">Discipler: ${escapeHtml(item.discipler)}</p>
+  const statusInfo = matchedMember ? getComputedActivity(matchedMember) : { effectiveStatus: "Active" };
+  document.getElementById("overview-status-text").textContent = statusInfo.effectiveStatus;
+
+  const relBox = document.getElementById("overview-relations-box");
+  if (kind === "discipler") {
+    const assignedDisciples = allDisciples
+      .filter(d => (d.discipler || "").trim().toLowerCase() === (matchedMember?.discipler || lookupName || "").trim().toLowerCase() ||
+        (d.discipler || "").trim().toLowerCase() === displayName.toLowerCase())
+      .map(d => formatDisplayName(d).primary);
+    const metInPeriodNames = [...new Set(inPeriodSessions.map(s => formatDisplayName(allDisciples.find(d => d.id === s.discipleId)).primary))];
+    relBox.innerHTML = `
+      <p><strong>Assigned Disciples (${assignedDisciples.length}):</strong> ${assignedDisciples.length ? escapeHtml(assignedDisciples.join(", ")) : "None listed"}</p>
+      <p><strong>Met in ${escapeHtml(label)} (${metInPeriodNames.length}):</strong> ${metInPeriodNames.length ? escapeHtml(metInPeriodNames.join(", ")) : "None"}</p>
+    `;
+  } else {
+    const metLeaders = [...new Set(allTimeSessions.map(s => resolveLeaderForSession(s)).filter(Boolean))];
+    relBox.innerHTML = `
+      <p><strong>Assigned Discipler:</strong> ${escapeHtml(matchedMember?.discipler || "Unassigned")}</p>
+      <p><strong>Leaders Met With:</strong> ${metLeaders.length ? escapeHtml(metLeaders.join(", ")) : "—"}</p>
+    `;
+  }
+
+  const histEl = document.getElementById("overview-history-list");
+  histEl.innerHTML = sortedHistory.length
+    ? sortedHistory.map(s => {
+        const inRange = (!startStr && !endStr) || ((s.date || "") >= startStr && (s.date || "") <= endStr);
+        const counterpart = kind === "discipler"
+          ? formatDisplayName(allDisciples.find(d => d.id === s.discipleId)).primary
+          : resolveLeaderForSession(s);
+        return `
+          <div class="p-3 rounded-xl border ${inRange ? "border-amber-200 bg-amber-50/40" : "border-slate-200 bg-white"} flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-xs font-bold text-slate-900">${escapeHtml(getSessionActivityLabel(s))}</span>
+                ${getMeetingTypeBadge(s.meetingType)}
+                ${inRange ? `<span class="text-[10px] font-bold text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded">In Period</span>` : ""}
+              </div>
+              <p class="text-[11px] text-slate-500 mt-0.5">${kind === "discipler" ? "With" : "Led by"}: <strong class="text-slate-700">${escapeHtml(counterpart)}</strong></p>
+            </div>
+            <span class="text-xs font-semibold text-slate-700 shrink-0">${formatReadableDate(s.date)}</span>
           </div>
-        </div>
-        <span class="text-xs font-bold bg-emerald-50 text-emerald-700 px-2.5 py-0.5 rounded-full">${item.count} ${item.count === 1 ? "meeting" : "meetings"}</span>
-      </div>
-    `).join("")
-    : `<p class="text-xs text-slate-400 p-6 text-center">No meetings logged in this timeframe.</p>`;
+        `;
+      }).join("")
+    : `<p class="text-xs text-slate-400 text-center py-4">No meeting records found.</p>`;
 
-  renderCharts();
+  personOverviewModal.classList.remove("hidden");
 }
+
+function closePersonOverview() {
+  if (personOverviewModal) personOverviewModal.classList.add("hidden");
+}
+
+if (closePersonOverviewBtn) closePersonOverviewBtn.addEventListener("click", closePersonOverview);
+if (personOverviewModal) {
+  personOverviewModal.addEventListener("click", (e) => {
+    if (e.target === personOverviewModal) closePersonOverview();
+  });
+}
+
+document.getElementById("view-analytics").addEventListener("click", (e) => {
+  const rowBtn = e.target.closest("[data-overview-kind]");
+  if (!rowBtn) return;
+  openPersonOverview({
+    kind: rowBtn.dataset.overviewKind,
+    memberId: rowBtn.dataset.overviewMemberId,
+    lookupName: rowBtn.dataset.overviewName
+  });
+});
 
 function renderCharts() {
   const history = buildHistoricalBuckets(analyticsPeriod);
