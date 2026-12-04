@@ -404,6 +404,13 @@ function getNicknameOnlyName(d, fallback = "Unassigned") {
   return nick || first || d.fullName || fallback;
 }
 
+function getAtHandle(d) {
+  if (!d) return "@member";
+  const { first, last, nick } = getParsedNames(d);
+  const raw = (nick || first || last || "member").trim();
+  return `@${raw}`;
+}
+
 function getNicknameLabel(d) {
   if (!d) return "";
   const { first, last, nick } = getParsedNames(d);
@@ -2429,7 +2436,6 @@ function buildSectionRowsByType(meetings, targetType) {
     });
   }
 
-  // Group Discipleship or Mentoring: group by batch/date/leader so each meeting appears once with all attendees
   const batchMap = new Map();
   filtered.forEach(s => {
     const leaderRaw = resolveLeaderForSession(s);
@@ -2477,7 +2483,6 @@ document.getElementById("export-analytics-pdf").addEventListener("click", () => 
     year: "numeric", month: "long", day: "numeric"
   });
 
-  // 1. [Header]
   docPdf.setFillColor(15, 23, 42);
   docPdf.rect(0, 0, pageWidth, 36, "F");
   docPdf.setFillColor(245, 184, 26);
@@ -2501,7 +2506,6 @@ document.getElementById("export-analytics-pdf").addEventListener("click", () => 
   docPdf.setTextColor(203, 213, 225);
   docPdf.text(`Generated on ${generatedDate}`, textStartX, 28);
 
-  // 2. [Data Summary]
   const activeCount = allDisciples.filter(d => getComputedActivity(d).effectiveStatus === "Active").length;
   const activeRate = allDisciples.length ? Math.round((activeCount / allDisciples.length) * 100) : 0;
   const uniqueReached = new Set(periodMeetings.map(s => s.discipleId)).size;
@@ -2542,7 +2546,6 @@ document.getElementById("export-analytics-pdf").addEventListener("click", () => 
     docPdf.text(kpi.sub, x + 3, yPos + 19.5);
   });
 
-  // 3. [Chart]
   yPos += 29;
   const historyMeta = buildHistoricalBuckets(analyticsPeriod);
   docPdf.setFont("helvetica", "bold");
@@ -2561,7 +2564,6 @@ document.getElementById("export-analytics-pdf").addEventListener("click", () => 
     yPos += 62;
   }
 
-  // 4. [Meeting Summary Overview] (Unranked)
   docPdf.setFont("helvetica", "bold");
   docPdf.setFontSize(11);
   docPdf.setTextColor(15, 23, 42);
@@ -2584,7 +2586,6 @@ document.getElementById("export-analytics-pdf").addEventListener("click", () => 
     }
   });
 
-  // 5. [One-on-One Discipleship], [Group Discipleship], [Mentoring] (Unranked)
   const sections = [
     {
       type: "one-on-one",
@@ -2645,7 +2646,6 @@ document.getElementById("export-analytics-pdf").addEventListener("click", () => 
     });
   });
 
-  // 6. Official Note, Date Generated & Signature
   let signY = docPdf.lastAutoTable.finalY + 10;
   if (signY > pageHeight - 46) {
     docPdf.addPage();
@@ -2723,7 +2723,7 @@ function downloadFile(content, filename, mimeType) {
 }
 
 // ============================================================
-// 3. MASTER LIST (CLEAN READ-ONLY + RIGHT-SIDE EDIT DRAWER)
+// 3. MASTER LIST (CLEAN READ-ONLY + INSTAGRAM PROFILE DRAWER)
 // ============================================================
 document.getElementById("ml-view-table").addEventListener("click", () => {
   masterListViewMode = "table";
@@ -2839,7 +2839,7 @@ function renderMasterList() {
           </td>
           <td class="p-3.5 text-right">
             <button data-action="open-edit-card" data-id="${escapeHtml(d.id)}" class="btn-interactive inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-900 text-slate-800 hover:text-white cursor-pointer">
-              Edit All
+              Profile
             </button>
           </td>
         </tr>
@@ -2883,7 +2883,7 @@ function renderMasterList() {
               </div>
             </div>
             <div class="pt-1 flex justify-end">
-              <span class="text-[11px] font-semibold text-slate-700 hover:text-amber-600">Edit All &rarr;</span>
+              <span class="text-[11px] font-semibold text-slate-700 hover:text-amber-600">View Profile &rarr;</span>
             </div>
           </div>
         `;
@@ -3627,10 +3627,79 @@ deleteEventBtn.addEventListener("click", async () => {
 });
 
 // ============================================================
-// RIGHT-SIDE DRAWER: EDIT ALL MEMBER CARD & MEETING RECORDS
+// INSTAGRAM-INSPIRED PROFILE DRAWER (PEN EDIT LOCK + 3-COL GRID)
 // ============================================================
 const memberEditModal = document.getElementById("member-edit-modal");
 let activeEditMemberId = null;
+let isProfileEditing = false;
+
+function getEditableProfileInputs() {
+  return [
+    document.getElementById("edit-firstName"),
+    document.getElementById("edit-lastName"),
+    document.getElementById("edit-nickname"),
+    document.getElementById("edit-discipler"),
+    document.getElementById("edit-involvement")
+  ].filter(Boolean);
+}
+
+function setProfileEditMode(editing, memberSnapshot = null) {
+  isProfileEditing = Boolean(editing);
+
+  const editEditorBox = document.getElementById("ig-edit-fields-box");
+  const penToggleBtn = document.getElementById("ig-pen-edit-btn");
+  const lockHintEl = document.getElementById("ig-edit-lock-hint");
+  const saveMemberBtn = document.querySelector("#member-edit-form button[type='submit']");
+  const cancelMemberBtn = document.getElementById("cancel-member-modal-btn");
+  const deleteMemberBtn = document.getElementById("edit-delete-member");
+
+  if (memberSnapshot) {
+    const { first, last, nick } = getParsedNames(memberSnapshot);
+    document.getElementById("edit-firstName").value = first;
+    document.getElementById("edit-lastName").value = last;
+    document.getElementById("edit-nickname").value = nick;
+    document.getElementById("edit-discipler").value = memberSnapshot.discipler || "";
+    document.getElementById("edit-involvement").value = memberSnapshot.involvement || "Disciple";
+  }
+
+  getEditableProfileInputs().forEach(input => {
+    input.disabled = !isProfileEditing;
+    if (!isProfileEditing) {
+      input.classList.add("bg-slate-100/80", "text-slate-600", "cursor-not-allowed");
+    } else {
+      input.classList.remove("bg-slate-100/80", "text-slate-600", "cursor-not-allowed");
+    }
+  });
+
+  if (editEditorBox) {
+    editEditorBox.classList.toggle("hidden", !isProfileEditing);
+  }
+
+  if (penToggleBtn) {
+    penToggleBtn.innerHTML = isProfileEditing
+      ? `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6L6 18M6 6l12 12"/></svg><span>Lock</span>`
+      : `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg><span>Edit</span>`;
+    penToggleBtn.className = isProfileEditing
+      ? "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-amber-400 text-slate-950 shadow-2xs transition cursor-pointer"
+      : "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 transition cursor-pointer";
+  }
+
+  if (lockHintEl) {
+    lockHintEl.textContent = isProfileEditing
+      ? "Editing unlocked — update fields and click Save Profile."
+      : "Locked against accidental edits — tap the pen icon to edit.";
+  }
+
+  if (saveMemberBtn) {
+    saveMemberBtn.classList.toggle("hidden", !isProfileEditing);
+  }
+  if (cancelMemberBtn) {
+    cancelMemberBtn.textContent = isProfileEditing ? "Cancel Edit" : "Close";
+  }
+  if (deleteMemberBtn) {
+    deleteMemberBtn.classList.toggle("hidden", !isProfileEditing);
+  }
+}
 
 document.addEventListener("click", (e) => {
   const trigger = e.target.closest("[data-action='open-edit-card']");
@@ -3656,44 +3725,187 @@ document.getElementById("edit-sessions-list").addEventListener("click", (e) => {
 
   openPhotoLightbox({
     src: `https://drive.google.com/thumbnail?id=${photo.id}&sz=w2000`,
-    caption: `${getSessionActivityLabel(session)} — ${formatReadableDate(session.date)}`,
+    caption: `${getAtHandle(allDisciples.find(d => d.id === session.discipleId))} · ${getSessionActivityLabel(session)} — ${formatReadableDate(session.date)}`,
     driveUrl: photo.webViewLink || `https://drive.google.com/file/d/${photo.id}/view`
   });
 });
+
+function ensureInstagramProfileHeader(member, memberLogs, allMemberPhotos) {
+  const formEl = document.getElementById("member-edit-form");
+  if (!formEl) return;
+
+  const { first, last } = getParsedNames(member);
+  const handle = getAtHandle(member);
+  const fullName = getFullLegalName(member);
+  const bioInvolvement = member.involvement || "Disciple";
+  const disciplerName = member.discipler || "Unassigned";
+  const lastMeet = getEffectiveLastMeeting(member);
+  const sinceInfo = getTimeSinceLastMeet(lastMeet);
+  const { effectiveStatus, badgeClass } = getComputedActivity(member);
+  const initials = `${(first[0] || "").toUpperCase()}${(last[0] || "").toUpperCase()}` || "M";
+
+  let igHeader = document.getElementById("ig-profile-header-card");
+  if (!igHeader) {
+    igHeader = document.createElement("div");
+    igHeader.id = "ig-profile-header-card";
+    formEl.insertBefore(igHeader, formEl.firstChild);
+  }
+
+  igHeader.className = "rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs space-y-3.5";
+  igHeader.innerHTML = `
+    <div class="flex items-center justify-between gap-4">
+      <div class="relative shrink-0">
+        <div class="w-16 h-16 rounded-full p-0.5 bg-gradient-to-tr from-amber-500 via-rose-500 to-purple-600">
+          <div id="edit-avatar-initials" class="w-full h-full rounded-full bg-slate-900 text-white font-extrabold text-lg flex items-center justify-center border-2 border-white">
+            ${escapeHtml(initials)}
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2 flex-1 text-center">
+        <div class="rounded-xl bg-slate-50 py-2 px-1 border border-slate-100">
+          <p class="text-sm font-extrabold text-slate-900">${memberLogs.length}</p>
+          <p class="text-[10px] font-medium text-slate-500">Meetings</p>
+        </div>
+        <div class="rounded-xl bg-slate-50 py-2 px-1 border border-slate-100">
+          <p class="text-sm font-extrabold text-slate-900">${allMemberPhotos.length}</p>
+          <p class="text-[10px] font-medium text-slate-500">Photos</p>
+        </div>
+        <div class="rounded-xl bg-slate-50 py-2 px-1 border border-slate-100 flex flex-col items-center justify-center">
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${badgeClass}">${escapeHtml(effectiveStatus)}</span>
+          <p class="text-[9px] text-slate-400 mt-0.5 truncate max-w-full">${escapeHtml(sinceInfo.text)}</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="space-y-1">
+      <div class="flex items-center justify-between gap-2">
+        <span id="ig-profile-handle" class="text-sm font-extrabold text-slate-900 tracking-tight">${escapeHtml(handle)}</span>
+        <button type="button" id="ig-pen-edit-btn" title="Toggle edit mode" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 transition cursor-pointer"></button>
+      </div>
+      <p id="ig-profile-fullname" class="text-xs font-bold text-slate-800">${escapeHtml(fullName)}</p>
+      <p id="ig-profile-bio" class="text-xs text-slate-600 leading-relaxed">
+        <span class="font-semibold text-slate-900">Bio:</span> ${escapeHtml(bioInvolvement)}
+        <span class="text-slate-400 mx-1">·</span>
+        <span class="text-slate-500">Discipler: <strong class="text-slate-700">${escapeHtml(disciplerName)}</strong></span>
+      </p>
+      <p id="ig-edit-lock-hint" class="text-[11px] text-slate-400 pt-0.5"></p>
+    </div>
+
+    <div id="ig-edit-fields-box" class="hidden pt-3 border-t border-slate-100 space-y-3">
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">First Name</label>
+          <input type="text" id="edit-firstName" required class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm bg-white" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Last Name</label>
+          <input type="text" id="edit-lastName" required class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm bg-white" />
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Nickname (@handle)</label>
+          <input type="text" id="edit-nickname" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm bg-white" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Discipler</label>
+          <input type="text" id="edit-discipler" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm bg-white" />
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Bio / Involvement</label>
+        <select id="edit-involvement" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm bg-white">
+          <option value="Kids Disciple">Kids Disciple</option>
+          <option value="Disciple">Disciple</option>
+          <option value="Discipler">Discipler</option>
+          <option value="Disciple Making Disciple">Disciple Making Disciple</option>
+        </select>
+      </div>
+    </div>
+  `;
+
+  const penBtn = document.getElementById("ig-pen-edit-btn");
+  if (penBtn) {
+    penBtn.addEventListener("click", () => {
+      const currentMember = allDisciples.find(d => d.id === activeEditMemberId) || member;
+      setProfileEditMode(!isProfileEditing, currentMember);
+    });
+  }
+}
 
 function openMemberEditModal(id) {
   const m = allDisciples.find(d => d.id === id);
   if (!m) return;
   activeEditMemberId = id;
 
-  const { first, last, nick } = getParsedNames(m);
-  const lastMeet = getEffectiveLastMeeting(m);
-  const sinceInfo = getTimeSinceLastMeet(lastMeet);
-  const { effectiveStatus, reason, badgeClass } = getComputedActivity(m);
-  const initials = `${(first[0] || "").toUpperCase()}${(last[0] || "").toUpperCase()}` || "M";
-
-  document.getElementById("edit-avatar-initials").textContent = initials;
-  document.getElementById("edit-card-header-title").textContent = formatDisplayName(m).primary;
-  document.getElementById("edit-member-id").value = m.id;
-  document.getElementById("edit-firstName").value = first;
-  document.getElementById("edit-lastName").value = last;
-  document.getElementById("edit-nickname").value = nick;
-  document.getElementById("edit-discipler").value = m.discipler || "";
-  document.getElementById("edit-involvement").value = m.involvement || "Disciple";
-  document.getElementById("edit-recentMeeting-display").textContent = formatReadableDate(lastMeet);
-  document.getElementById("edit-daysSince-display").textContent = sinceInfo.text !== "—" ? `(${sinceInfo.text})` : "";
-
-  const statusBadge = document.getElementById("edit-status-badge");
-  statusBadge.textContent = effectiveStatus;
-  statusBadge.className = `px-3 py-1 rounded-full text-xs font-semibold ${badgeClass}`;
-  document.getElementById("edit-status-reason").textContent = reason;
-
   const memberLogs = getDiscipleMeetings(id)
     .sort((a, b) => (b.date || "").localeCompare(a.date || ""));
 
+  const allMemberPhotos = [];
+  memberLogs.forEach(l => {
+    const photos = getPhotosForSession(l);
+    photos.forEach((p, pIdx) => {
+      allMemberPhotos.push({ photo: p, session: l, photoIndex: pIdx });
+    });
+  });
+
+  ensureInstagramProfileHeader(m, memberLogs, allMemberPhotos);
+
+  document.getElementById("edit-card-header-title").textContent = getAtHandle(m);
+  document.getElementById("edit-member-id").value = m.id;
+  document.getElementById("edit-recentMeeting-display").textContent = formatReadableDate(getEffectiveLastMeeting(m));
+  const sinceInfo = getTimeSinceLastMeet(getEffectiveLastMeeting(m));
+  document.getElementById("edit-daysSince-display").textContent = sinceInfo.text !== "—" ? `(${sinceInfo.text})` : "";
+
+  const { effectiveStatus, reason, badgeClass } = getComputedActivity(m);
+  const statusBadge = document.getElementById("edit-status-badge");
+  if (statusBadge) {
+    statusBadge.textContent = effectiveStatus;
+    statusBadge.className = `px-3 py-1 rounded-full text-xs font-semibold ${badgeClass}`;
+  }
+  const statusReasonEl = document.getElementById("edit-status-reason");
+  if (statusReasonEl) statusReasonEl.textContent = reason;
+
+  setProfileEditMode(false, m);
+
   document.getElementById("edit-sessions-count").textContent = `${memberLogs.length} ${memberLogs.length === 1 ? "meeting" : "meetings"}`;
 
-  document.getElementById("edit-sessions-list").innerHTML = memberLogs.length
+  // Instagram-style 3-column photo gallery strip at top of feed if member has photos
+  const igGalleryBannerHtml = allMemberPhotos.length > 0
+    ? `
+      <div class="mb-4 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs">
+        <div class="flex items-center justify-between mb-2.5">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-700">Instagram Photo Grid (${allMemberPhotos.length})</span>
+          <span class="text-[10px] text-slate-400">Tap any photo for full view</span>
+        </div>
+        <div class="grid grid-cols-3 gap-1.5">
+          ${allMemberPhotos.map(({ photo, session, photoIndex }) => `
+            <button
+              type="button"
+              data-record-photo-session="${escapeHtml(session.id)}"
+              data-record-photo-index="${photoIndex}"
+              class="group relative aspect-square rounded-md overflow-hidden bg-slate-900 cursor-zoom-in focus:outline-none"
+              title="${escapeHtml(getSessionActivityLabel(session))} · ${formatReadableDate(session.date)}"
+            >
+              <img
+                src="https://drive.google.com/thumbnail?id=${encodeURIComponent(photo.id)}&sz=w800"
+                alt="${escapeHtml(photo.name || "Meetup photo")}"
+                class="w-full h-full object-cover group-hover:scale-105 transition duration-200"
+              />
+              <span class="absolute bottom-1 right-1 text-[9px] font-semibold bg-slate-950/75 text-white px-1.5 py-0.5 rounded opacity-0 group-hover:opacity-100 transition">
+                ${escapeHtml((session.date || "").slice(5))}
+              </span>
+            </button>
+          `).join("")}
+        </div>
+      </div>
+    `
+    : "";
+
+  const logsHtml = memberLogs.length
     ? memberLogs.map(l => {
       const photos = getPhotosForSession(l);
       const isMentoring = l.meetingType === "mentoring";
@@ -3702,16 +3914,13 @@ function openMemberEditModal(id) {
       const photosHtml = photos.length
         ? `
           <div class="mt-2.5 pt-2.5 border-t border-slate-200/70">
-            <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
-              Meeting Photos (${photos.length})
-            </p>
-            <div class="grid ${photos.length === 1 ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-3"} gap-2">
+            <div class="grid grid-cols-3 gap-1.5">
               ${photos.map((p, pIdx) => `
                 <button
                   type="button"
                   data-record-photo-session="${escapeHtml(l.id)}"
                   data-record-photo-index="${pIdx}"
-                  class="group relative aspect-square rounded-lg overflow-hidden border border-slate-200 bg-slate-900 cursor-zoom-in focus:outline-none"
+                  class="group relative aspect-square rounded-md overflow-hidden border border-slate-200 bg-slate-900 cursor-zoom-in focus:outline-none"
                   title="Click to view in HD"
                 >
                   <img
@@ -3742,20 +3951,31 @@ function openMemberEditModal(id) {
     }).join("")
     : `<p class="text-xs text-slate-400 italic py-4 text-center bg-slate-50 rounded-xl border border-dashed border-slate-200">No meetings logged on the Calendar yet — status is No Data.</p>`;
 
+  document.getElementById("edit-sessions-list").innerHTML = igGalleryBannerHtml + logsHtml;
+
   memberEditModal.classList.remove("hidden");
 }
 
 function closeMemberEditModal() {
   memberEditModal.classList.add("hidden");
   activeEditMemberId = null;
+  isProfileEditing = false;
 }
 
 document.getElementById("close-member-modal-btn").addEventListener("click", closeMemberEditModal);
-document.getElementById("cancel-member-modal-btn").addEventListener("click", closeMemberEditModal);
+document.getElementById("cancel-member-modal-btn").addEventListener("click", () => {
+  if (isProfileEditing && activeEditMemberId) {
+    const m = allDisciples.find(d => d.id === activeEditMemberId);
+    setProfileEditMode(false, m || null);
+  } else {
+    closeMemberEditModal();
+  }
+});
 memberEditModal.addEventListener("click", (e) => { if (e.target === memberEditModal) closeMemberEditModal(); });
 
 document.getElementById("member-edit-form").addEventListener("submit", async (e) => {
   e.preventDefault();
+  if (!isProfileEditing) return;
   if (!auth.currentUser) return showDialog("Please sign in first.", "Authentication Required");
 
   const id = document.getElementById("edit-member-id").value;
@@ -3772,6 +3992,7 @@ document.getElementById("member-edit-form").addEventListener("submit", async (e)
     involvement: document.getElementById("edit-involvement").value,
     updatedAt: serverTimestamp()
   });
+  setProfileEditMode(false);
   closeMemberEditModal();
 });
 
