@@ -2687,3 +2687,87 @@ document.getElementById("csv-upload").addEventListener("change", (e) => {
   };
   reader.readAsText(file);
 });
+
+// ============================================================
+// ONE-TIME DRIVE FILE RENAME & FOLDER MIGRATION HELPER
+// ============================================================
+window.migrateExistingDriveFilesAndNames = async function () {
+  if (!auth.currentUser) {
+    alert("Please sign in first.");
+    return;
+  }
+
+  const processedBatchKeys = new Set();
+  const driveItemsToUpdate = [];
+  const sessionPhotoMap = new Map();
+
+  for (const s of allSessions) {
+    const photos = Array.isArray(s.drivePhotos) ? s.drivePhotos : [];
+    if (photos.length === 0) continue;
+
+    const isGroup = s.meetingType === "group";
+    if (isGroup) {
+      const batchKey = getGroupBatchKey(s);
+      if (processedBatchKeys.has(batchKey)) continue;
+      processedBatchKeys.add(batchKey);
+    }
+
+    const member = allDisciples.find(d => d.id === s.discipleId);
+    const { first, last, nick } = getParsedNames(member || {});
+    const discipleName = sanitizeDrivePart(`${first} ${last}`.trim() || nick, "Disciple");
+    const disciplerName = sanitizeDrivePart(member?.discipler || s.disciplerName, "Unassigned");
+    const safeActivity = sanitizeDrivePart(getSessionActivityLabel(s), "Meet-up");
+    const safeDate = sanitizeDrivePart(s.date, new Date().toISOString().slice(0, 10));
+    const subFolder = isGroup ? "Group Discipleship" : discipleName;
+
+    const updatedPhotos = photos.map((p, idx) => {
+      const oldName = p.name || "";
+      const dotIdx = oldName.lastIndexOf(".");
+      const ext = dotIdx > 0 ? oldName.slice(dotIdx).toLowerCase() : ".jpg";
+      const countSuffix = photos.length > 1 ? `_${idx + 1}` : "";
+
+      const newFileName = isGroup
+        ? `${disciplerName}_${safeActivity}_${safeDate}${countSuffix}${ext}`
+        : `${discipleName}_${disciplerName}_${safeActivity}_${safeDate}${countSuffix}${ext}`;
+
+      driveItemsToUpdate.push({
+        fileId: p.id,
+        newFileName,
+        disciplerFolder: disciplerName,
+        subFolder,
+        meetingType: isGroup ? "group" : "one-on-one"
+      });
+
+      return { ...p, name: newFileName };
+    });
+
+    sessionPhotoMap.set(s.id, updatedPhotos);
+  }
+
+  if (driveItemsToUpdate.length === 0) {
+    alert("No existing Drive photos found in Firestore sessions.");
+    return;
+  }
+
+  console.log(`Updating ${driveItemsToUpdate.length} Drive files...`);
+  const res = await fetch(APPS_SCRIPT_UPLOAD_URL, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify({
+      secret: APPS_SCRIPT_UPLOAD_SECRET,
+      action: "reorganizeFiles",
+      items: driveItemsToUpdate
+    })
+  });
+
+  const data = await res.json();
+  if (!data.ok) throw new Error(data.error || "Drive migration failed.");
+
+  const batch = writeBatch(db);
+  sessionPhotoMap.forEach((updatedPhotos, sessionId) => {
+    batch.update(doc(db, "sessions", sessionId), { drivePhotos: updatedPhotos });
+  });
+  await batch.commit();
+
+  alert(`Successfully renamed and organized ${driveItemsToUpdate.length} existing photos!`);
+};
