@@ -606,6 +606,117 @@
     </div>
 
     <!-- ============================================================ -->
+    <!-- RIGHT-SIDE DRAWER: EDIT ALL MEMBER CARD & MEETING RECORDS    -->
+    <!-- ============================================================ -->
+    <div id="member-edit-modal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex justify-end">
+      <div class="bg-white w-full max-w-xl h-full shadow-2xl border-l border-slate-200 flex flex-col">
+        <!-- Drawer Header -->
+        <div class="px-6 py-5 bg-slate-950 text-white border-b border-slate-800 flex items-center justify-between gap-3 shrink-0">
+          <div class="flex items-center gap-3 min-w-0">
+            <div id="edit-avatar-initials" class="w-10 h-10 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-sm flex items-center justify-center shrink-0 shadow-xs">
+              M
+            </div>
+            <div class="min-w-0">
+              <h3 id="edit-card-header-title" class="text-base font-extrabold tracking-tight truncate">Edit Member</h3>
+              <p class="text-[11px] text-amber-400 font-medium">Member Profile &amp; Discipleship Records</p>
+            </div>
+          </div>
+          <button id="close-member-modal-btn" type="button" class="w-8 h-8 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-white text-lg leading-none flex items-center justify-center transition cursor-pointer shrink-0">
+            &times;
+          </button>
+        </div>
+
+        <form id="member-edit-form" class="flex-1 flex flex-col overflow-hidden">
+          <input type="hidden" id="edit-member-id" />
+
+          <!-- Scrollable Content -->
+          <div class="flex-1 overflow-y-auto p-6 space-y-5">
+            <!-- Status & Last Meetup Summary Banner -->
+            <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/90 flex items-center justify-between gap-3">
+              <div>
+                <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Recent Meeting</p>
+                <p class="text-sm font-bold text-slate-900 mt-0.5">
+                  <span id="edit-recentMeeting-display">—</span>
+                  <span id="edit-daysSince-display" class="text-xs font-medium text-slate-500"></span>
+                </p>
+              </div>
+              <div class="text-right shrink-0">
+                <span id="edit-status-badge" class="px-3 py-1 rounded-full text-xs font-semibold">—</span>
+                <p id="edit-status-reason" class="text-[10px] text-slate-400 mt-1">—</p>
+              </div>
+            </div>
+
+            <!-- Member Information Card -->
+            <div class="p-4 rounded-2xl bg-slate-50/60 border border-slate-200/80 space-y-3.5">
+              <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Member Details</p>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">First Name</label>
+                  <input id="edit-firstName" type="text" required class="input-field w-full px-3.5 py-2 text-sm bg-white rounded-xl border border-slate-300" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Last Name</label>
+                  <input id="edit-lastName" type="text" required class="input-field w-full px-3.5 py-2 text-sm bg-white rounded-xl border border-slate-300" />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Nickname</label>
+                  <input id="edit-nickname" type="text" class="input-field w-full px-3.5 py-2 text-sm bg-white rounded-xl border border-slate-300" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Assigned Discipler</label>
+                  <input id="edit-discipler" type="text" class="input-field w-full px-3.5 py-2 text-sm bg-white rounded-xl border border-slate-300" />
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Ministry Involvement</label>
+                <select id="edit-involvement" class="input-field w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 bg-white">
+                  <option value="Disciple">Disciple</option>
+                  <option value="Discipler">Discipler</option>
+                  <option value="Disciple Making Disciple">Disciple Making Disciple</option>
+                  <option value="Kids Disciple">Kids Disciple</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Session History & Pictures -->
+            <div class="space-y-3">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-bold uppercase tracking-wider text-slate-700">Discipleship History</span>
+                  <span id="edit-sessions-count" class="text-[10px] font-bold bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full">0 records</span>
+                </div>
+                <button id="edit-log-calendar-btn" type="button" class="text-xs font-bold text-amber-600 hover:text-amber-700 cursor-pointer">
+                  + Log Meetup
+                </button>
+              </div>
+              <div id="edit-sessions-list" class="space-y-2.5"></div>
+            </div>
+          </div>
+
+          <!-- Fixed Drawer Footer -->
+          <div class="px-6 py-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2 shrink-0">
+            <button id="edit-delete-member" type="button" class="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white text-xs font-bold transition cursor-pointer">
+              Delete Member
+            </button>
+            <div class="flex items-center gap-2">
+              <button id="cancel-member-modal-btn" type="button" class="px-4 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-semibold transition cursor-pointer">
+                Cancel
+              </button>
+              <button type="submit" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition shadow-xs cursor-pointer">
+                Save Changes
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- ============================================================ -->
     <!-- HD PHOTO LIGHTBOX MODAL                                      -->
     <!-- ============================================================ -->
     <div id="photo-lightbox-modal" class="hidden fixed inset-0 z-[60] bg-slate-950/90 backdrop-blur-sm flex flex-col items-center justify-center p-4">
@@ -622,94 +733,6 @@
       </div>
       <div class="max-w-5xl max-h-[82vh] flex items-center justify-center">
         <img id="lightbox-img" src="" alt="Meetup photo HD preview" class="max-w-full max-h-[82vh] rounded-xl shadow-2xl object-contain bg-slate-900" />
-      </div>
-    </div>
-
-    <!-- ============================================================ -->
-    <!-- EDIT ALL MEMBER CARD MODAL                                   -->
-    <!-- ============================================================ -->
-    <div id="member-edit-modal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-      <div class="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-slate-200 overflow-hidden my-auto">
-        <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
-          <h3 id="edit-card-header-title" class="text-sm font-bold truncate">Edit Member</h3>
-          <button id="close-member-modal-btn" type="button" class="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
-        </div>
-
-        <form id="member-edit-form" class="p-6 space-y-4 max-h-[82vh] overflow-y-auto">
-          <input type="hidden" id="edit-member-id" />
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">First Name</label>
-              <input id="edit-firstName" type="text" required class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300" />
-            </div>
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Last Name</label>
-              <input id="edit-lastName" type="text" required class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300" />
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Nickname</label>
-              <input id="edit-nickname" type="text" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300" />
-            </div>
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Assigned Discipler</label>
-              <input id="edit-discipler" type="text" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300" />
-            </div>
-          </div>
-
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Ministry Involvement</label>
-            <select id="edit-involvement" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 bg-white">
-              <option value="Disciple">Disciple</option>
-              <option value="Discipler">Discipler</option>
-              <option value="Disciple Making Disciple">Disciple Making Disciple</option>
-              <option value="Kids Disciple">Kids Disciple</option>
-            </select>
-          </div>
-
-          <!-- Status & Last Meetup Summary -->
-          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3">
-            <div>
-              <p class="text-[11px] font-semibold text-slate-400 uppercase">Recent Meeting</p>
-              <p class="text-xs font-bold text-slate-800 mt-0.5">
-                <span id="edit-recentMeeting-display">—</span>
-                <span id="edit-daysSince-display" class="font-normal text-slate-500"></span>
-              </p>
-            </div>
-            <div class="text-right">
-              <span id="edit-status-badge" class="px-2.5 py-0.5 rounded-full text-xs font-semibold">—</span>
-              <p id="edit-status-reason" class="text-[10px] text-slate-400 mt-0.5">—</p>
-            </div>
-          </div>
-
-          <!-- Session History -->
-          <div class="space-y-2">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-bold text-slate-700">Discipleship History</span>
-              <button id="edit-log-calendar-btn" type="button" class="text-xs font-semibold text-amber-600 hover:text-amber-700">
-                + Log Meetup
-              </button>
-            </div>
-            <div id="edit-sessions-list" class="max-h-36 overflow-y-auto space-y-1.5"></div>
-          </div>
-
-          <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
-            <button id="edit-delete-member" type="button" class="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white text-xs font-bold transition">
-              Delete Member
-            </button>
-            <div class="flex items-center gap-2">
-              <button id="cancel-member-modal-btn" type="button" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
-                Cancel
-              </button>
-              <button type="submit" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition">
-                Save Changes
-              </button>
-            </div>
-          </div>
-        </form>
       </div>
     </div>
 
