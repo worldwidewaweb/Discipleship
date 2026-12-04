@@ -1592,7 +1592,7 @@ function renderCharts() {
   });
 }
 
-function getLogoDataUrl({ maxSize = 512, bgColor = null, circular = false, mimeType = "image/png", quality = 0.92 } = {}) {
+function getLogoDataUrl(maxSize = 512) {
   const img = document.getElementById("church-logo-img");
   if (!img || !img.complete || img.naturalWidth === 0) return null;
   try {
@@ -1602,32 +1602,15 @@ function getLogoDataUrl({ maxSize = 512, bgColor = null, circular = false, mimeT
     const outW = Math.max(1, Math.round(w * scale));
     const outH = Math.max(1, Math.round(h * scale));
 
-    const outCanvas = document.createElement("canvas");
-    outCanvas.width = outW;
-    outCanvas.height = outH;
-    const outCtx = outCanvas.getContext("2d");
-    outCtx.imageSmoothingEnabled = true;
-    outCtx.imageSmoothingQuality = "high";
+    const canvas = document.createElement("canvas");
+    canvas.width = outW;
+    canvas.height = outH;
+    const ctx = canvas.getContext("2d");
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(img, 0, 0, outW, outH);
 
-    if (circular) {
-      outCtx.save();
-      outCtx.beginPath();
-      outCtx.arc(outW / 2, outH / 2, Math.min(outW, outH) / 2, 0, Math.PI * 2);
-      outCtx.clip();
-    }
-
-    if (bgColor) {
-      outCtx.fillStyle = bgColor;
-      outCtx.fillRect(0, 0, outW, outH);
-    }
-
-    outCtx.drawImage(img, 0, 0, outW, outH);
-
-    if (circular) {
-      outCtx.restore();
-    }
-
-    return outCanvas.toDataURL(mimeType, quality);
+    return canvas.toDataURL("image/png");
   } catch {
     return null;
   }
@@ -1653,35 +1636,6 @@ function getCompressedChartDataUrl(sourceCanvas, maxWidth = 1400, quality = 0.88
   return offscreen.toDataURL("image/jpeg", quality);
 }
 
-function applyCroppedLogoToUI() {
-  const navImg = document.getElementById("church-logo-img");
-  const gateImg = document.getElementById("login-gate-logo");
-  const faviconEl = document.getElementById("site-favicon");
-  const appleIconEl = document.getElementById("site-apple-icon");
-
-  const updateImages = () => {
-    const cleanDataUrl = getLogoDataUrl({ circular: true, mimeType: "image/png" });
-    if (!cleanDataUrl) return;
-    if (navImg && !navImg.dataset.cropped) {
-      navImg.dataset.cropped = "true";
-      navImg.src = cleanDataUrl;
-    }
-    if (gateImg && !gateImg.dataset.cropped) {
-      gateImg.dataset.cropped = "true";
-      gateImg.src = cleanDataUrl;
-    }
-    if (faviconEl) faviconEl.href = cleanDataUrl;
-    if (appleIconEl) appleIconEl.href = cleanDataUrl;
-  };
-
-  if (navImg) {
-    if (navImg.complete && navImg.naturalWidth > 0) updateImages();
-    else navImg.addEventListener("load", updateImages, { once: true });
-  }
-}
-
-applyCroppedLogoToUI();
-
 document.getElementById("export-analytics-pdf").addEventListener("click", () => {
   const { jsPDF } = window.jspdf;
   const docPdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4", compress: true });
@@ -1699,7 +1653,7 @@ document.getElementById("export-analytics-pdf").addEventListener("click", () => 
   docPdf.setFillColor(245, 184, 26);
   docPdf.rect(0, 35, pageWidth, 1.5, "F");
 
-  const logoData = getLogoDataUrl({ maxSize: 400, circular: true, mimeType: "image/png" });
+  const logoData = getLogoDataUrl(400);
   const logoSize = 22;
   const textStartX = logoData ? margin + logoSize + 4 : margin;
   if (logoData) docPdf.addImage(logoData, "PNG", margin, 7, logoSize, logoSize);
