@@ -394,13 +394,22 @@ function getNicknameLabel(d) {
   return nick ? `${nick} (${full})` : full;
 }
 
+// Counts One-on-One, Group Discipleship, and Mentoring meetings equally for a disciple
+function getDiscipleMeetings(memberId) {
+  return allSessions.filter(s =>
+    s.date && (
+      s.discipleId === memberId ||
+      (Array.isArray(s.mentees) && s.mentees.includes(memberId))
+    )
+  );
+}
+
 function getEffectiveLastMeeting(member) {
-  const memberSessions = allSessions
-    .filter(s => s.discipleId === member.id && s.date)
+  const memberMeetings = getDiscipleMeetings(member.id)
     .map(s => s.date)
     .sort((a, b) => b.localeCompare(a));
 
-  return memberSessions[0] || "";
+  return memberMeetings[0] || "";
 }
 
 function getTimeSinceLastMeet(dateStr) {
@@ -668,7 +677,7 @@ function setupBatchLeaderWorkflow({
 
   function getAvailableLeaders() {
     if (isMentoring) {
-      // Anyone can be a mentor: combine disciplers, past mentors from sessions, and masterlist members
+      // Anyone can be a mentor: combine disciplers, past mentors from meetings, and masterlist members
       const namesSet = new Set();
       allDisciples.forEach(d => {
         const leader = (d.discipler || "").trim();
@@ -703,8 +712,6 @@ function setupBatchLeaderWorkflow({
   }
 
   function renderChecklistForLeader(leaderName, preselectedIds = null) {
-    // In Group mode, require a discipler first to filter their assigned disciples.
-    // In Mentoring mode, ANYONE can mentor ANYONE, so always show the full member list!
     if (!isMentoring && !leaderName) {
       checklistBox.innerHTML = `<p class="text-xs text-slate-400 py-3 text-center">Select a ${leaderNoun} above to load ${memberPlural}.</p>`;
       if (selectAllBtn) selectAllBtn.classList.add("hidden");
@@ -741,7 +748,6 @@ function setupBatchLeaderWorkflow({
     if (selectAllBtn) selectAllBtn.classList.remove("hidden");
     if (clearAllBtn) clearAllBtn.classList.remove("hidden");
 
-    // Preserve currently checked boxes if user is typing/editing the mentor name without passing explicit preselectedIds
     const currentChecked = preselectedIds
       ? new Set(preselectedIds)
       : new Set(Array.from(checklistBox.querySelectorAll("input[type='checkbox']:checked")).map(cb => cb.value));
@@ -936,12 +942,10 @@ function setDashMeetingType(type) {
   const mentoringSec = document.getElementById("dash-mentoring-section");
   if (mentoringSec) mentoringSec.classList.toggle("hidden", !isMentoring);
 
-  // Refresh mentees list whenever switching to Mentoring so all members are ready to check
   if (isMentoring) {
     dashMentoringPicker.setLeaderAndAttendees(dashMentoringPicker.getLeaderName(), dashMentoringPicker.getSelectedIds());
   }
 
-  // Mentoring is automatically a Lesson — hide activity selector when Mentoring is chosen
   const activityWrapper = document.getElementById("dash-activity-wrapper");
   if (activityWrapper) activityWrapper.classList.toggle("hidden", isMentoring);
   if (isMentoring) setDashActivity("Lesson");
@@ -957,7 +961,7 @@ function setDashMeetingType(type) {
   if (submitLabel) {
     submitLabel.textContent = isMentoring
       ? "Save Mentoring Lesson"
-      : (isGroup ? "Save Group Discipleship Attendance" : "Save One-on-One Meeting");
+      : (isGroup ? "Save Group Discipleship Meeting" : "Save One-on-One Meeting");
   }
 }
 
@@ -990,12 +994,10 @@ function setModalMeetingType(type) {
   const mentoringSec = document.getElementById("ev-mentoring-section");
   if (mentoringSec) mentoringSec.classList.toggle("hidden", !isMentoring);
 
-  // Refresh mentees list whenever switching to Mentoring so all members are ready to check
   if (isMentoring) {
     modalMentoringPicker.setLeaderAndAttendees(modalMentoringPicker.getLeaderName(), modalMentoringPicker.getSelectedIds());
   }
 
-  // Mentoring is automatically a Lesson — hide activity selector when Mentoring is chosen
   const activityWrapper = document.getElementById("ev-activity-wrapper");
   if (activityWrapper) activityWrapper.classList.toggle("hidden", isMentoring);
   if (isMentoring) setModalActivity("Lesson");
@@ -1010,7 +1012,7 @@ function setModalMeetingType(type) {
   const isEditing = Boolean(document.getElementById("ev-id").value || document.getElementById("ev-group-batch-id").value);
   document.getElementById("ev-submit-btn").textContent = isEditing
     ? "Save Changes"
-    : (isMentoring ? "Save Mentoring Lesson" : (isGroup ? "Save Group Attendance" : "Save Event"));
+    : (isMentoring ? "Save Mentoring Lesson" : (isGroup ? "Save Group Meeting" : "Save Event"));
 }
 
 document.querySelectorAll(".ev-type-btn").forEach(btn => {
@@ -1125,6 +1127,7 @@ document.getElementById("dash-meeting-form").addEventListener("submit", async (e
       const batch = writeBatch(db);
       const groupBatchId = `grp_${Date.now()}`;
 
+      // Each disciple in the group receives an equal meeting record
       selectedIds.forEach(discipleId => {
         const ref = doc(collection(db, "sessions"));
         batch.set(ref, {
@@ -1271,7 +1274,7 @@ function renderDashboard() {
             <div class="flex flex-wrap items-center gap-2">
               <span class="font-bold text-sm text-slate-900">${leaderRoleLabel}: ${escapeHtml(item.leaderName)}</span>
               ${getMeetingTypeBadge(item.type)}
-              <span class="text-[11px] bg-slate-100 text-slate-700 px-2 py-0.5 rounded font-medium">${attendeeNames.length} ${memberPlural}</span>
+              <span class="text-[11px] bg-slate-100 text-slate-700 px-2 py-0.5 rounded font-medium">${attendeeNames.length} ${memberPlural} (+1 meeting each)</span>
             </div>
             <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
               <span class="text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200/80 px-2 py-0.5 rounded">${escapeHtml(item.activity)}</span>
@@ -1446,10 +1449,10 @@ function buildHistoricalBuckets(period) {
 
 function getAnalyticsSnapshot() {
   const { cutoff, label } = getPeriodCutoffDate(analyticsPeriod);
-  const periodSessions = allSessions.filter(s => (s.date || "") >= cutoff);
+  const periodMeetings = allSessions.filter(s => (s.date || "") >= cutoff);
 
   const disciplerMap = {};
-  periodSessions.forEach(s => {
+  periodMeetings.forEach(s => {
     const m = allDisciples.find(d => d.id === s.discipleId);
     const leader = s.mentor || m?.discipler || s.disciplerName || "Unassigned";
     disciplerMap[leader] = (disciplerMap[leader] || 0) + 1;
@@ -1459,9 +1462,12 @@ function getAnalyticsSnapshot() {
     .sort((a, b) => b.count - a.count)
     .slice(0, 10);
 
+  // Counts One-on-One, Group Discipleship, and Mentoring meetings equally for each disciple
   const discipleMap = {};
-  periodSessions.forEach(s => {
-    discipleMap[s.discipleId] = (discipleMap[s.discipleId] || 0) + 1;
+  periodMeetings.forEach(s => {
+    if (s.discipleId) {
+      discipleMap[s.discipleId] = (discipleMap[s.discipleId] || 0) + 1;
+    }
   });
   const topDisciples = Object.entries(discipleMap)
     .map(([id, count]) => {
@@ -1471,13 +1477,13 @@ function getAnalyticsSnapshot() {
     .sort((a, b) => b.count - a.count)
     .slice(0, 10);
 
-  return { cutoff, label, periodSessions, topDisciplers, topDisciples };
+  return { cutoff, label, periodSessions: periodMeetings, periodMeetings, topDisciplers, topDisciples };
 }
 
 function renderAnalytics() {
-  const { label, periodSessions, topDisciplers, topDisciples } = getAnalyticsSnapshot();
+  const { label, periodMeetings, topDisciplers, topDisciples } = getAnalyticsSnapshot();
 
-  document.getElementById("ana-period-count").textContent = periodSessions.length;
+  document.getElementById("ana-period-count").textContent = periodMeetings.length;
   document.getElementById("ana-period-label").textContent = label;
 
   const activeCount = allDisciples.filter(d => getComputedActivity(d).effectiveStatus === "Active").length;
@@ -1485,7 +1491,7 @@ function renderAnalytics() {
   document.getElementById("ana-active-rate").textContent = `${rate}%`;
   document.getElementById("ana-active-sub").textContent = `${activeCount} of ${allDisciples.length} members Active`;
 
-  const uniqueReached = new Set(periodSessions.map(s => s.discipleId)).size;
+  const uniqueReached = new Set(periodMeetings.map(s => s.discipleId)).size;
   document.getElementById("ana-unique-disciples").textContent = uniqueReached;
 
   document.getElementById("top-disciplers-list").innerHTML = topDisciplers.length
@@ -1495,7 +1501,7 @@ function renderAnalytics() {
           <span class="w-6 h-6 rounded-full ${idx === 0 ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-700'} font-bold text-xs flex items-center justify-center">${idx + 1}</span>
           <span class="font-semibold text-slate-800">${escapeHtml(item.name)}</span>
         </div>
-        <span class="text-xs font-bold bg-slate-100 text-slate-800 px-2.5 py-0.5 rounded-full">${item.count} meetings</span>
+        <span class="text-xs font-bold bg-slate-100 text-slate-800 px-2.5 py-0.5 rounded-full">${item.count} ${item.count === 1 ? "meeting" : "meetings"}</span>
       </div>
     `).join("")
     : `<p class="text-xs text-slate-400 p-6 text-center">No meetings logged in this timeframe.</p>`;
@@ -1510,10 +1516,10 @@ function renderAnalytics() {
             <p class="text-[11px] text-slate-400">Discipler: ${escapeHtml(item.discipler)}</p>
           </div>
         </div>
-        <span class="text-xs font-bold bg-emerald-50 text-emerald-700 px-2.5 py-0.5 rounded-full">${item.count} sessions</span>
+        <span class="text-xs font-bold bg-emerald-50 text-emerald-700 px-2.5 py-0.5 rounded-full">${item.count} ${item.count === 1 ? "meeting" : "meetings"}</span>
       </div>
     `).join("")
-    : `<p class="text-xs text-slate-400 p-6 text-center">No sessions logged in this timeframe.</p>`;
+    : `<p class="text-xs text-slate-400 p-6 text-center">No meetings logged in this timeframe.</p>`;
 
   renderCharts();
 }
@@ -1716,7 +1722,7 @@ applyCroppedLogoToUI();
 document.getElementById("export-analytics-pdf").addEventListener("click", () => {
   const { jsPDF } = window.jspdf;
   const docPdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4", compress: true });
-  const { label, periodSessions, topDisciplers, topDisciples } = getAnalyticsSnapshot();
+  const { label, periodMeetings, topDisciplers, topDisciples } = getAnalyticsSnapshot();
 
   const pageWidth = docPdf.internal.pageSize.getWidth();
   const pageHeight = docPdf.internal.pageSize.getHeight();
@@ -1749,11 +1755,11 @@ document.getElementById("export-analytics-pdf").addEventListener("click", () => 
 
   const activeCount = allDisciples.filter(d => getComputedActivity(d).effectiveStatus === "Active").length;
   const activeRate = allDisciples.length ? Math.round((activeCount / allDisciples.length) * 100) : 0;
-  const uniqueReached = new Set(periodSessions.map(s => s.discipleId)).size;
+  const uniqueReached = new Set(periodMeetings.map(s => s.discipleId)).size;
 
   const kpis = [
     { title: "TOTAL MASTERLIST", value: String(allDisciples.length), sub: `${activeCount} Active members` },
-    { title: "PERIOD MEETINGS", value: String(periodSessions.length), sub: label },
+    { title: "PERIOD MEETINGS", value: String(periodMeetings.length), sub: label },
     { title: "ACTIVE RATE", value: `${activeRate}%`, sub: `${allDisciples.length - activeCount} Non-active` },
     { title: "UNIQUE REACHED", value: String(uniqueReached), sub: "Disciples mentored" }
   ];
@@ -1811,7 +1817,7 @@ document.getElementById("export-analytics-pdf").addEventListener("click", () => 
     margin: { left: margin, right: margin },
     head: [["Rank", "Discipler / Mentor Name", "Meetings Led"]],
     body: topDisciplers.length
-      ? topDisciplers.map((d, idx) => [`#${idx + 1}`, d.name, `${d.count} sessions`])
+      ? topDisciplers.map((d, idx) => [`#${idx + 1}`, d.name, `${d.count} ${d.count === 1 ? "meeting" : "meetings"}`])
       : [["—", "No meetings recorded in this period", "0"]],
     theme: "striped",
     headStyles: { fillColor: [15, 23, 42], textColor: 255, fontSize: 8.5, fontStyle: "bold" },
@@ -1828,10 +1834,10 @@ document.getElementById("export-analytics-pdf").addEventListener("click", () => 
   docPdf.autoTable({
     startY: nextY + 3,
     margin: { left: margin, right: margin },
-    head: [["Rank", "Disciple / Mentee Name", "Assigned Discipler", "Sessions Attended"]],
+    head: [["Rank", "Disciple / Mentee Name", "Assigned Discipler", "Meetings Attended"]],
     body: topDisciples.length
-      ? topDisciples.map((d, idx) => [`#${idx + 1}`, d.name, d.discipler, `${d.count} sessions`])
-      : [["—", "No sessions recorded in this period", "—", "0"]],
+      ? topDisciples.map((d, idx) => [`#${idx + 1}`, d.name, d.discipler, `${d.count} ${d.count === 1 ? "meeting" : "meetings"}`])
+      : [["—", "No meetings recorded in this period", "—", "0"]],
     theme: "striped",
     headStyles: { fillColor: [5, 150, 105], textColor: 255, fontSize: 8.5, fontStyle: "bold" },
     bodyStyles: { fontSize: 8.5, textColor: [30, 41, 59] },
@@ -1844,13 +1850,13 @@ document.getElementById("export-analytics-pdf").addEventListener("click", () => 
   docPdf.setTextColor(15, 23, 42);
   docPdf.text("Discipleship Meeting Log (Selected Period)", margin, nextY);
 
-  const sortedSessions = [...periodSessions].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+  const sortedMeetings = [...periodMeetings].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
   docPdf.autoTable({
     startY: nextY + 3,
     margin: { left: margin, right: margin },
     head: [["Date", "Format", "Disciple / Mentee", "Discipler / Mentor", "Activity"]],
-    body: sortedSessions.length
-      ? sortedSessions.map(s => {
+    body: sortedMeetings.length
+      ? sortedMeetings.map(s => {
           const m = allDisciples.find(d => d.id === s.discipleId);
           const formatLabel = s.meetingType === "mentoring"
             ? "Mentoring"
@@ -1888,7 +1894,7 @@ document.getElementById("export-analytics-csv").addEventListener("click", () => 
   let csv = `CBC Family Cavite Discipleship Analytics (${label})\n\n`;
   csv += "TOP 10 DISCIPLERS / MENTORS\nRank,Discipler / Mentor,Meetings Led\n";
   topDisciplers.forEach((d, i) => { csv += `${i + 1},"${d.name.replace(/"/g, '""')}",${d.count}\n`; });
-  csv += "\nTOP 10 DISCIPLES / MENTEES\nRank,Disciple / Mentee,Discipler,Sessions Attended\n";
+  csv += "\nTOP 10 DISCIPLES / MENTEES\nRank,Disciple / Mentee,Discipler,Meetings Attended\n";
   topDisciples.forEach((d, i) => { csv += `${i + 1},"${d.name.replace(/"/g, '""')}","${d.discipler.replace(/"/g, '""')}",${d.count}\n`; });
 
   downloadFile(csv, `CBC_Family_Cavite_Analytics_${analyticsPeriod}.csv`, "text/csv");
@@ -2491,7 +2497,7 @@ function openEventModal(ev = {}) {
   deleteEventBtn.classList.toggle("hidden", !isEditing);
   deleteEventBtn.textContent = isMentoringEdit
     ? "Delete Mentoring Lesson"
-    : (isGroupEdit ? "Delete Group Session" : "Delete Event");
+    : (isGroupEdit ? "Delete Group Meeting" : "Delete Event");
   eventModal.classList.remove("hidden");
 }
 
@@ -2548,7 +2554,7 @@ document.getElementById("event-modal-form").addEventListener("submit", async (e)
     if (selectedIds.length === 0) {
       return showDialog(
         groupBatchId
-          ? "Please keep at least one disciple checked, or click Delete Group Session."
+          ? "Please keep at least one disciple checked, or click Delete Group Meeting."
           : "Please check at least one disciple who attended.",
         "No Attendees Checked"
       );
@@ -2709,6 +2715,7 @@ document.getElementById("event-modal-form").addEventListener("submit", async (e)
       const batch = writeBatch(db);
       const newBatchId = `grp_${Date.now()}`;
 
+      // Each disciple in the group receives an equal meeting record
       selectedIds.forEach((discipleId) => {
         const ref = doc(collection(db, "sessions"));
         batch.set(ref, {
@@ -2750,9 +2757,9 @@ deleteEventBtn.addEventListener("click", async () => {
     const confirmed = await showConfirm(
       isMentoring
         ? "Remove this entire mentoring lesson and delete its Google Drive photo(s)?"
-        : "Remove this entire group discipleship session and delete its Google Drive photo(s)?",
-      isMentoring ? "Delete Mentoring Lesson" : "Delete Group Session",
-      isMentoring ? "Delete Lesson" : "Delete Session"
+        : "Remove this entire group discipleship meeting and delete its Google Drive photo(s)?",
+      isMentoring ? "Delete Mentoring Lesson" : "Delete Group Meeting",
+      isMentoring ? "Delete Lesson" : "Delete Meeting"
     );
     if (!confirmed) return;
 
@@ -2769,14 +2776,14 @@ deleteEventBtn.addEventListener("click", async () => {
         await deleteDrivePhotosByIds(photoIdsToDelete);
       }
 
-      setUploadStatus("Removing session from database...");
+      setUploadStatus("Removing meeting from database...");
       const batch = writeBatch(db);
       activeGroupSessionsForEdit.forEach(s => batch.delete(doc(db, "sessions", s.id)));
       await batch.commit();
       closeEventModal();
     } catch (err) {
-      console.error("Delete batch session error:", err);
-      showDialog(`Failed to delete session/photos: ${err.message}`, "Delete Error", "danger");
+      console.error("Delete batch meeting error:", err);
+      showDialog(`Failed to delete meeting/photos: ${err.message}`, "Delete Error", "danger");
       setUploadStatus("");
     } finally {
       deleteEventBtn.disabled = false;
@@ -2878,11 +2885,11 @@ function openMemberEditModal(id) {
   statusBadge.className = `px-3 py-1 rounded-full text-xs font-semibold ${badgeClass}`;
   document.getElementById("edit-status-reason").textContent = reason;
 
-  const memberLogs = allSessions
-    .filter(s => s.discipleId === id)
+  // Includes One-on-One, Group Discipleship, and Mentoring meetings equally
+  const memberLogs = getDiscipleMeetings(id)
     .sort((a, b) => (b.date || "").localeCompare(a.date || ""));
 
-  document.getElementById("edit-sessions-count").textContent = `${memberLogs.length} ${memberLogs.length === 1 ? "record" : "records"}`;
+  document.getElementById("edit-sessions-count").textContent = `${memberLogs.length} ${memberLogs.length === 1 ? "meeting" : "meetings"}`;
 
   document.getElementById("edit-sessions-list").innerHTML = memberLogs.length
     ? memberLogs.map(l => {
@@ -2966,21 +2973,21 @@ document.getElementById("member-edit-form").addEventListener("submit", async (e)
   closeMemberEditModal();
 });
 
-// Cascading Delete: Deletes the member AND cleans up their orphaned sessions & 1-on-1 Drive photos
+// Cascading Delete: Deletes the member AND cleans up their orphaned meetings & 1-on-1 Drive photos
 document.getElementById("edit-delete-member").addEventListener("click", async () => {
   const id = document.getElementById("edit-member-id").value;
   if (!id) return;
 
-  const memberSessions = allSessions.filter(s => s.discipleId === id);
+  const memberMeetings = allSessions.filter(s => s.discipleId === id);
   const confirmed = await showConfirm(
-    `Permanently remove this member and their ${memberSessions.length} associated session record(s) from the Master List?`,
+    `Permanently remove this member and their ${memberMeetings.length} associated meeting record(s) from the Master List?`,
     "Delete Member",
     "Delete Permanently"
   );
   if (!confirmed) return;
 
   try {
-    const oneOnOnePhotoIds = memberSessions
+    const oneOnOnePhotoIds = memberMeetings
       .filter(s => !isBatchMeetingType(s.meetingType) && Array.isArray(s.drivePhotos))
       .flatMap(s => s.drivePhotos.map(p => p.id));
 
@@ -2990,7 +2997,7 @@ document.getElementById("edit-delete-member").addEventListener("click", async ()
 
     const batch = writeBatch(db);
     batch.delete(doc(db, "disciples", id));
-    memberSessions.forEach(s => batch.delete(doc(db, "sessions", s.id)));
+    memberMeetings.forEach(s => batch.delete(doc(db, "sessions", s.id)));
     await batch.commit();
 
     closeMemberEditModal();
@@ -3137,7 +3144,7 @@ window.migrateExistingDriveFilesAndNames = async function () {
   }
 
   if (driveItemsToUpdate.length === 0) {
-    await showDialog("No existing Drive photos found in Firestore sessions.", "Nothing to Migrate");
+    await showDialog("No existing Drive photos found in Firestore meetings.", "Nothing to Migrate");
     return;
   }
 
