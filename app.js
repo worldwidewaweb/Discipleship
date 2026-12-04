@@ -1263,6 +1263,31 @@ function getLogoDataUrl() {
   }
 }
 
+function applyCroppedLogoToUI() {
+  const navImg = document.getElementById("church-logo-img");
+  const gateImg = document.getElementById("login-gate-logo");
+
+  const updateImages = () => {
+    const cleanDataUrl = getLogoDataUrl();
+    if (!cleanDataUrl) return;
+    if (navImg && !navImg.dataset.cropped) {
+      navImg.dataset.cropped = "true";
+      navImg.src = cleanDataUrl;
+    }
+    if (gateImg && !gateImg.dataset.cropped) {
+      gateImg.dataset.cropped = "true";
+      gateImg.src = cleanDataUrl;
+    }
+  };
+
+  if (navImg) {
+    if (navImg.complete && navImg.naturalWidth > 0) updateImages();
+    else navImg.addEventListener("load", updateImages, { once: true });
+  }
+}
+
+applyCroppedLogoToUI();
+
 document.getElementById("export-analytics-pdf").addEventListener("click", () => {
   const { jsPDF } = window.jspdf;
   const docPdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
