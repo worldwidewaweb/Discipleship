@@ -117,7 +117,7 @@ function escapeHtml(value) {
 // ============================================================
 async function getFirebaseIdToken() {
   if (!auth.currentUser) throw new Error("You must be signed in to access Google Drive.");
-  return await auth.currentUser.getIdToken();
+  return await auth.currentUser.getIdToken(true);
 }
 
 function fileToBase64(file) {
@@ -2820,7 +2820,14 @@ window.migrateExistingDriveFilesAndNames = async function () {
       return { ...p, name: newFileName };
     });
 
-    sessionPhotoMap.set(s.id, updatedPhotos);
+    if (isGroup) {
+      const batchKey = getGroupBatchKey(s);
+      allSessions
+        .filter(item => item.meetingType === "group" && getGroupBatchKey(item) === batchKey)
+        .forEach(item => sessionPhotoMap.set(item.id, updatedPhotos));
+    } else {
+      sessionPhotoMap.set(s.id, updatedPhotos);
+    }
   }
 
   if (driveItemsToUpdate.length === 0) {
