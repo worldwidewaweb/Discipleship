@@ -90,6 +90,7 @@ let activeTab = "dashboard";
 let analyticsPeriod = "monthly";
 let masterListViewMode = "table";
 let trendChart = null;
+let donutChart = null;
 let calendarInstance = null;
 let hasStartedSync = false;
 
@@ -931,7 +932,6 @@ function buildHistoricalBuckets(period) {
   const buckets = [];
 
   if (period === "weekly") {
-    // Past 8 rolling 7-day weeks; last bar is the active 7-day period
     for (let i = 7; i >= 0; i--) {
       const end = new Date(today);
       end.setDate(today.getDate() - i * 7);
@@ -944,20 +944,19 @@ function buildHistoricalBuckets(period) {
       const shortLabel = start.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 
       buckets.push({
-        label: i === 0 ? `${shortLabel} (Current)` : shortLabel,
+        label: i === 0 ? `${shortLabel} (Now)` : shortLabel,
         count,
         isSelected: i === 0
       });
     }
     return {
       title: "Weekly Discipleship History (Last 8 Weeks)",
-      subtitle: "Comparing previous 7-day periods — current 7-day window highlighted in gold",
+      subtitle: "Comparing previous 7-day periods — current window highlighted in gold",
       buckets
     };
   }
 
   if (period === "monthly") {
-    // Past 12 calendar months; current month highlighted
     for (let i = 11; i >= 0; i--) {
       const d = new Date(today.getFullYear(), today.getMonth() - i, 1);
       const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
@@ -978,7 +977,6 @@ function buildHistoricalBuckets(period) {
   }
 
   if (period === "quarterly") {
-    // Past 8 calendar quarters; current quarter highlighted
     const curQ = Math.floor(today.getMonth() / 3);
     for (let i = 7; i >= 0; i--) {
       const totalQ = today.getFullYear() * 4 + curQ - i;
@@ -1004,7 +1002,6 @@ function buildHistoricalBuckets(period) {
   }
 
   if (period === "halfYear") {
-    // Past 6 half-year windows (H1 Jan-Jun / H2 Jul-Dec); current half highlighted
     const curH = today.getMonth() < 6 ? 0 : 1;
     for (let i = 5; i >= 0; i--) {
       const totalH = today.getFullYear() * 2 + curH - i;
@@ -1029,7 +1026,6 @@ function buildHistoricalBuckets(period) {
     };
   }
 
-  // yearly: Past 5 calendar years; current year highlighted
   const curYear = today.getFullYear();
   for (let i = 4; i >= 0; i--) {
     const year = curYear - i;
@@ -1147,7 +1143,7 @@ function renderCharts() {
         backgroundColor: bgColors,
         hoverBackgroundColor: hoverColors,
         borderRadius: 6,
-        maxBarThickness: 48
+        maxBarThickness: 42
       }]
     },
     options: {
@@ -1172,6 +1168,36 @@ function renderCharts() {
       }
     }
   });
+
+  // Ministry Involvement Donut Chart (UI Only — excluded from PDF)
+  const roles = ["Disciple Making Disciple", "Discipler", "Disciple", "Kids Disciple"];
+  const roleCounts = roles.map(r => allDisciples.filter(d => (d.involvement || "Disciple") === r).length);
+
+  const donutCtx = document.getElementById("involvement-donut-chart");
+  if (donutChart) donutChart.destroy();
+  donutChart = new Chart(donutCtx, {
+    type: "doughnut",
+    data: {
+      labels: roles,
+      datasets: [{
+        data: roleCounts,
+        backgroundColor: ["#7c3aed", "#0f172a", "#0284c7", "#f59e0b"],
+        borderWidth: 2,
+        borderColor: "#ffffff"
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      cutout: "60%",
+      plugins: {
+        legend: {
+          position: "bottom",
+          labels: { boxWidth: 11, font: { size: 11 } }
+        }
+      }
+    }
+  });
 }
 
 function getLogoDataUrl() {
@@ -1186,7 +1212,7 @@ function getLogoDataUrl() {
     const tempCtx = tempCanvas.getContext("2d");
     tempCtx.drawImage(img, 0, 0);
 
-    // Locate the yellow/gold circular seal bounding box directly so outer borders & white space are cropped out
+    // Find the yellow/gold circular seal bounds directly so any outer white padding is stripped
     const pixels = tempCtx.getImageData(0, 0, w, h).data;
     let minX = w, minY = h, maxX = 0, maxY = 0;
     for (let y = 0; y < h; y++) {
@@ -1216,9 +1242,9 @@ function getLogoDataUrl() {
     outCanvas.height = size;
     const outCtx = outCanvas.getContext("2d");
 
-    // Clip to a clean circle so no square corners ever show in the PDF
+    // Clip slightly inside the outer rim (97%) so zero white border bleeds around the gold ring
     outCtx.beginPath();
-    outCtx.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2);
+    outCtx.arc(size / 2, size / 2, (size / 2) * 0.97, 0, Math.PI * 2);
     outCtx.closePath();
     outCtx.clip();
 
@@ -1309,6 +1335,7 @@ document.getElementById("export-analytics-pdf").addEventListener("click", () => 
     docPdf.text(kpi.sub, x + 3, yPos + 19.5);
   });
 
+  // Historical Comparison Bar Chart ONLY (Donut chart intentionally excluded from PDF)
   yPos += 29;
   const historyMeta = buildHistoricalBuckets(analyticsPeriod);
   docPdf.setFont("helvetica", "bold");
