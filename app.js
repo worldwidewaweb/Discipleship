@@ -32,7 +32,7 @@ const provider = new GoogleAuthProvider();
 enableIndexedDbPersistence(db).catch((err) => console.warn("Offline persistence:", err.code));
 
 // ============================================================
-// CENTRAL GOOGLE DRIVE UPLOAD HELPER (VIA APPS SCRIPT)
+// CENTRAL GOOGLE DRIVE HELPERS (VIA APPS SCRIPT)
 // ============================================================
 function fileToBase64(file) {
   return new Promise((resolve, reject) => {
@@ -53,6 +53,16 @@ function sanitizeDrivePart(value, fallback = "") {
     .replace(/\s+/g, " ")
     .trim();
   return cleaned || fallback;
+}
+
+function formatMonthYearFolder(dateStr) {
+  const safe = sanitizeDrivePart(dateStr, new Date().toISOString().slice(0, 10));
+  const [y, m] = safe.split("-").map(Number);
+  if (!y || !m) return "General";
+  return new Date(y, m - 1, 1).toLocaleDateString("en-US", {
+    month: "long",
+    year: "numeric"
+  });
 }
 
 function getFileExtension(file) {
@@ -92,6 +102,7 @@ async function uploadSingleFileToCentralDrive(file, {
     : `${safeDisciple}_${safeDiscipler}_${safeActivity}_${safeDate}${countSuffix}${ext}`;
 
   const subFolder = isGroup ? "Group Discipleship" : safeDisciple;
+  const monthYearFolder = formatMonthYearFolder(safeDate);
   const base64Data = await fileToBase64(file);
 
   const res = await fetch(APPS_SCRIPT_UPLOAD_URL, {
@@ -102,6 +113,7 @@ async function uploadSingleFileToCentralDrive(file, {
       meetingType,
       disciplerFolder: safeDiscipler,
       subFolder,
+      monthYearFolder,
       fileName,
       mimeType: file.type || "image/jpeg",
       base64Data
@@ -122,6 +134,30 @@ async function uploadSingleFileToCentralDrive(file, {
     name: data.name,
     webViewLink: data.webViewLink || `https://drive.google.com/file/d/${data.id}/view`
   };
+}
+
+async function deleteDrivePhotosByIds(fileIds) {
+  const uniqueIds = [...new Set((fileIds || []).filter(Boolean))];
+  if (uniqueIds.length === 0) return;
+
+  const res = await fetch(APPS_SCRIPT_UPLOAD_URL, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify({
+      secret: APPS_SCRIPT_UPLOAD_SECRET,
+      action: "deleteFiles",
+      fileIds: uniqueIds
+    })
+  });
+
+  if (!res.ok) {
+    throw new Error(`Drive delete request failed (${res.status})`);
+  }
+
+  const data = await res.json();
+  if (!data.ok) {
+    throw new Error(data.error || "Failed to delete file(s) from Google Drive.");
+  }
 }
 
 // App State
@@ -2083,7 +2119,7 @@ document.addEventListener("keydown", (e) => {
 });
 
 // ============================================================
-// CALENDAR EVENT MODAL + CENTRAL GOOGLE DRIVE UPLOAD BIN LOGIC
+// CALENDAR EVENT MODAL + CENTRAL GOOGLE DRIVE UPLOAD & DELETE LOGIC
 // ============================================================
 const eventModal = document.getElementById("event-modal");
 const deleteEventBtn = document.getElementById("delete-event-btn");
@@ -2095,6 +2131,7 @@ const uploadStatusEl = document.getElementById("ev-upload-status");
 
 let activeGroupSessionsForEdit = [];
 let existingDrivePhotos = [];
+let removedDrivePhotoIds = [];
 let pendingPhotoFiles = [];
 
 function renderPhotoGalleries() {
@@ -2117,7 +2154,7 @@ function renderPhotoGalleries() {
           <a href="${driveViewUrl}" data-drive-link="true" target="_blank" rel="noopener noreferrer" title="Open in Google Drive" class="absolute bottom-2 right-2 px-2 py-1 rounded-md bg-slate-900/80 hover:bg-slate-900 text-white text-[10px] font-semibold backdrop-blur-xs transition">
             Drive &#8599;
           </a>
-          <button type="button" data-remove-saved-photo="${idx}" title="Detach photo" class="absolute top-2 right-2 w-6 h-6 rounded-full bg-slate-900/80 text-white text-xs flex items-center justify-center opacity-0 group-hover:opacity-100 transition hover:bg-rose-600 cursor-pointer">
+          <button type="button" data-remove-saved-photo="${idx}" title="Remove photo" class="absolute top-2 right-2 w-6 h-6 rounded-full bg-slate-900/80 text-white text-xs flex items-center justify-center opacity-0 group-hover:opacity-100 transition hover:bg-rose-600 cursor-pointer">
             &times;
           </button>
         </div>
@@ -2181,7 +2218,8 @@ savedPhotosGrid.addEventListener("click", (e) => {
   const removeBtn = e.target.closest("[data-remove-saved-photo]");
   if (removeBtn) {
     const idx = Number(removeBtn.dataset.removeSavedPhoto);
-    existingDrivePhotos.splice(idx, 1);
+    const [removed] = existingDrivePhotos.splice(idx, 1);
+    if (removed?.id) removedDrivePhotoIds.push(removed.id);
     renderPhotoGalleries();
     return;
   }
@@ -2246,6 +2284,7 @@ function openEventModal(ev = {}) {
   pendingPhotoFiles.forEach(p => { if (p.previewUrl) URL.revokeObjectURL(p.previewUrl); });
   pendingPhotoFiles = [];
   existingDrivePhotos = Array.isArray(ev.drivePhotos) ? [...ev.drivePhotos] : [];
+  removedDrivePhotoIds = [];
   setUploadStatus("");
   renderPhotoGalleries();
 
@@ -2280,6 +2319,7 @@ function closeEventModal() {
   pendingPhotoFiles.forEach(p => { if (p.previewUrl) URL.revokeObjectURL(p.previewUrl); });
   pendingPhotoFiles = [];
   existingDrivePhotos = [];
+  removedDrivePhotoIds = [];
   setUploadStatus("");
 }
 
@@ -2438,10 +2478,15 @@ document.getElementById("event-modal-form").addEventListener("submit", async (e)
       await batch.commit();
     }
 
+    if (removedDrivePhotoIds.length > 0) {
+      setUploadStatus("Removing detached photo(s) from Google Drive...");
+      await deleteDrivePhotosByIds(removedDrivePhotoIds);
+    }
+
     closeEventModal();
   } catch (err) {
     console.error("Save/Upload error:", err);
-    alert(`Could not upload photo to Google Drive: ${err.message}`);
+    alert(`Could not save meetup or update Google Drive: ${err.message}`);
     setUploadStatus("");
   } finally {
     submitBtn.disabled = false;
@@ -2453,17 +2498,62 @@ deleteEventBtn.addEventListener("click", async () => {
   const groupBatchId = document.getElementById("ev-group-batch-id").value;
 
   if (groupBatchId && activeGroupSessionsForEdit.length > 0) {
-    if (confirm("Remove this entire group discipleship session for all checked disciples?")) {
+    if (!confirm("Remove this entire group discipleship session and delete its Google Drive photo(s)?")) return;
+
+    try {
+      deleteEventBtn.disabled = true;
+      const photoIdsToDelete = [
+        ...removedDrivePhotoIds,
+        ...existingDrivePhotos.map(p => p.id),
+        ...activeGroupSessionsForEdit.flatMap(s => (Array.isArray(s.drivePhotos) ? s.drivePhotos.map(p => p.id) : []))
+      ];
+
+      if (photoIdsToDelete.length > 0) {
+        setUploadStatus("Deleting photo(s) from Google Drive...");
+        await deleteDrivePhotosByIds(photoIdsToDelete);
+      }
+
+      setUploadStatus("Removing session from database...");
       const batch = writeBatch(db);
       activeGroupSessionsForEdit.forEach(s => {
         batch.delete(doc(db, "sessions", s.id));
       });
       await batch.commit();
       closeEventModal();
+    } catch (err) {
+      console.error("Delete group session error:", err);
+      alert(`Failed to delete session/photos: ${err.message}`);
+      setUploadStatus("");
+    } finally {
+      deleteEventBtn.disabled = false;
     }
-  } else if (singleId && confirm("Remove this scheduled meetup?")) {
-    await deleteDoc(doc(db, "sessions", singleId));
-    closeEventModal();
+  } else if (singleId) {
+    if (!confirm("Remove this scheduled meetup and delete its Google Drive photo(s)?")) return;
+
+    try {
+      deleteEventBtn.disabled = true;
+      const session = allSessions.find(s => s.id === singleId);
+      const photoIdsToDelete = [
+        ...removedDrivePhotoIds,
+        ...existingDrivePhotos.map(p => p.id),
+        ...(Array.isArray(session?.drivePhotos) ? session.drivePhotos.map(p => p.id) : [])
+      ];
+
+      if (photoIdsToDelete.length > 0) {
+        setUploadStatus("Deleting photo(s) from Google Drive...");
+        await deleteDrivePhotosByIds(photoIdsToDelete);
+      }
+
+      setUploadStatus("Removing event from database...");
+      await deleteDoc(doc(db, "sessions", singleId));
+      closeEventModal();
+    } catch (err) {
+      console.error("Delete event error:", err);
+      alert(`Failed to delete event/photos: ${err.message}`);
+      setUploadStatus("");
+    } finally {
+      deleteEventBtn.disabled = false;
+    }
   }
 });
 
@@ -2719,6 +2809,7 @@ window.migrateExistingDriveFilesAndNames = async function () {
     const safeActivity = sanitizeDrivePart(getSessionActivityLabel(s), "Meet-up");
     const safeDate = sanitizeDrivePart(s.date, new Date().toISOString().slice(0, 10));
     const subFolder = isGroup ? "Group Discipleship" : discipleName;
+    const monthYearFolder = formatMonthYearFolder(safeDate);
 
     const updatedPhotos = photos.map((p, idx) => {
       const oldName = p.name || "";
@@ -2735,6 +2826,7 @@ window.migrateExistingDriveFilesAndNames = async function () {
         newFileName,
         disciplerFolder: disciplerName,
         subFolder,
+        monthYearFolder,
         meetingType: isGroup ? "group" : "one-on-one"
       });
 
