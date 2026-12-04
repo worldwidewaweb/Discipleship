@@ -1793,6 +1793,7 @@ function getRankBadgeStyle(rankIndex) {
 function renderLeaderListHTML(items, startRankIndex, roleKind) {
   return items.map((item, idx) => {
     const absIdx = startRankIndex + idx;
+    const rankNum = absIdx + 1;
     const style = getRankBadgeStyle(absIdx);
     const subLine = roleKind === "disciple" && item.discipler
       ? `<p class="text-[11px] text-slate-400">Discipler: ${escapeHtml(item.discipler)}</p>`
@@ -1807,7 +1808,7 @@ function renderLeaderListHTML(items, startRankIndex, roleKind) {
         class="w-full text-left px-5 py-3 flex items-center justify-between gap-3 text-sm transition-colors cursor-pointer ${style.rowClass}"
       >
         <div class="flex items-center gap-3 min-w-0">
-          <span class="w-2 h-2 rounded-full ${style.badgeClass} shrink-0"></span>
+          <span class="w-6 h-6 rounded-full text-xs font-extrabold flex items-center justify-center shrink-0 ${style.badgeClass}">${rankNum}</span>
           <div class="min-w-0">
             <p class="font-semibold text-slate-800 truncate">${escapeHtml(item.name)}</p>
             ${subLine}
@@ -2412,28 +2413,46 @@ function buildMeetingSummaryOverviewRows(allDisciplerSummaries) {
 }
 
 // Builds unranked rows for One-on-One, Group Discipleship, or Mentoring
+// Disciples list is sorted descending by meeting count (most to least meetings)
 function buildSectionRowsByType(meetings, targetType) {
-  const filtered = (meetings || [])
-    .filter(s => (s.meetingType || "one-on-one") === targetType)
-    .sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+  const allMeetingsList = meetings || [];
+  const filtered = allMeetingsList
+    .filter(s => (s.meetingType || "one-on-one") === targetType);
 
   if (filtered.length === 0) return [];
 
+  const getDiscipleMeetingCount = (discipleId) => {
+    if (!discipleId) return 0;
+    return allMeetingsList.filter(item => item.discipleId === discipleId).length;
+  };
+
   if (targetType === "one-on-one") {
-    return filtered.map(s => {
-      const leaderRaw = resolveLeaderForSession(s);
-      const leaderMember = findMemberByLookup(null, leaderRaw);
-      const leaderNickname = leaderMember ? getNicknameOnlyName(leaderMember, leaderRaw) : leaderRaw;
+    return filtered
+      .map(s => {
+        const leaderRaw = resolveLeaderForSession(s);
+        const leaderMember = findMemberByLookup(null, leaderRaw);
+        const leaderNickname = leaderMember ? getNicknameOnlyName(leaderMember, leaderRaw) : leaderRaw;
 
-      const discipleMember = allDisciples.find(d => d.id === s.discipleId);
-      const discipleFullName = getFullLegalName(discipleMember);
+        const discipleMember = allDisciples.find(d => d.id === s.discipleId);
+        const discipleFullName = getFullLegalName(discipleMember);
+        const discipleCount = getDiscipleMeetingCount(s.discipleId);
 
-      return [
-        formatReadableDate(s.date),
-        leaderNickname,
-        discipleFullName
-      ];
-    });
+        return {
+          sortCount: discipleCount,
+          date: s.date || "",
+          row: [
+            formatReadableDate(s.date),
+            leaderNickname,
+            discipleFullName
+          ]
+        };
+      })
+      .sort((a, b) =>
+        b.sortCount - a.sortCount ||
+        b.date.localeCompare(a.date) ||
+        a.row[2].localeCompare(b.row[2])
+      )
+      .map(item => item.row);
   }
 
   const batchMap = new Map();
@@ -2447,28 +2466,44 @@ function buildSectionRowsByType(meetings, targetType) {
     const batchKey = getGroupBatchKey(s);
     const attendeeMember = allDisciples.find(d => d.id === s.discipleId);
     const attendeeFullName = getFullLegalName(attendeeMember);
+    const attendeeCount = getDiscipleMeetingCount(s.discipleId);
 
     if (!batchMap.has(batchKey)) {
       batchMap.set(batchKey, {
-        date: s.date,
+        date: s.date || "",
         leaderName,
-        attendees: new Set()
+        attendees: new Map(),
+        maxAttendeeCount: 0
       });
     }
 
     const entry = batchMap.get(batchKey);
+    if (attendeeCount > entry.maxAttendeeCount) {
+      entry.maxAttendeeCount = attendeeCount;
+    }
     if (attendeeFullName && attendeeFullName !== "Unknown Member") {
-      entry.attendees.add(attendeeFullName);
+      entry.attendees.set(attendeeFullName, attendeeCount);
     }
   });
 
   return Array.from(batchMap.values())
-    .sort((a, b) => (b.date || "").localeCompare(a.date || "") || a.leaderName.localeCompare(b.leaderName))
-    .map(item => [
-      formatReadableDate(item.date),
-      item.leaderName,
-      Array.from(item.attendees).sort((a, b) => a.localeCompare(b)).join(", ") || "—"
-    ]);
+    .sort((a, b) =>
+      b.maxAttendeeCount - a.maxAttendeeCount ||
+      b.date.localeCompare(a.date) ||
+      a.leaderName.localeCompare(b.leaderName)
+    )
+    .map(item => {
+      const sortedAttendees = Array.from(item.attendees.entries())
+        .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+        .map(([name]) => name)
+        .join(", ");
+
+      return [
+        formatReadableDate(item.date),
+        item.leaderName,
+        sortedAttendees || "—"
+      ];
+    });
 }
 
 document.getElementById("export-analytics-pdf").addEventListener("click", () => {
@@ -3873,7 +3908,6 @@ function openMemberEditModal(id) {
 
   document.getElementById("edit-sessions-count").textContent = `${memberLogs.length} ${memberLogs.length === 1 ? "meeting" : "meetings"}`;
 
-  // Instagram-style 3-column photo gallery strip at top of feed if member has photos
   const igGalleryBannerHtml = allMemberPhotos.length > 0
     ? `
       <div class="mb-4 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs">
