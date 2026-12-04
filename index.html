@@ -166,17 +166,20 @@
           <div class="lg:col-span-5 bg-white p-6 rounded-2xl border border-slate-200 shadow-2xs space-y-4">
             <div>
               <h2 class="text-base font-bold text-slate-900">Quick Log Discipleship Meetup</h2>
-              <p class="text-xs text-slate-500">Record a 1-on-1 or Group Discipleship attendance instantly.</p>
+              <p class="text-xs text-slate-500">Record a 1-on-1, Group Discipleship, or Mentoring lesson.</p>
             </div>
 
             <form id="dash-meeting-form" class="space-y-4">
               <input type="hidden" id="dash-meeting-type" value="one-on-one" />
-              <div class="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-xl">
-                <button type="button" data-dash-type="one-on-one" class="dash-type-btn py-2 px-3 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-2xs inline-flex items-center justify-center gap-1.5 transition">
+              <div class="grid grid-cols-3 gap-1.5 p-1 bg-slate-100 rounded-xl">
+                <button type="button" data-dash-type="one-on-one" class="dash-type-btn py-2 px-2.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-2xs inline-flex items-center justify-center gap-1.5 transition">
                   One-on-One
                 </button>
-                <button type="button" data-dash-type="group" class="dash-type-btn py-2 px-3 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 inline-flex items-center justify-center gap-1.5 transition">
+                <button type="button" data-dash-type="group" class="dash-type-btn py-2 px-2.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 inline-flex items-center justify-center gap-1.5 transition">
                   Group Discipleship
+                </button>
+                <button type="button" data-dash-type="mentoring" class="dash-type-btn py-2 px-2.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 inline-flex items-center justify-center gap-1.5 transition">
+                  Mentoring
                 </button>
               </div>
 
@@ -217,6 +220,29 @@
                 </div>
               </div>
 
+              <!-- Mentoring Section -->
+              <div id="dash-mentoring-section" class="hidden space-y-3">
+                <div class="relative">
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Mentor</label>
+                  <input type="hidden" id="dash-mentoring-mentor-value" />
+                  <input id="dash-mentoring-mentor-search" type="text" autocomplete="off" placeholder="Search or enter mentor name..." class="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:border-amber-500" />
+                  <div id="dash-mentoring-mentor-suggestions" class="hidden absolute left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-lg max-h-48 overflow-y-auto z-20 divide-y divide-slate-100"></div>
+                </div>
+
+                <div>
+                  <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-xs font-semibold text-slate-700">Mentees <span id="dash-mentoring-selected-count" class="text-indigo-600 font-bold">(0 selected)</span></span>
+                    <div class="flex items-center gap-2">
+                      <button type="button" id="dash-mentoring-select-all" class="hidden text-[11px] font-semibold text-indigo-600 hover:underline cursor-pointer">Select All</button>
+                      <button type="button" id="dash-mentoring-clear-all" class="hidden text-[11px] font-semibold text-slate-400 hover:text-slate-700 cursor-pointer">Clear</button>
+                    </div>
+                  </div>
+                  <div id="dash-mentoring-checklist" class="max-h-44 overflow-y-auto p-2 rounded-xl border border-slate-200 bg-slate-50/70 space-y-1.5">
+                    <p class="text-xs text-slate-400 py-3 text-center">Select a mentor above to load mentees.</p>
+                  </div>
+                </div>
+              </div>
+
               <!-- Date & Activity -->
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
@@ -224,7 +250,7 @@
                   <input id="dash-meeting-date" type="date" required class="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:border-amber-500" />
                 </div>
 
-                <div>
+                <div id="dash-activity-wrapper">
                   <label class="block text-xs font-semibold text-slate-700 mb-1">Activity Type</label>
                   <input type="hidden" id="dash-meeting-activity" value="Lesson" />
                   <div class="grid grid-cols-3 gap-1 p-1 bg-slate-100 rounded-xl">
@@ -246,7 +272,7 @@
             <div class="flex items-center justify-between mb-3">
               <div>
                 <h2 class="text-base font-bold text-slate-900">Recent Discipleship Meetups</h2>
-                <p class="text-xs text-slate-500">Latest 1-on-1 and Group sessions logged across the church</p>
+                <p class="text-xs text-slate-500">Latest 1-on-1, Group, and Mentoring sessions logged across the church</p>
               </div>
               <button type="button" data-tab="calendar" class="main-tab-jump text-xs font-semibold text-amber-600 hover:text-amber-700 cursor-pointer">Open Calendar &rarr;</button>
             </div>
@@ -449,9 +475,10 @@
         <input type="hidden" id="ev-group-batch-id" />
         <input type="hidden" id="ev-meeting-type" value="one-on-one" />
 
-        <div id="ev-type-wrapper" class="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-xl">
-          <button type="button" data-ev-type="one-on-one" class="ev-type-btn py-2 px-3 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-2xs inline-flex items-center justify-center gap-1.5 transition">One-on-One</button>
-          <button type="button" data-ev-type="group" class="ev-type-btn py-2 px-3 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 inline-flex items-center justify-center gap-1.5 transition">Group Discipleship</button>
+        <div id="ev-type-wrapper" class="grid grid-cols-3 gap-1.5 p-1 bg-slate-100 rounded-xl">
+          <button type="button" data-ev-type="one-on-one" class="ev-type-btn py-2 px-2.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-2xs inline-flex items-center justify-center gap-1.5 transition">One-on-One</button>
+          <button type="button" data-ev-type="group" class="ev-type-btn py-2 px-2.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 inline-flex items-center justify-center gap-1.5 transition">Group Discipleship</button>
+          <button type="button" data-ev-type="mentoring" class="ev-type-btn py-2 px-2.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 inline-flex items-center justify-center gap-1.5 transition">Mentoring</button>
         </div>
 
         <!-- 1-on-1 Section -->
@@ -489,12 +516,33 @@
           </div>
         </div>
 
+        <!-- Mentoring Section -->
+        <div id="ev-mentoring-section" class="hidden space-y-3">
+          <div class="relative">
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Mentor</label>
+            <input type="hidden" id="ev-mentoring-mentor-value" />
+            <input id="ev-mentoring-mentor-search" type="text" autocomplete="off" placeholder="Search or enter mentor name..." class="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:border-amber-500" />
+            <div id="ev-mentoring-mentor-suggestions" class="hidden absolute left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-lg max-h-44 overflow-y-auto z-20 divide-y divide-slate-100"></div>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-xs font-semibold text-slate-700">Mentees <span id="ev-mentoring-selected-count" class="text-indigo-600 font-bold">(0 selected)</span></span>
+              <div class="flex items-center gap-2">
+                <button type="button" id="ev-mentoring-select-all" class="hidden text-[11px] font-semibold text-indigo-600 hover:underline cursor-pointer">Select All</button>
+                <button type="button" id="ev-mentoring-clear-all" class="hidden text-[11px] font-semibold text-slate-400 hover:text-slate-700 cursor-pointer">Clear</button>
+              </div>
+            </div>
+            <div id="ev-mentoring-checklist" class="max-h-40 overflow-y-auto p-2 rounded-xl border border-slate-200 bg-slate-50/70 space-y-1.5"></div>
+          </div>
+        </div>
+
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label for="ev-date" class="block text-xs font-semibold text-slate-700 mb-1">Date</label>
             <input id="ev-date" type="date" required class="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:border-amber-500" />
           </div>
-          <div>
+          <div id="ev-activity-wrapper">
             <label class="block text-xs font-semibold text-slate-700 mb-1">Activity</label>
             <input type="hidden" id="ev-activity" value="Lesson" />
             <div class="grid grid-cols-3 gap-1 p-1 bg-slate-100 rounded-xl">
@@ -510,7 +558,7 @@
           <label class="block text-xs font-semibold text-slate-700">Meetup Photos (Central Google Drive)</label>
           <div id="ev-photo-dropzone" class="border-2 border-dashed border-slate-300 hover:border-amber-500 rounded-xl p-4 text-center cursor-pointer transition bg-slate-50/60">
             <p class="text-xs font-semibold text-slate-700">Click or drag &amp; drop photos here</p>
-            <p class="text-[11px] text-slate-400 mt-0.5">Automatically organized by Discipler &rarr; Disciple &rarr; Month/Year</p>
+            <p class="text-[11px] text-slate-400 mt-0.5">Automatically organized by Leader &rarr; Disciple / Session &rarr; Month/Year</p>
             <input id="ev-photo-input" type="file" accept="image/*" multiple class="hidden" />
           </div>
           <div id="ev-saved-photos-grid" class="hidden"></div>
