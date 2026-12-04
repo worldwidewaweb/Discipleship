@@ -1200,7 +1200,7 @@ function renderCharts() {
   });
 }
 
-function getLogoDataUrl() {
+function getLogoDataUrl({ maxSize = 512, bgColor = null, mimeType = "image/png", quality = 0.92 } = {}) {
   const img = document.getElementById("church-logo-img");
   if (!img || !img.complete || img.naturalWidth === 0) return null;
   try {
@@ -1229,38 +1229,72 @@ function getLogoDataUrl() {
       }
     }
 
-    if (maxX <= minX || maxY <= minY) {
-      return tempCanvas.toDataURL("image/png");
-    }
-
-    const cropW = maxX - minX + 1;
-    const cropH = maxY - minY + 1;
-    const size = Math.max(cropW, cropH);
+    const hasBounds = maxX > minX && maxY > minY;
+    const cropX = hasBounds ? minX : 0;
+    const cropY = hasBounds ? minY : 0;
+    const cropW = hasBounds ? maxX - minX + 1 : w;
+    const cropH = hasBounds ? maxY - minY + 1 : h;
+    const rawSize = Math.max(cropW, cropH);
+    const outSize = maxSize ? Math.min(rawSize, maxSize) : rawSize;
+    const scale = outSize / rawSize;
+    const drawW = Math.round(cropW * scale);
+    const drawH = Math.round(cropH * scale);
+    const drawX = Math.floor((outSize - drawW) / 2);
+    const drawY = Math.floor((outSize - drawH) / 2);
 
     const outCanvas = document.createElement("canvas");
-    outCanvas.width = size;
-    outCanvas.height = size;
+    outCanvas.width = outSize;
+    outCanvas.height = outSize;
     const outCtx = outCanvas.getContext("2d");
+    outCtx.imageSmoothingEnabled = true;
+    outCtx.imageSmoothingQuality = "high";
 
-    // Clip slightly inside the outer rim (97%) so zero white border bleeds around the gold ring
-    outCtx.beginPath();
-    outCtx.arc(size / 2, size / 2, (size / 2) * 0.97, 0, Math.PI * 2);
-    outCtx.closePath();
-    outCtx.clip();
+    if (bgColor) {
+      outCtx.fillStyle = bgColor;
+      outCtx.fillRect(0, 0, outSize, outSize);
+    }
 
-    outCtx.fillStyle = "#ffffff";
-    outCtx.fillRect(0, 0, size, size);
+    if (hasBounds) {
+      // Clip slightly inside the outer rim (97%) so zero white border bleeds around the gold ring
+      outCtx.save();
+      outCtx.beginPath();
+      outCtx.arc(outSize / 2, outSize / 2, (outSize / 2) * 0.97, 0, Math.PI * 2);
+      outCtx.closePath();
+      outCtx.clip();
 
-    outCtx.drawImage(
-      tempCanvas,
-      minX, minY, cropW, cropH,
-      Math.floor((size - cropW) / 2), Math.floor((size - cropH) / 2), cropW, cropH
-    );
+      outCtx.fillStyle = "#ffffff";
+      outCtx.fillRect(0, 0, outSize, outSize);
+      outCtx.drawImage(tempCanvas, cropX, cropY, cropW, cropH, drawX, drawY, drawW, drawH);
+      outCtx.restore();
+    } else {
+      outCtx.drawImage(tempCanvas, cropX, cropY, cropW, cropH, drawX, drawY, drawW, drawH);
+    }
 
-    return outCanvas.toDataURL("image/png");
+    return outCanvas.toDataURL(mimeType, quality);
   } catch {
     return null;
   }
+}
+
+function getCompressedChartDataUrl(sourceCanvas, maxWidth = 1400, quality = 0.88) {
+  if (!sourceCanvas || sourceCanvas.width === 0 || sourceCanvas.height === 0) return null;
+  const scale = sourceCanvas.width > maxWidth ? maxWidth / sourceCanvas.width : 1;
+  const targetW = Math.round(sourceCanvas.width * scale);
+  const targetH = Math.round(sourceCanvas.height * scale);
+
+  const offscreen = document.createElement("canvas");
+  offscreen.width = targetW;
+  offscreen.height = targetH;
+  const ctx = offscreen.getContext("2d");
+
+  // Chart.js canvas is transparent by default; fill white so JPEG has no black background
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, targetW, targetH);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(sourceCanvas, 0, 0, targetW, targetH);
+
+  return offscreen.toDataURL("image/jpeg", quality);
 }
 
 function applyCroppedLogoToUI() {
@@ -1290,7 +1324,7 @@ applyCroppedLogoToUI();
 
 document.getElementById("export-analytics-pdf").addEventListener("click", () => {
   const { jsPDF } = window.jspdf;
-  const docPdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+  const docPdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4", compress: true });
   const { label, periodSessions, topDisciplers, topDisciples } = getAnalyticsSnapshot();
 
   const pageWidth = docPdf.internal.pageSize.getWidth();
@@ -1305,10 +1339,15 @@ document.getElementById("export-analytics-pdf").addEventListener("click", () => 
   docPdf.setFillColor(245, 184, 26);
   docPdf.rect(0, 35, pageWidth, 1.5, "F");
 
-  const logoData = getLogoDataUrl();
+  const logoData = getLogoDataUrl({
+    maxSize: 320,
+    bgColor: "#0f172a",
+    mimeType: "image/jpeg",
+    quality: 0.9
+  });
   const textStartX = logoData ? margin + 27 : margin;
   if (logoData) {
-    docPdf.addImage(logoData, "PNG", margin, 6.5, 23, 23);
+    docPdf.addImage(logoData, "JPEG", margin, 6.5, 23, 23);
   }
 
   docPdf.setTextColor(255, 255, 255);
@@ -1370,12 +1409,12 @@ document.getElementById("export-analytics-pdf").addEventListener("click", () => 
   yPos += 3;
 
   const trendCanvas = document.getElementById("meetings-trend-chart");
-  if (trendCanvas) {
-    const trendImg = trendCanvas.toDataURL("image/png", 1.0);
+  const trendImg = getCompressedChartDataUrl(trendCanvas, 1400, 0.88);
+  if (trendImg) {
     const fullChartWidth = pageWidth - margin * 2;
     docPdf.setDrawColor(226, 232, 240);
     docPdf.roundedRect(margin, yPos, fullChartWidth, 54, 2, 2, "S");
-    docPdf.addImage(trendImg, "PNG", margin + 2, yPos + 2, fullChartWidth - 4, 50);
+    docPdf.addImage(trendImg, "JPEG", margin + 2, yPos + 2, fullChartWidth - 4, 50);
     yPos += 62;
   }
 
