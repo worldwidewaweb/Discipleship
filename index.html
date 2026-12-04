@@ -109,78 +109,84 @@
 <body class="min-h-screen antialiased">
 
   <!-- FULL-SCREEN LOGIN GATE (SHOWN UNTIL AUTHENTICATED) -->
-  <div id="login-gate" class="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-950 via-slate-900 to-slate-800 px-4 py-10">
-    <div class="w-full max-w-md bg-white rounded-3xl border border-slate-200/90 shadow-2xl p-8 space-y-6 text-center">
-      <div class="flex flex-col items-center space-y-3">
-        <img id="login-gate-logo" src="logo.png" alt="CBC Family Cavite Logo" class="w-20 h-20 rounded-2xl object-contain bg-white border border-slate-200 p-1.5 shadow-sm" />
-        <div>
-          <span class="inline-block text-[10px] font-bold uppercase tracking-widest text-amber-700 bg-amber-100 px-2.5 py-0.5 rounded-full">
-            Authorized Leaders Only
-          </span>
-          <h1 class="text-xl font-extrabold text-slate-900 tracking-tight mt-2">
-            CBC Family Cavite
-          </h1>
-          <p class="text-xs font-medium text-slate-500 mt-0.5">
-            Discipleship Monitoring System
+  <div id="login-gate" class="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-950 via-amber-950/90 to-slate-900 px-4 py-10">
+    <div class="w-full max-w-md bg-white rounded-3xl border border-amber-200/70 shadow-2xl overflow-hidden text-center">
+      <div class="h-2 w-full bg-gradient-to-r from-amber-500 via-orange-500 to-sky-600"></div>
+      <div class="p-8 space-y-6">
+        <div class="flex flex-col items-center space-y-3">
+          <img id="login-gate-logo" src="logo.png" alt="CBC Family Cavite Logo" class="w-24 h-24 rounded-full object-cover ring-4 ring-amber-400/50 shadow-md shrink-0" />
+          <div>
+            <span class="inline-block text-[10px] font-bold uppercase tracking-widest text-amber-800 bg-amber-100 border border-amber-200 px-2.5 py-0.5 rounded-full">
+              Authorized Leaders Only
+            </span>
+            <h1 class="text-xl font-extrabold text-slate-900 tracking-tight mt-2">
+              CBC Family Cavite
+            </h1>
+            <p class="text-xs font-medium text-sky-700 mt-0.5">
+              Discipleship Monitoring System
+            </p>
+          </div>
+        </div>
+
+        <div class="bg-amber-50/60 border border-amber-200/70 rounded-2xl p-4 text-left space-y-1.5">
+          <p class="text-xs font-bold text-slate-800">Sign in required</p>
+          <p class="text-[11px] text-slate-600 leading-relaxed">
+            Please sign in with your authorized Google account to access discipleship records, analytics, the master list, and the calendar.
           </p>
         </div>
-      </div>
 
-      <div class="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 text-left space-y-1.5">
-        <p class="text-xs font-bold text-slate-800">Sign in required</p>
-        <p class="text-[11px] text-slate-500 leading-relaxed">
-          Please sign in with your authorized Google account to access discipleship records, analytics, the master list, and the calendar.
-        </p>
-      </div>
+        <div id="login-error-box" class="hidden text-xs font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2.5 text-left"></div>
 
-      <div id="login-error-box" class="hidden text-xs font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2.5 text-left"></div>
+        <button
+          id="gate-login-btn"
+          type="button"
+          class="btn-interactive w-full py-3 px-4 rounded-xl bg-gradient-to-r from-slate-900 to-slate-800 hover:from-slate-800 hover:to-slate-700 text-white text-sm font-bold shadow-sm inline-flex items-center justify-center gap-2.5 cursor-pointer"
+        >
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#EA4335" d="M12 5c1.6 0 3 .6 4.1 1.7l3.1-3.1C17.3 1.8 14.8 1 12 1 7.4 1 3.5 3.6 1.6 7.4l3.7 2.8C6.2 7.2 8.9 5 12 5z"/>
+            <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.7-2.4 3.6l3.7 2.9c2.2-2 3.7-5 3.7-8.7z"/>
+            <path fill="#FBBC05" d="M5.3 14.8c-.2-.7-.4-1.5-.4-2.3s.2-1.6.4-2.3L1.6 7.4C.6 9.4 0 11.6 0 14s.6 4.6 1.6 6.6l3.7-2.8z"/>
+            <path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-3l-3.7-2.9c-1.1.7-2.5 1.2-4.3 1.2-3.1 0-5.8-2.1-6.7-5l-3.7 2.8C3.5 20.9 7.4 24 12 24z"/>
+          </svg>
+          <span>Continue with Google</span>
+        </button>
 
-      <button
-        id="gate-login-btn"
-        type="button"
-        class="btn-interactive w-full py-3 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold shadow-sm inline-flex items-center justify-center gap-2.5 cursor-pointer"
-      >
-        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-          <path fill="#EA4335" d="M12 5c1.6 0 3 .6 4.1 1.7l3.1-3.1C17.3 1.8 14.8 1 12 1 7.4 1 3.5 3.6 1.6 7.4l3.7 2.8C6.2 7.2 8.9 5 12 5z"/>
-          <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.7-2.4 3.6l3.7 2.9c2.2-2 3.7-5 3.7-8.7z"/>
-          <path fill="#FBBC05" d="M5.3 14.8c-.2-.7-.4-1.5-.4-2.3s.2-1.6.4-2.3L1.6 7.4C.6 9.4 0 11.6 0 14s.6 4.6 1.6 6.6l3.7-2.8z"/>
-          <path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-3l-3.7-2.9c-1.1.7-2.5 1.2-4.3 1.2-3.1 0-5.8-2.1-6.7-5l-3.7 2.8C3.5 20.9 7.4 24 12 24z"/>
-        </svg>
-        <span>Continue with Google</span>
-      </button>
-
-      <div id="gate-loading-state" class="hidden text-xs font-medium text-slate-500">
-        Signing in and syncing records...
+        <div id="gate-loading-state" class="hidden text-xs font-medium text-slate-500">
+          Signing in and syncing records...
+        </div>
       </div>
     </div>
   </div>
 
   <!-- MAIN APPLICATION SHELL (HIDDEN UNTIL SIGNED IN) -->
   <div id="app-shell" class="hidden min-h-screen flex flex-col">
+    <!-- Colored Top Accent Bar -->
+    <div class="h-1.5 w-full bg-gradient-to-r from-amber-500 via-orange-500 to-sky-600"></div>
+
     <!-- Top Header -->
-    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+    <header class="sticky top-0 z-30 bg-gradient-to-r from-amber-50/95 via-white/95 to-sky-50/90 backdrop-blur border-b border-amber-200/70">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="flex flex-wrap items-center justify-between gap-4 py-3.5">
-          <!-- Brand Identity -->
+        <div class="flex flex-wrap items-center justify-between gap-4 py-3">
+          <!-- Circular Logo + Colored Brand Identity -->
           <div class="flex items-center gap-3.5">
-            <img id="church-logo-img" src="logo.png" alt="CBC Family Cavite Logo" class="w-12 h-12 rounded-xl object-contain bg-white border border-slate-200 p-1 shadow-2xs shrink-0" />
+            <img id="church-logo-img" src="logo.png" alt="CBC Family Cavite Logo" class="w-12 h-12 rounded-full object-cover ring-2 ring-amber-400 shadow-xs shrink-0" />
             <div>
               <div class="flex items-center gap-2">
                 <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-slate-900">
                   CBC Family Cavite
                 </h1>
-                <span class="hidden sm:inline-block text-[11px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
+                <span class="hidden sm:inline-block text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-amber-400/25 text-amber-900 border border-amber-400/50">
                   Discipleship
                 </span>
               </div>
-              <p class="text-xs text-slate-500">Discipleship Monitoring &amp; Care</p>
+              <p class="text-xs font-medium text-sky-800/80">Discipleship Monitoring &amp; Care</p>
             </div>
           </div>
 
           <!-- Global Name Display Format & Auth -->
           <div class="flex items-center gap-2.5">
-            <label for="name-format" class="text-xs font-medium text-slate-500 hidden md:inline">Name Format:</label>
-            <select id="name-format" class="text-xs font-semibold bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-700 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-amber-400/40 cursor-pointer">
+            <label for="name-format" class="text-xs font-semibold text-slate-600 hidden md:inline">Name Format:</label>
+            <select id="name-format" class="text-xs font-semibold bg-white border border-amber-200/90 rounded-lg px-2.5 py-1.5 text-slate-800 hover:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-400/40 cursor-pointer">
               <option value="lastFirst" selected>Last, First</option>
               <option value="firstLast">First Last</option>
               <option value="nicknameOnly">Nickname Only</option>
@@ -190,7 +196,7 @@
             <button id="login-btn" type="button" class="btn-interactive hidden text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-900 text-white hover:bg-slate-800 cursor-pointer">
               Sign in
             </button>
-            <button id="logout-btn" type="button" class="btn-interactive hidden text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer">
+            <button id="logout-btn" type="button" class="btn-interactive hidden text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer">
               Sign out
             </button>
           </div>
@@ -226,7 +232,6 @@
 
       <!-- 1. DASHBOARD VIEW -->
       <section id="view-dashboard" class="space-y-7">
-        <!-- Top KPI Row -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs">
             <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Total Disciples</p>
@@ -261,7 +266,6 @@
           </div>
         </div>
 
-        <!-- Quick Log Form + Recent Activity -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-6 shadow-2xs">
             <div class="flex items-center justify-between mb-4">
@@ -404,7 +408,7 @@
               <button type="button" data-period="yearly" class="period-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition cursor-pointer">Yearly</button>
             </div>
 
-            <!-- Specific Period Picker (shown for Week / Month / Quarter / Yearly) -->
+            <!-- Specific Period Picker -->
             <div id="analytics-specific-picker-wrap" class="flex items-center gap-1.5">
               <select id="analytics-week-select" class="hidden px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:border-slate-900"></select>
               <input id="analytics-month-input" type="month" class="px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:border-slate-900" />
@@ -450,6 +454,42 @@
             <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Ratio</p>
             <p id="ana-ratio-value" class="text-xl font-extrabold text-amber-600 mt-1">1 : 0</p>
             <p id="ana-ratio-sub" class="text-[11px] text-slate-500 mt-0.5">Discipler : Disciple</p>
+          </div>
+        </div>
+
+        <!-- Period Correlation Strip (Previous vs Selected vs Most Recent / Next) -->
+        <div id="analytics-comparison-strip" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="bg-white rounded-2xl border border-slate-200 px-4 py-3.5 shadow-2xs flex items-center justify-between gap-3">
+            <div>
+              <p id="cmp-prev-label" class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Previous Period</p>
+              <p id="cmp-prev-detail" class="text-xs font-semibold text-slate-700 mt-0.5">—</p>
+            </div>
+            <div class="text-right">
+              <span id="cmp-prev-count" class="text-lg font-extrabold text-slate-900">0</span>
+              <span id="cmp-prev-delta" class="block text-[11px] font-semibold text-slate-500">—</span>
+            </div>
+          </div>
+
+          <div class="bg-amber-50/60 rounded-2xl border border-amber-200/90 px-4 py-3.5 shadow-2xs flex items-center justify-between gap-3">
+            <div>
+              <p id="cmp-current-label" class="text-[10px] font-bold uppercase tracking-wider text-amber-800">Selected Period</p>
+              <p id="cmp-current-detail" class="text-xs font-semibold text-slate-800 mt-0.5">—</p>
+            </div>
+            <div class="text-right">
+              <span id="cmp-current-count" class="text-lg font-extrabold text-amber-900">0</span>
+              <span id="cmp-current-sub" class="block text-[11px] font-medium text-amber-800/80">Active view</span>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 px-4 py-3.5 shadow-2xs flex items-center justify-between gap-3">
+            <div>
+              <p id="cmp-recent-label" class="text-[10px] font-bold uppercase tracking-wider text-sky-700">Most Recent / Next</p>
+              <p id="cmp-recent-detail" class="text-xs font-semibold text-slate-700 mt-0.5">—</p>
+            </div>
+            <div class="text-right">
+              <span id="cmp-recent-count" class="text-lg font-extrabold text-sky-800">0</span>
+              <span id="cmp-recent-delta" class="block text-[11px] font-semibold text-slate-500">—</span>
+            </div>
           </div>
         </div>
 
@@ -533,7 +573,6 @@
           </div>
         </div>
 
-        <!-- Add Member Form -->
         <form id="member-add-form" class="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
           <div>
             <label for="add-firstName" class="block text-[11px] font-semibold text-slate-500 mb-1">First Name</label>
@@ -565,7 +604,6 @@
           </button>
         </form>
 
-        <!-- Table View -->
         <div id="ml-table-container" class="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-x-auto">
           <table class="w-full text-left border-collapse">
             <thead>
@@ -583,7 +621,6 @@
           </table>
         </div>
 
-        <!-- Cards View -->
         <div id="ml-cards-container" class="hidden grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4"></div>
       </section>
 
@@ -609,7 +646,7 @@
     </main>
   </div>
 
-  <!-- PERSON OVERVIEW MODAL (FROM TOP 10 / HONORABLE MENTIONS) -->
+  <!-- PERSON OVERVIEW MODAL (FIGURE 1: [Name], [Discipler] & [Activity to the Discipler], [Disciples], then Meeting History both as Disciple & Discipler/DMD) -->
   <div id="person-overview-modal" class="hidden fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-[1px] flex items-center justify-center p-4">
     <div class="w-full max-w-xl bg-white rounded-2xl border border-slate-200 shadow-2xl max-h-[88vh] flex flex-col overflow-hidden">
       <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
@@ -639,11 +676,25 @@
           </div>
         </div>
 
-        <div id="overview-relations-box" class="text-xs text-slate-600 bg-amber-50/60 border border-amber-200/80 rounded-xl p-3.5 space-y-1"></div>
+        <!-- [Name], [Discipler] & [Activity to the Discipler], [Disciples] -->
+        <div id="overview-relations-box" class="text-xs text-slate-700 bg-amber-50/60 border border-amber-200/80 rounded-xl p-3.5 space-y-1.5">
+          <p><span class="font-bold text-slate-900">Name:</span> <span id="overview-rel-name">—</span></p>
+          <p><span class="font-bold text-slate-900">Discipler:</span> <span id="overview-rel-discipler">—</span></p>
+          <p><span class="font-bold text-slate-900">Activity to the Discipler:</span> <span id="overview-rel-activity-to-discipler">—</span></p>
+          <p><span class="font-bold text-slate-900">Disciples:</span> <span id="overview-rel-disciples">—</span></p>
+        </div>
 
-        <div class="space-y-2.5">
-          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">Meeting History</h4>
-          <div id="overview-history-list" class="space-y-2"></div>
+        <!-- Meeting History: Both as a Disciple and as a Discipler / DMD -->
+        <div class="space-y-4">
+          <div class="space-y-2">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">Meeting History — As a Disciple</h4>
+            <div id="overview-history-as-disciple" class="space-y-2"></div>
+          </div>
+
+          <div class="space-y-2">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">Meeting History — As a Discipler / DMD</h4>
+            <div id="overview-history-as-discipler" class="space-y-2"></div>
+          </div>
         </div>
       </div>
     </div>
@@ -738,7 +789,6 @@
           </div>
         </div>
 
-        <!-- Photo Dropzone -->
         <div class="space-y-2">
           <label class="block text-xs font-semibold text-slate-600">Meetup Photos (Optional — Uploaded to Google Drive)</label>
           <div id="ev-photo-dropzone" class="photo-dropzone border-2 border-dashed border-slate-300 rounded-xl p-4 text-center cursor-pointer hover:border-slate-400 transition">
@@ -769,7 +819,7 @@
     <div class="w-full max-w-lg bg-white h-full shadow-2xl flex flex-col border-l border-slate-200">
       <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
         <div class="flex items-center gap-3 min-w-0">
-          <div id="edit-avatar-initials" class="w-10 h-10 rounded-xl bg-slate-900 text-white font-extrabold text-sm flex items-center justify-center shrink-0">M</div>
+          <div id="edit-avatar-initials" class="w-10 h-10 rounded-full bg-amber-500 text-slate-950 font-extrabold text-sm flex items-center justify-center shrink-0">M</div>
           <div class="min-w-0">
             <h3 id="edit-card-header-title" class="text-base font-extrabold text-slate-900 truncate">Member</h3>
             <p class="text-xs text-slate-400">Profile &amp; Meeting History</p>
