@@ -391,6 +391,19 @@ function formatDisplayName(d) {
   }
 }
 
+function getFullLegalName(d) {
+  if (!d) return "Unknown Member";
+  const { first, last, nick } = getParsedNames(d);
+  const full = `${first} ${last}`.trim();
+  return full || d.fullName || nick || "Unknown Member";
+}
+
+function getNicknameOnlyName(d, fallback = "Unassigned") {
+  if (!d) return fallback;
+  const { first, nick } = getParsedNames(d);
+  return nick || first || d.fullName || fallback;
+}
+
 function getNicknameLabel(d) {
   if (!d) return "";
   const { first, last, nick } = getParsedNames(d);
@@ -527,12 +540,12 @@ function getSessionActivityLabel(session) {
 
 function getMeetingTypeBadge(meetingType) {
   if (meetingType === "mentoring") {
-    return `<span class="text-[10px] font-bold uppercase tracking-wider bg-indigo-100 text-indigo-900 border border-indigo-300 px-1.5 py-0.5 rounded">Mentoring</span>`;
+    return `<span class="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider bg-indigo-100 text-indigo-900 border border-indigo-300 px-2 py-0.5 rounded-full"><span class="w-1.5 h-1.5 rounded-full bg-indigo-600"></span>Mentoring</span>`;
   }
   if (meetingType === "group") {
-    return `<span class="text-[10px] font-bold uppercase tracking-wider bg-amber-100 text-amber-900 border border-amber-300 px-1.5 py-0.5 rounded">Group</span>`;
+    return `<span class="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider bg-amber-100 text-amber-900 border border-amber-300 px-2 py-0.5 rounded-full"><span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>Group</span>`;
   }
-  return `<span class="text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-600 border border-slate-200 px-1.5 py-0.5 rounded">1-on-1</span>`;
+  return `<span class="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider bg-sky-100 text-sky-900 border border-sky-300 px-2 py-0.5 rounded-full"><span class="w-1.5 h-1.5 rounded-full bg-sky-600"></span>1-on-1</span>`;
 }
 
 function getGroupBatchKey(session) {
@@ -574,8 +587,104 @@ function summarizeMeetingFormats(meetings) {
   return { oneOnOne, group, mentoring };
 }
 
-function formatFormatBreakdownText({ oneOnOne, group, mentoring }) {
-  return `${oneOnOne} 1-on-1 · ${group} Group · ${mentoring} Mentoring`;
+function renderThreeTypePills({ oneOnOne = 0, group = 0, mentoring = 0 }, compact = false) {
+  const padClass = compact ? "px-1.5 py-0.5 text-[10px]" : "px-2 py-0.5 text-[11px]";
+  return `
+    <span class="inline-flex flex-wrap items-center gap-1 align-middle">
+      <span class="inline-flex items-center gap-1 font-semibold rounded-md bg-sky-50 text-sky-800 border border-sky-200/80 ${padClass}">
+        <span class="w-1.5 h-1.5 rounded-full bg-sky-500"></span>${oneOnOne} 1-on-1
+      </span>
+      <span class="inline-flex items-center gap-1 font-semibold rounded-md bg-amber-50 text-amber-800 border border-amber-200/80 ${padClass}">
+        <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>${group} Group
+      </span>
+      <span class="inline-flex items-center gap-1 font-semibold rounded-md bg-indigo-50 text-indigo-800 border border-indigo-200/80 ${padClass}">
+        <span class="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>${mentoring} Mentoring
+      </span>
+    </span>
+  `;
+}
+
+function renderThreeTypeVisualPanel(formatCounts, periodLabel) {
+  const total = Math.max(0, formatCounts.oneOnOne + formatCounts.group + formatCounts.mentoring);
+  const pct = (val) => (total > 0 ? Math.round((val / total) * 100) : 0);
+
+  const items = [
+    {
+      label: "One-on-One",
+      count: formatCounts.oneOnOne,
+      percent: pct(formatCounts.oneOnOne),
+      cardClass: "bg-sky-50/70 border-sky-200/80",
+      dotClass: "bg-sky-500",
+      barClass: "bg-sky-500",
+      numClass: "text-sky-900"
+    },
+    {
+      label: "Group Discipleship",
+      count: formatCounts.group,
+      percent: pct(formatCounts.group),
+      cardClass: "bg-amber-50/70 border-amber-200/80",
+      dotClass: "bg-amber-500",
+      barClass: "bg-amber-500",
+      numClass: "text-amber-900"
+    },
+    {
+      label: "Mentoring",
+      count: formatCounts.mentoring,
+      percent: pct(formatCounts.mentoring),
+      cardClass: "bg-indigo-50/70 border-indigo-200/80",
+      dotClass: "bg-indigo-500",
+      barClass: "bg-indigo-600",
+      numClass: "text-indigo-900"
+    }
+  ];
+
+  return `
+    <div id="type-breakdown-visual" class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs mb-6">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+        <div>
+          <h3 class="text-sm font-bold text-slate-900">Discipleship Format Breakdown</h3>
+          <p class="text-xs text-slate-500">Distribution across One-on-One, Group Discipleship, and Mentoring (${escapeHtml(periodLabel)})</p>
+        </div>
+        <span class="text-xs font-bold text-slate-700 bg-slate-100 px-2.5 py-1 rounded-full">${total} Total Logged</span>
+      </div>
+
+      <div class="h-3 w-full rounded-full bg-slate-100 overflow-hidden flex mb-4">
+        <div class="bg-sky-500 h-full transition-all duration-300" style="width: ${pct(formatCounts.oneOnOne)}%" title="One-on-One: ${formatCounts.oneOnOne}"></div>
+        <div class="bg-amber-500 h-full transition-all duration-300" style="width: ${pct(formatCounts.group)}%" title="Group Discipleship: ${formatCounts.group}"></div>
+        <div class="bg-indigo-600 h-full transition-all duration-300" style="width: ${pct(formatCounts.mentoring)}%" title="Mentoring: ${formatCounts.mentoring}"></div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        ${items.map(it => `
+          <div class="rounded-xl border p-3.5 ${it.cardClass}">
+            <div class="flex items-center justify-between gap-2">
+              <span class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-800">
+                <span class="w-2.5 h-2.5 rounded-full ${it.dotClass}"></span>${it.label}
+              </span>
+              <span class="text-[11px] font-semibold text-slate-500">${it.percent}%</span>
+            </div>
+            <p class="text-2xl font-extrabold mt-1.5 ${it.numClass}">${it.count}</p>
+            <div class="mt-2 h-1.5 w-full rounded-full bg-white/80 overflow-hidden">
+              <div class="${it.barClass} h-full rounded-full transition-all duration-300" style="width: ${it.percent}%"></div>
+            </div>
+          </div>
+        `).join("")}
+      </div>
+    </div>
+  `;
+}
+
+function ensureTypeBreakdownVisualContainer() {
+  let container = document.getElementById("type-breakdown-visual");
+  if (!container) {
+    const kpiGrid = document.querySelector("#view-analytics .grid.grid-cols-1.sm\\:grid-cols-2.xl\\:grid-cols-5");
+    if (kpiGrid && kpiGrid.parentElement) {
+      container = document.createElement("div");
+      container.id = "type-breakdown-visual";
+      kpiGrid.insertAdjacentElement("afterend", container);
+    }
+  }
+  return container;
 }
 
 // ============================================================
@@ -1580,6 +1689,7 @@ function getAnalyticsSnapshot() {
     const current = disciplerMap.get(key) || {
       key,
       name: matchedMember ? formatDisplayName(matchedMember).primary : leaderName,
+      nickname: matchedMember ? getNicknameOnlyName(matchedMember, leaderName) : leaderName,
       lookupName: leaderName,
       memberId: matchedMember?.id || null,
       count: 0,
@@ -1605,6 +1715,7 @@ function getAnalyticsSnapshot() {
     const current = discipleMap.get(s.discipleId) || {
       key: `member:${s.discipleId}`,
       name: formatDisplayName(m).primary,
+      nickname: getNicknameOnlyName(m),
       lookupName: formatDisplayName(m).primary,
       discipler: m?.discipler || "—",
       memberId: s.discipleId,
@@ -1635,6 +1746,7 @@ function getAnalyticsSnapshot() {
     formatCounts,
     periodSessions: periodMeetings,
     periodMeetings,
+    allDisciplerSummaries: Array.from(disciplerMap.values()),
     topDisciplers,
     honorableDisciplers,
     topDisciples,
@@ -1645,28 +1757,28 @@ function getAnalyticsSnapshot() {
 function getRankBadgeStyle(rankIndex) {
   if (rankIndex === 0) {
     return {
-      rowClass: "bg-amber-50/80 hover:bg-amber-100/70",
-      badgeClass: "bg-amber-400 text-slate-950 ring-2 ring-amber-200",
-      pillClass: "bg-amber-100 text-amber-900 border border-amber-300"
+      rowClass: "bg-amber-50/70 hover:bg-amber-100/60",
+      badgeClass: "bg-amber-100 text-amber-900 border border-amber-300",
+      pillClass: "bg-amber-100 text-amber-950 border border-amber-300"
     };
   }
   if (rankIndex === 1) {
     return {
-      rowClass: "bg-slate-50/90 hover:bg-slate-100/80",
-      badgeClass: "bg-slate-400 text-white ring-2 ring-slate-200",
+      rowClass: "bg-slate-50/80 hover:bg-slate-100/70",
+      badgeClass: "bg-slate-100 text-slate-800 border border-slate-300",
       pillClass: "bg-slate-200/80 text-slate-800 border border-slate-300"
     };
   }
   if (rankIndex === 2) {
     return {
-      rowClass: "bg-orange-50/50 hover:bg-orange-100/60",
-      badgeClass: "bg-orange-600 text-white ring-2 ring-orange-200",
-      pillClass: "bg-orange-100 text-orange-900 border border-orange-300"
+      rowClass: "bg-orange-50/40 hover:bg-orange-100/50",
+      badgeClass: "bg-orange-100 text-orange-900 border border-orange-300",
+      pillClass: "bg-orange-100 text-orange-950 border border-orange-300"
     };
   }
   return {
     rowClass: "hover:bg-slate-50",
-    badgeClass: "bg-slate-100 text-slate-700",
+    badgeClass: "bg-slate-100 text-slate-700 border border-slate-200",
     pillClass: "bg-slate-100 text-slate-800"
   };
 }
@@ -1678,7 +1790,6 @@ function renderLeaderListHTML(items, startRankIndex, roleKind) {
     const subLine = roleKind === "disciple" && item.discipler
       ? `<p class="text-[11px] text-slate-400">Discipler: ${escapeHtml(item.discipler)}</p>`
       : "";
-    const breakdownText = `${item.oneOnOne || 0} 1-on-1 · ${item.group || 0} Group · ${item.mentoring || 0} Mentoring`;
 
     return `
       <button
@@ -1686,18 +1797,18 @@ function renderLeaderListHTML(items, startRankIndex, roleKind) {
         data-overview-kind="${roleKind}"
         data-overview-member-id="${escapeHtml(item.memberId || "")}"
         data-overview-name="${escapeHtml(item.lookupName || item.name)}"
-        class="w-full text-left px-5 py-2.5 flex items-center justify-between gap-3 text-sm transition-colors cursor-pointer ${style.rowClass}"
+        class="w-full text-left px-5 py-3 flex items-center justify-between gap-3 text-sm transition-colors cursor-pointer ${style.rowClass}"
       >
         <div class="flex items-center gap-3 min-w-0">
-          <span class="w-6 h-6 rounded-full ${style.badgeClass} font-bold text-xs flex items-center justify-center shrink-0">${absIdx + 1}</span>
+          <span class="w-2 h-2 rounded-full ${style.badgeClass} shrink-0"></span>
           <div class="min-w-0">
             <p class="font-semibold text-slate-800 truncate">${escapeHtml(item.name)}</p>
             ${subLine}
           </div>
         </div>
-        <div class="text-right shrink-0">
+        <div class="text-right shrink-0 space-y-1">
           <span class="text-xs font-bold ${style.pillClass} px-2.5 py-0.5 rounded-full inline-block">${item.count} ${item.count === 1 ? "meeting" : "meetings"}</span>
-          <p class="text-[10px] text-slate-500 mt-0.5">${escapeHtml(breakdownText)}</p>
+          <div>${renderThreeTypePills(item, true)}</div>
         </div>
       </button>
     `;
@@ -1717,6 +1828,11 @@ function renderAnalytics() {
     honorableDisciples
   } = getAnalyticsSnapshot();
 
+  const visualContainer = ensureTypeBreakdownVisualContainer();
+  if (visualContainer) {
+    visualContainer.outerHTML = renderThreeTypeVisualPanel(formatCounts, label);
+  }
+
   const totalDisciples = allDisciples.length;
   const activeCount = allDisciples.filter(d => getComputedActivity(d).effectiveStatus === "Active").length;
   const activeRate = totalDisciples ? Math.round((activeCount / totalDisciples) * 100) : 0;
@@ -1728,7 +1844,10 @@ function renderAnalytics() {
   if (totalDiscSubEl) totalDiscSubEl.textContent = `${uniqueReached} reached in period`;
 
   document.getElementById("ana-period-count").textContent = periodMeetings.length;
-  document.getElementById("ana-period-label").textContent = `${label} · ${formatFormatBreakdownText(formatCounts)}`;
+  const periodLabelEl = document.getElementById("ana-period-label");
+  if (periodLabelEl) {
+    periodLabelEl.innerHTML = `<span class="block text-xs font-semibold text-slate-600 mb-1">${escapeHtml(label)}</span>${renderThreeTypePills(formatCounts, true)}`;
+  }
 
   document.getElementById("ana-active-rate").textContent = `${activeRate}%`;
   document.getElementById("ana-active-sub").textContent = `${activeCount} of ${totalDisciples} members Active`;
@@ -1830,7 +1949,6 @@ function buildHistoricalBuckets(period) {
         })()
       : currentMonday;
 
-    // Show past weeks up to the latest completed/current week (never future unhappened weeks)
     const maxMonday = selectedMonday > currentMonday ? selectedMonday : currentMonday;
     const windowCount = 8;
     const startAnchor = new Date(maxMonday);
@@ -1873,7 +1991,6 @@ function buildHistoricalBuckets(period) {
     const selMonthIdx = (Number(selMStr) || (today.getMonth() + 1)) - 1;
     const selMonthKey = `${selYear}-${String(selMonthIdx + 1).padStart(2, "0")}`;
 
-    // Cap at current month so unhappened future months are never shown
     const maxTotalMonths = Math.max(
       selYear * 12 + selMonthIdx,
       today.getFullYear() * 12 + today.getMonth()
@@ -2269,55 +2386,89 @@ function getCompressedChartDataUrl(sourceCanvas, maxWidth = 1400, quality = 0.88
   return offscreen.toDataURL("image/jpeg", quality);
 }
 
-// Builds unranked discipler -> who they met -> meeting count rows for a specific meeting format
-function buildUnrankedFormatRows(meetings, targetFormat) {
-  const filtered = (meetings || []).filter(s => {
-    const mType = s.meetingType || "one-on-one";
-    return mType === targetFormat;
-  });
+// Builds unranked summary overview rows: [Discipler (Nickname) | 1-on-1 | Group | Mentoring | Total]
+function buildMeetingSummaryOverviewRows(allDisciplerSummaries) {
+  const rows = (allDisciplerSummaries || [])
+    .slice()
+    .sort((a, b) => (a.nickname || a.name).localeCompare(b.nickname || b.name))
+    .map(item => [
+      item.nickname || item.name,
+      String(item.oneOnOne || 0),
+      String(item.group || 0),
+      String(item.mentoring || 0),
+      String(item.count || 0)
+    ]);
+
+  return rows.length > 0
+    ? rows
+    : [["No meeting summary overview recorded", "0", "0", "0", "0"]];
+}
+
+// Builds unranked rows for One-on-One, Group Discipleship, or Mentoring
+function buildSectionRowsByType(meetings, targetType) {
+  const filtered = (meetings || [])
+    .filter(s => (s.meetingType || "one-on-one") === targetType)
+    .sort((a, b) => (b.date || "").localeCompare(a.date || ""));
 
   if (filtered.length === 0) return [];
 
-  const groupedByLeader = new Map();
+  if (targetType === "one-on-one") {
+    return filtered.map(s => {
+      const leaderRaw = resolveLeaderForSession(s);
+      const leaderMember = findMemberByLookup(null, leaderRaw);
+      const leaderNickname = leaderMember ? getNicknameOnlyName(leaderMember, leaderRaw) : leaderRaw;
 
+      const discipleMember = allDisciples.find(d => d.id === s.discipleId);
+      const discipleFullName = getFullLegalName(discipleMember);
+
+      return [
+        formatReadableDate(s.date),
+        leaderNickname,
+        discipleFullName
+      ];
+    });
+  }
+
+  // Group Discipleship or Mentoring: group by batch/date/leader so each meeting appears once with all attendees
+  const batchMap = new Map();
   filtered.forEach(s => {
     const leaderRaw = resolveLeaderForSession(s);
     const leaderMember = findMemberByLookup(null, leaderRaw);
-    const leaderDisplay = leaderMember ? formatDisplayName(leaderMember).primary : leaderRaw;
-    const leaderKey = leaderDisplay.toLowerCase();
+    const leaderName = leaderMember
+      ? (targetType === "mentoring" ? formatDisplayName(leaderMember).primary : getNicknameOnlyName(leaderMember, leaderRaw))
+      : leaderRaw;
 
+    const batchKey = getGroupBatchKey(s);
     const attendeeMember = allDisciples.find(d => d.id === s.discipleId);
-    const attendeeName = formatDisplayName(attendeeMember).primary;
+    const attendeeFullName = getFullLegalName(attendeeMember);
 
-    if (!groupedByLeader.has(leaderKey)) {
-      groupedByLeader.set(leaderKey, {
-        leaderName: leaderDisplay,
-        attendeesSet: new Set(),
-        meetingCount: 0
+    if (!batchMap.has(batchKey)) {
+      batchMap.set(batchKey, {
+        date: s.date,
+        leaderName,
+        attendees: new Set()
       });
     }
 
-    const entry = groupedByLeader.get(leaderKey);
-    if (attendeeName && attendeeName !== "Unknown Member") {
-      entry.attendeesSet.add(attendeeName);
+    const entry = batchMap.get(batchKey);
+    if (attendeeFullName && attendeeFullName !== "Unknown Member") {
+      entry.attendees.add(attendeeFullName);
     }
-    entry.meetingCount += 1;
   });
 
-  // Intentionally unranked (alphabetical by discipler name, no rank column or sorting by count)
-  return Array.from(groupedByLeader.values())
-    .sort((a, b) => a.leaderName.localeCompare(b.leaderName))
+  return Array.from(batchMap.values())
+    .sort((a, b) => (b.date || "").localeCompare(a.date || "") || a.leaderName.localeCompare(b.leaderName))
     .map(item => [
+      formatReadableDate(item.date),
       item.leaderName,
-      Array.from(item.attendeesSet).sort((a, b) => a.localeCompare(b)).join(", ") || "—",
-      String(item.meetingCount)
+      Array.from(item.attendees).sort((a, b) => a.localeCompare(b)).join(", ") || "—"
     ]);
 }
 
 document.getElementById("export-analytics-pdf").addEventListener("click", () => {
   const { jsPDF } = window.jspdf;
   const docPdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4", compress: true });
-  const { label, formatCounts, periodMeetings, topDisciplers, topDisciples } = getAnalyticsSnapshot();
+  const { label, formatCounts, periodMeetings, allDisciplerSummaries } = getAnalyticsSnapshot();
 
   const pageWidth = docPdf.internal.pageSize.getWidth();
   const pageHeight = docPdf.internal.pageSize.getHeight();
@@ -2326,6 +2477,7 @@ document.getElementById("export-analytics-pdf").addEventListener("click", () => 
     year: "numeric", month: "long", day: "numeric"
   });
 
+  // 1. [Header]
   docPdf.setFillColor(15, 23, 42);
   docPdf.rect(0, 0, pageWidth, 36, "F");
   docPdf.setFillColor(245, 184, 26);
@@ -2349,6 +2501,7 @@ document.getElementById("export-analytics-pdf").addEventListener("click", () => 
   docPdf.setTextColor(203, 213, 225);
   docPdf.text(`Generated on ${generatedDate}`, textStartX, 28);
 
+  // 2. [Data Summary]
   const activeCount = allDisciples.filter(d => getComputedActivity(d).effectiveStatus === "Active").length;
   const activeRate = allDisciples.length ? Math.round((activeCount / allDisciples.length) * 100) : 0;
   const uniqueReached = new Set(periodMeetings.map(s => s.discipleId)).size;
@@ -2358,7 +2511,7 @@ document.getElementById("export-analytics-pdf").addEventListener("click", () => 
     {
       title: "PERIOD MEETINGS",
       value: String(periodMeetings.length),
-      sub: `${formatCounts.oneOnOne} 1-on-1 · ${formatCounts.group} Grp · ${formatCounts.mentoring} Mtr`
+      sub: `${formatCounts.oneOnOne} 1-on-1 · ${formatCounts.group} Group · ${formatCounts.mentoring} Mentoring`
     },
     { title: "ACTIVE RATE", value: `${activeRate}%`, sub: `${allDisciples.length - activeCount} Non-active` },
     { title: "UNIQUE REACHED", value: String(uniqueReached), sub: "Disciples mentored" }
@@ -2384,11 +2537,12 @@ document.getElementById("export-analytics-pdf").addEventListener("click", () => 
     docPdf.text(kpi.value, x + 3, yPos + 14);
 
     docPdf.setFont("helvetica", "normal");
-    docPdf.setFontSize(6.8);
+    docPdf.setFontSize(6.6);
     docPdf.setTextColor(100, 116, 139);
     docPdf.text(kpi.sub, x + 3, yPos + 19.5);
   });
 
+  // 3. [Chart]
   yPos += 29;
   const historyMeta = buildHistoricalBuckets(analyticsPeriod);
   docPdf.setFont("helvetica", "bold");
@@ -2407,80 +2561,60 @@ document.getElementById("export-analytics-pdf").addEventListener("click", () => 
     yPos += 62;
   }
 
+  // 4. [Meeting Summary Overview] (Unranked)
   docPdf.setFont("helvetica", "bold");
   docPdf.setFontSize(11);
   docPdf.setTextColor(15, 23, 42);
-  docPdf.text("Most Active Disciplers / Mentors (Top 10)", margin, yPos);
+  docPdf.text(`Meeting Summary Overview (${label})`, margin, yPos);
 
   docPdf.autoTable({
     startY: yPos + 3,
     margin: { left: margin, right: margin },
-    head: [["Rank", "Discipler / Mentor Name", "Format Breakdown", "Total"]],
-    body: topDisciplers.length
-      ? topDisciplers.map((d, idx) => [
-          `#${idx + 1}`,
-          d.name,
-          `${d.oneOnOne || 0} 1-on-1 · ${d.group || 0} Group · ${d.mentoring || 0} Mentoring`,
-          `${d.count}`
-        ])
-      : [["—", "No meetings recorded in this period", "—", "0"]],
+    head: [["Discipler (Nickname)", "1-on-1", "Group", "Mentoring", "Total Meetings"]],
+    body: buildMeetingSummaryOverviewRows(allDisciplerSummaries),
     theme: "striped",
-    headStyles: { fillColor: [15, 23, 42], textColor: 255, fontSize: 8.5, fontStyle: "bold" },
-    bodyStyles: { fontSize: 8.2, textColor: [30, 41, 59] },
-    columnStyles: { 0: { cellWidth: 16 }, 2: { cellWidth: 52 }, 3: { cellWidth: 20, halign: "right" } }
+    headStyles: { fillColor: [15, 23, 42], textColor: 255, fontSize: 8.2, fontStyle: "bold" },
+    bodyStyles: { fontSize: 8, textColor: [30, 41, 59] },
+    columnStyles: {
+      0: { cellWidth: "auto" },
+      1: { cellWidth: 20, halign: "right" },
+      2: { cellWidth: 20, halign: "right" },
+      3: { cellWidth: 24, halign: "right" },
+      4: { cellWidth: 28, halign: "right" }
+    }
   });
 
-  let nextY = docPdf.lastAutoTable.finalY + 8;
-  docPdf.setFont("helvetica", "bold");
-  docPdf.setFontSize(11);
-  docPdf.setTextColor(15, 23, 42);
-  docPdf.text("Most Active Disciples / Mentees (Top 10)", margin, nextY);
-
-  docPdf.autoTable({
-    startY: nextY + 3,
-    margin: { left: margin, right: margin },
-    head: [["Rank", "Disciple / Mentee Name", "Discipler", "Format Breakdown", "Total"]],
-    body: topDisciples.length
-      ? topDisciples.map((d, idx) => [
-          `#${idx + 1}`,
-          d.name,
-          d.discipler,
-          `${d.oneOnOne || 0} 1-on-1 · ${d.group || 0} Group · ${d.mentoring || 0} Mentoring`,
-          `${d.count}`
-        ])
-      : [["—", "No meetings recorded in this period", "—", "—", "0"]],
-    theme: "striped",
-    headStyles: { fillColor: [5, 150, 105], textColor: 255, fontSize: 8.5, fontStyle: "bold" },
-    bodyStyles: { fontSize: 8.2, textColor: [30, 41, 59] },
-    columnStyles: { 0: { cellWidth: 16 }, 2: { cellWidth: 32 }, 3: { cellWidth: 46 }, 4: { cellWidth: 18, halign: "right" } }
-  });
-
-  // Three unranked format tables: One-on-One, Group Discipleship, and Mentoring
-  const formatSections = [
+  // 5. [One-on-One Discipleship], [Group Discipleship], [Mentoring] (Unranked)
+  const sections = [
     {
-      key: "one-on-one",
-      heading: `One-on-One (${label})`,
+      type: "one-on-one",
+      heading: `One-on-One Discipleship (${label})`,
       emptyMessage: "No one-on-one recorded",
-      whoLabel: "Disciple(s) Met",
-      headerColor: [30, 41, 59]
+      leaderHeader: "Discipler",
+      attendeeHeader: "Disciple (Full Name)",
+      headerColor: [2, 132, 199]
     },
     {
-      key: "group",
+      type: "group",
       heading: `Group Discipleship (${label})`,
       emptyMessage: "No group discipleship recorded",
-      whoLabel: "Disciples Met",
+      leaderHeader: "Discipler",
+      attendeeHeader: "Disciples Name (Full Name)",
       headerColor: [180, 83, 9]
     },
     {
-      key: "mentoring",
+      type: "mentoring",
       heading: `Mentoring (${label})`,
       emptyMessage: "No mentoring recorded",
-      whoLabel: "Mentees Met",
+      leaderHeader: "Mentor",
+      attendeeHeader: "Mentees",
       headerColor: [67, 56, 202]
     }
   ];
 
-  formatSections.forEach(sec => {
+  let nextY = docPdf.lastAutoTable.finalY + 8;
+
+  sections.forEach(sec => {
     nextY = docPdf.lastAutoTable.finalY + 8;
     if (nextY > pageHeight - 36) {
       docPdf.addPage();
@@ -2492,36 +2626,48 @@ document.getElementById("export-analytics-pdf").addEventListener("click", () => 
     docPdf.setTextColor(15, 23, 42);
     docPdf.text(sec.heading, margin, nextY);
 
-    const rows = buildUnrankedFormatRows(periodMeetings, sec.key);
+    const rows = buildSectionRowsByType(periodMeetings, sec.type);
     docPdf.autoTable({
       startY: nextY + 3,
       margin: { left: margin, right: margin },
-      head: [["Discipler / Mentor", sec.whoLabel, "Meetings"]],
+      head: [["Date", sec.leaderHeader, sec.attendeeHeader]],
       body: rows.length > 0
         ? rows
-        : [[sec.emptyMessage, "—", "0"]],
+        : [[sec.emptyMessage, "—", "—"]],
       theme: "grid",
       headStyles: { fillColor: sec.headerColor, textColor: 255, fontSize: 8.2, fontStyle: "bold" },
       bodyStyles: { fontSize: 8, textColor: [51, 65, 85] },
       columnStyles: {
-        0: { cellWidth: 48 },
-        1: { cellWidth: "auto" },
-        2: { cellWidth: 24, halign: "right" }
+        0: { cellWidth: 38 },
+        1: { cellWidth: 42 },
+        2: { cellWidth: "auto" }
       }
     });
   });
 
-  // Sign-off block below the tables
-  let signY = docPdf.lastAutoTable.finalY + 12;
-  if (signY > pageHeight - 28) {
+  // 6. Official Note, Date Generated & Signature
+  let signY = docPdf.lastAutoTable.finalY + 10;
+  if (signY > pageHeight - 46) {
     docPdf.addPage();
-    signY = 24;
+    signY = 22;
   }
 
-  docPdf.setDrawColor(203, 213, 225);
-  docPdf.line(margin, signY, margin + 68, signY);
-  signY += 5;
+  docPdf.setFont("helvetica", "italic");
+  docPdf.setFontSize(9);
+  docPdf.setTextColor(51, 65, 85);
+  docPdf.text(`This file is the official and final data for the ${label}.`, margin, signY);
 
+  signY += 5.5;
+  docPdf.setFont("helvetica", "normal");
+  docPdf.setFontSize(8.5);
+  docPdf.setTextColor(100, 116, 139);
+  docPdf.text(`Date Generated: ${generatedDate}`, margin, signY);
+
+  signY += 14;
+  docPdf.setDrawColor(148, 163, 184);
+  docPdf.line(margin, signY, margin + 68, signY);
+
+  signY += 5;
   docPdf.setFont("helvetica", "bold");
   docPdf.setFontSize(10);
   docPdf.setTextColor(15, 23, 42);
@@ -2548,14 +2694,14 @@ document.getElementById("export-analytics-pdf").addEventListener("click", () => 
 
 document.getElementById("export-analytics-csv").addEventListener("click", () => {
   const { label, formatCounts, topDisciplers, topDisciples } = getAnalyticsSnapshot();
-  let csv = `CBC Family Cavite Discipleship Analytics (${label}) — ${formatFormatBreakdownText(formatCounts)}\n\n`;
-  csv += "TOP 10 DISCIPLERS / MENTORS\nRank,Discipler / Mentor,1-on-1,Group,Mentoring,Total Meetings\n";
-  topDisciplers.forEach((d, i) => {
-    csv += `${i + 1},"${d.name.replace(/"/g, '""')}",${d.oneOnOne || 0},${d.group || 0},${d.mentoring || 0},${d.count}\n`;
+  let csv = `CBC Family Cavite Discipleship Analytics (${label}) — ${formatCounts.oneOnOne} 1-on-1, ${formatCounts.group} Group, ${formatCounts.mentoring} Mentoring\n\n`;
+  csv += "DISCIPLERS / MENTORS\nDiscipler / Mentor,1-on-1,Group,Mentoring,Total Meetings\n";
+  topDisciplers.forEach((d) => {
+    csv += `"${d.name.replace(/"/g, '""')}",${d.oneOnOne || 0},${d.group || 0},${d.mentoring || 0},${d.count}\n`;
   });
-  csv += "\nTOP 10 DISCIPLES / MENTEES\nRank,Disciple / Mentee,Discipler,1-on-1,Group,Mentoring,Total Meetings\n";
-  topDisciples.forEach((d, i) => {
-    csv += `${i + 1},"${d.name.replace(/"/g, '""')}","${d.discipler.replace(/"/g, '""')}",${d.oneOnOne || 0},${d.group || 0},${d.mentoring || 0},${d.count}\n`;
+  csv += "\nDISCIPLES / MENTEES\nDisciple / Mentee,Discipler,1-on-1,Group,Mentoring,Total Meetings\n";
+  topDisciples.forEach((d) => {
+    csv += `"${d.name.replace(/"/g, '""')}","${d.discipler.replace(/"/g, '""')}",${d.oneOnOne || 0},${d.group || 0},${d.mentoring || 0},${d.count}\n`;
   });
 
   downloadFile(csv, `CBC_Family_Cavite_Analytics_${analyticsPeriod}.csv`, "text/csv");
