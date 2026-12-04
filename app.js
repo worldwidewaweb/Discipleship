@@ -1300,6 +1300,8 @@ function getCompressedChartDataUrl(sourceCanvas, maxWidth = 1400, quality = 0.88
 function applyCroppedLogoToUI() {
   const navImg = document.getElementById("church-logo-img");
   const gateImg = document.getElementById("login-gate-logo");
+  const faviconEl = document.getElementById("site-favicon");
+  const appleIconEl = document.getElementById("site-apple-icon");
 
   const updateImages = () => {
     const cleanDataUrl = getLogoDataUrl();
@@ -1312,6 +1314,8 @@ function applyCroppedLogoToUI() {
       gateImg.dataset.cropped = "true";
       gateImg.src = cleanDataUrl;
     }
+    if (faviconEl) faviconEl.href = cleanDataUrl;
+    if (appleIconEl) appleIconEl.href = cleanDataUrl;
   };
 
   if (navImg) {
@@ -1880,6 +1884,44 @@ function renderCalendar() {
 }
 
 // ============================================================
+// HD PHOTO LIGHTBOX MODAL
+// ============================================================
+const photoLightboxModal = document.getElementById("photo-lightbox-modal");
+const lightboxImg = document.getElementById("lightbox-img");
+const lightboxCaption = document.getElementById("lightbox-caption");
+const lightboxDriveLink = document.getElementById("lightbox-drive-link");
+const closeLightboxBtn = document.getElementById("close-lightbox-btn");
+
+function openPhotoLightbox({ src, caption, driveUrl }) {
+  lightboxImg.src = src;
+  lightboxImg.alt = caption || "Meetup photo";
+  lightboxCaption.textContent = caption || "Meetup Photo";
+  if (driveUrl) {
+    lightboxDriveLink.href = driveUrl;
+    lightboxDriveLink.classList.remove("hidden");
+  } else {
+    lightboxDriveLink.href = "#";
+    lightboxDriveLink.classList.add("hidden");
+  }
+  photoLightboxModal.classList.remove("hidden");
+}
+
+function closePhotoLightbox() {
+  photoLightboxModal.classList.add("hidden");
+  lightboxImg.src = "";
+}
+
+closeLightboxBtn.addEventListener("click", closePhotoLightbox);
+photoLightboxModal.addEventListener("click", (e) => {
+  if (e.target === photoLightboxModal) closePhotoLightbox();
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !photoLightboxModal.classList.contains("hidden")) {
+    closePhotoLightbox();
+  }
+});
+
+// ============================================================
 // CALENDAR EVENT MODAL + CENTRAL GOOGLE DRIVE UPLOAD BIN LOGIC
 // ============================================================
 const eventModal = document.getElementById("event-modal");
@@ -1896,32 +1938,47 @@ let pendingPhotoFiles = [];
 
 function renderPhotoGalleries() {
   if (existingDrivePhotos.length === 0) {
-    savedPhotosGrid.classList.add("hidden");
+    savedPhotosGrid.className = "hidden gap-2 pt-1";
     savedPhotosGrid.innerHTML = "";
   } else {
-    savedPhotosGrid.classList.remove("hidden");
-    savedPhotosGrid.innerHTML = existingDrivePhotos.map((photo, idx) => `
-      <div class="relative group rounded-lg overflow-hidden border border-slate-200 bg-slate-100 aspect-square">
-        <a href="${photo.webViewLink || `https://drive.google.com/file/d/${photo.id}/view`}" target="_blank" rel="noopener noreferrer" title="Open in Google Drive">
-          <img src="https://drive.google.com/thumbnail?id=${photo.id}&sz=w400" alt="${photo.name || 'Meetup photo'}" class="w-full h-full object-cover" />
-        </a>
-        <button type="button" data-remove-saved-photo="${idx}" title="Detach photo" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-slate-900/80 text-white text-xs flex items-center justify-center opacity-0 group-hover:opacity-100 transition hover:bg-rose-600">
-          &times;
-        </button>
-      </div>
-    `).join("");
+    const isSingle = existingDrivePhotos.length === 1;
+    savedPhotosGrid.className = isSingle
+      ? "grid grid-cols-1 gap-2 pt-1"
+      : "grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1";
+    savedPhotosGrid.innerHTML = existingDrivePhotos.map((photo, idx) => {
+      const driveViewUrl = photo.webViewLink || `https://drive.google.com/file/d/${photo.id}/view`;
+      const hdPreviewUrl = `https://drive.google.com/thumbnail?id=${photo.id}&sz=w1600`;
+      return `
+        <div class="relative group rounded-xl overflow-hidden border border-slate-200 bg-slate-950 ${isSingle ? "max-h-80" : "aspect-square"}">
+          <button type="button" data-view-saved-photo="${idx}" class="w-full h-full block cursor-zoom-in focus:outline-none" title="Click to view in HD">
+            <img src="${hdPreviewUrl}" alt="${photo.name || "Meetup photo"}" class="w-full ${isSingle ? "max-h-80 object-contain" : "h-full object-cover"}" />
+          </button>
+          <a href="${driveViewUrl}" data-drive-link="true" target="_blank" rel="noopener noreferrer" title="Open in Google Drive" class="absolute bottom-2 right-2 px-2 py-1 rounded-md bg-slate-900/80 hover:bg-slate-900 text-white text-[10px] font-semibold backdrop-blur-xs transition">
+            Drive &#8599;
+          </a>
+          <button type="button" data-remove-saved-photo="${idx}" title="Detach photo" class="absolute top-2 right-2 w-6 h-6 rounded-full bg-slate-900/80 text-white text-xs flex items-center justify-center opacity-0 group-hover:opacity-100 transition hover:bg-rose-600 cursor-pointer">
+            &times;
+          </button>
+        </div>
+      `;
+    }).join("");
   }
 
   if (pendingPhotoFiles.length === 0) {
-    pendingPhotosGrid.classList.add("hidden");
+    pendingPhotosGrid.className = "hidden gap-2 pt-1";
     pendingPhotosGrid.innerHTML = "";
   } else {
-    pendingPhotosGrid.classList.remove("hidden");
+    const isSinglePending = pendingPhotoFiles.length === 1;
+    pendingPhotosGrid.className = isSinglePending
+      ? "grid grid-cols-1 gap-2 pt-1"
+      : "grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1";
     pendingPhotosGrid.innerHTML = pendingPhotoFiles.map((item, idx) => `
-      <div class="relative group rounded-lg overflow-hidden border-2 border-amber-400 bg-amber-50 aspect-square">
-        <img src="${item.previewUrl}" alt="${item.file.name}" class="w-full h-full object-cover" />
-        <span class="absolute bottom-1 left-1 text-[9px] font-bold bg-amber-400 text-slate-950 px-1.5 py-0.2 rounded">Ready</span>
-        <button type="button" data-remove-pending-photo="${idx}" title="Remove photo" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-slate-900/80 text-white text-xs flex items-center justify-center hover:bg-rose-600 transition">
+      <div class="relative group rounded-xl overflow-hidden border-2 border-amber-400 bg-amber-50 ${isSinglePending ? "max-h-80" : "aspect-square"}">
+        <button type="button" data-view-pending-photo="${idx}" class="w-full h-full block cursor-zoom-in focus:outline-none" title="Click to view in HD">
+          <img src="${item.previewUrl}" alt="${item.file.name}" class="w-full ${isSinglePending ? "max-h-80 object-contain bg-slate-950" : "h-full object-cover"}" />
+        </button>
+        <span class="absolute bottom-2 left-2 text-[9px] font-bold bg-amber-400 text-slate-950 px-1.5 py-0.5 rounded pointer-events-none">Ready</span>
+        <button type="button" data-remove-pending-photo="${idx}" title="Remove photo" class="absolute top-2 right-2 w-6 h-6 rounded-full bg-slate-900/80 text-white text-xs flex items-center justify-center hover:bg-rose-600 transition cursor-pointer">
           &times;
         </button>
       </div>
@@ -1960,20 +2017,50 @@ photoDropzone.addEventListener("drop", (e) => {
 });
 
 savedPhotosGrid.addEventListener("click", (e) => {
-  const btn = e.target.closest("[data-remove-saved-photo]");
-  if (!btn) return;
-  const idx = Number(btn.dataset.removeSavedPhoto);
-  existingDrivePhotos.splice(idx, 1);
-  renderPhotoGalleries();
+  const removeBtn = e.target.closest("[data-remove-saved-photo]");
+  if (removeBtn) {
+    const idx = Number(removeBtn.dataset.removeSavedPhoto);
+    existingDrivePhotos.splice(idx, 1);
+    renderPhotoGalleries();
+    return;
+  }
+
+  if (e.target.closest("[data-drive-link]")) return;
+
+  const viewBtn = e.target.closest("[data-view-saved-photo]");
+  if (viewBtn) {
+    const idx = Number(viewBtn.dataset.viewSavedPhoto);
+    const photo = existingDrivePhotos[idx];
+    if (!photo) return;
+    openPhotoLightbox({
+      src: `https://drive.google.com/thumbnail?id=${photo.id}&sz=w2000`,
+      caption: photo.name || "Meetup Photo",
+      driveUrl: photo.webViewLink || `https://drive.google.com/file/d/${photo.id}/view`
+    });
+  }
 });
 
 pendingPhotosGrid.addEventListener("click", (e) => {
-  const btn = e.target.closest("[data-remove-pending-photo]");
-  if (!btn) return;
-  const idx = Number(btn.dataset.removePendingPhoto);
-  const [removed] = pendingPhotoFiles.splice(idx, 1);
-  if (removed?.previewUrl) URL.revokeObjectURL(removed.previewUrl);
-  renderPhotoGalleries();
+  const removeBtn = e.target.closest("[data-remove-pending-photo]");
+  if (removeBtn) {
+    const idx = Number(removeBtn.dataset.removePendingPhoto);
+    const [removed] = pendingPhotoFiles.splice(idx, 1);
+    if (removed?.previewUrl) URL.revokeObjectURL(removed.previewUrl);
+    renderPhotoGalleries();
+    return;
+  }
+
+  const viewBtn = e.target.closest("[data-view-pending-photo]");
+  if (viewBtn) {
+    const idx = Number(viewBtn.dataset.viewPendingPhoto);
+    const item = pendingPhotoFiles[idx];
+    if (!item) return;
+    openPhotoLightbox({
+      src: item.previewUrl,
+      caption: item.file.name || "Pending Meetup Photo",
+      driveUrl: null
+    });
+  }
 });
 
 function setUploadStatus(msg) {
