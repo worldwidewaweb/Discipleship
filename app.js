@@ -1602,68 +1602,23 @@ function getLogoDataUrl({ maxSize = 512, bgColor = null, mimeType = "image/png",
   try {
     const w = img.naturalWidth;
     const h = img.naturalHeight;
-    const tempCanvas = document.createElement("canvas");
-    tempCanvas.width = w;
-    tempCanvas.height = h;
-    const tempCtx = tempCanvas.getContext("2d");
-    tempCtx.drawImage(img, 0, 0);
-
-    const pixels = tempCtx.getImageData(0, 0, w, h).data;
-    let minX = w, minY = h, maxX = 0, maxY = 0;
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        const idx = (y * w + x) * 4;
-        const r = pixels[idx], g = pixels[idx + 1], b = pixels[idx + 2], a = pixels[idx + 3];
-        const isGoldPixel = a > 50 && r > 180 && g > 130 && b < 110;
-        if (isGoldPixel) {
-          if (x < minX) minX = x;
-          if (x > maxX) maxX = x;
-          if (y < minY) minY = y;
-          if (y > maxY) maxY = y;
-        }
-      }
-    }
-
-    const hasBounds = maxX > minX && maxY > minY;
-    const cropX = hasBounds ? minX : 0;
-    const cropY = hasBounds ? minY : 0;
-    const cropW = hasBounds ? maxX - minX + 1 : w;
-    const cropH = hasBounds ? maxY - minY + 1 : h;
-    const rawSize = Math.max(cropW, cropH);
-    const outSize = maxSize ? Math.min(rawSize, maxSize) : rawSize;
-    const scale = outSize / rawSize;
-    const drawW = Math.round(cropW * scale);
-    const drawH = Math.round(cropH * scale);
-    const drawX = Math.floor((outSize - drawW) / 2);
-    const drawY = Math.floor((outSize - drawH) / 2);
+    const scale = maxSize ? Math.min(1, maxSize / Math.max(w, h)) : 1;
+    const outW = Math.max(1, Math.round(w * scale));
+    const outH = Math.max(1, Math.round(h * scale));
 
     const outCanvas = document.createElement("canvas");
-    outCanvas.width = outSize;
-    outCanvas.height = outSize;
+    outCanvas.width = outW;
+    outCanvas.height = outH;
     const outCtx = outCanvas.getContext("2d");
     outCtx.imageSmoothingEnabled = true;
     outCtx.imageSmoothingQuality = "high";
 
     if (bgColor) {
       outCtx.fillStyle = bgColor;
-      outCtx.fillRect(0, 0, outSize, outSize);
+      outCtx.fillRect(0, 0, outW, outH);
     }
 
-    if (hasBounds) {
-      outCtx.save();
-      outCtx.beginPath();
-      outCtx.arc(outSize / 2, outSize / 2, (outSize / 2) * 0.97, 0, Math.PI * 2);
-      outCtx.closePath();
-      outCtx.clip();
-
-      outCtx.fillStyle = "#ffffff";
-      outCtx.fillRect(0, 0, outSize, outSize);
-      outCtx.drawImage(tempCanvas, cropX, cropY, cropW, cropH, drawX, drawY, drawW, drawH);
-      outCtx.restore();
-    } else {
-      outCtx.drawImage(tempCanvas, cropX, cropY, cropW, cropH, drawX, drawY, drawW, drawH);
-    }
-
+    outCtx.drawImage(img, 0, 0, outW, outH);
     return outCanvas.toDataURL(mimeType, quality);
   } catch {
     return null;
@@ -1736,9 +1691,10 @@ document.getElementById("export-analytics-pdf").addEventListener("click", () => 
   docPdf.setFillColor(245, 184, 26);
   docPdf.rect(0, 35, pageWidth, 1.5, "F");
 
-  const logoData = getLogoDataUrl({ maxSize: 320, bgColor: "#0f172a", mimeType: "image/jpeg", quality: 0.9 });
-  const textStartX = logoData ? margin + 27 : margin;
-  if (logoData) docPdf.addImage(logoData, "JPEG", margin, 6.5, 23, 23);
+  const logoData = getLogoDataUrl({ maxSize: 400, bgColor: "#0f172a", mimeType: "image/jpeg", quality: 0.92 });
+  const logoSize = 22;
+  const textStartX = logoData ? margin + logoSize + 4 : margin;
+  if (logoData) docPdf.addImage(logoData, "JPEG", margin, 7, logoSize, logoSize);
 
   docPdf.setTextColor(255, 255, 255);
   docPdf.setFont("helvetica", "bold");
