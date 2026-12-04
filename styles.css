@@ -3,286 +3,44 @@
   width: 6px;
   height: 6px;
 }
+
 ::-webkit-scrollbar-track {
-  background: #f8fafc;
+  background: #f1f5f9;
 }
+
 ::-webkit-scrollbar-thumb {
   background: #cbd5e1;
   border-radius: 9999px;
 }
+
 ::-webkit-scrollbar-thumb:hover {
   background: #94a3b8;
 }
 
-/* ============================================================ */
-/* KEYFRAME ANIMATIONS & MICRO-INTERACTIONS                     */
-/* ============================================================ */
-@keyframes fadeSlideUp {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+tbody tr {
+  transition: background-color 0.15s ease-in-out;
 }
 
-@keyframes modalBackdropFade {
-  from { opacity: 0; }
-  to { opacity: 1; }
+tbody tr:hover {
+  background-color: #f8fafc;
 }
 
-@keyframes modalSpringIn {
-  from {
-    opacity: 0;
-    transform: scale(0.96) translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1) translateY(0);
-  }
+/* Notion Card Hover */
+.notion-card {
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
 }
 
-.view-section:not(.hidden) {
-  animation: fadeSlideUp 0.24s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.modal-backdrop:not(.hidden) {
-  animation: modalBackdropFade 0.18s ease-out;
-}
-
-.modal-backdrop:not(.hidden) .modal-card {
-  animation: modalSpringIn 0.24s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.dropdown-panel:not(.hidden) {
-  animation: fadeSlideUp 0.16s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-/* Interactive Buttons */
-.btn-interactive {
-  transition: transform 0.14s cubic-bezier(0.16, 1, 0.3, 1),
-              background-color 0.15s ease,
-              box-shadow 0.15s ease,
-              border-color 0.15s ease;
-}
-.btn-interactive:hover {
+.notion-card:hover {
   transform: translateY(-1px);
   box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
 }
-.btn-interactive:active {
-  transform: translateY(0) scale(0.985);
-}
 
-/* KPI Stat Cards */
-.kpi-card {
-  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1),
-              box-shadow 0.18s ease,
-              border-color 0.18s ease;
-}
-.kpi-card:hover {
-  transform: translateY(-2px);
-  border-color: #cbd5e1;
-  box-shadow: 0 8px 20px -4px rgba(15, 23, 42, 0.07);
-}
-
-/* Form Inputs */
-.input-field {
-  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
-}
-.input-field:focus {
-  outline: none;
-  border-color: #f59e0b;
-  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.16);
-}
-
-/* Google Drive Dropzone Active Drag State */
-.drive-dropzone.drag-over {
-  border-color: #f59e0b;
-  background-color: #fffbeb;
-  transform: scale(1.01);
-}
-
-/* Checklist Row Hover */
-.checklist-row {
-  transition: background-color 0.12s ease, border-color 0.12s ease;
-}
-.checklist-row:hover {
-  background-color: #ffffff;
-  border-color: #cbd5e1;
-}
-
-/* Master List Table Rows */
-.ml-table-row {
-  transition: background-color 0.14s ease;
-}
-.ml-table-row:hover {
-  background-color: #f8fafc;
-}
-
-/* Board View Cards */
-.notion-card {
-  transition: transform 0.16s cubic-bezier(0.16, 1, 0.3, 1),
-              box-shadow 0.16s ease,
-              border-color 0.16s ease;
-}
-.notion-card:hover {
-  transform: translateY(-2px);
-  border-color: #fbbf24;
-  box-shadow: 0 8px 18px -4px rgba(15, 23, 42, 0.08);
-}
-
-/* ============================================================ */
-/* FULLCALENDAR — COHESIVE NAVY, GOLD & SLATE THEME             */
-/* ============================================================ */
-#fullcalendar-el {
-  min-height: 640px;
-}
-
-.fc {
-  --fc-border-color: #e2e8f0;
-  --fc-today-bg-color: #fffbeb;
-  --fc-neutral-bg-color: #f8fafc;
-  --fc-page-bg-color: #ffffff;
-  --fc-button-bg-color: #f1f5f9;
-  --fc-button-border-color: #e2e8f0;
-  --fc-button-text-color: #475569;
-  --fc-button-hover-bg-color: #e2e8f0;
-  --fc-button-hover-border-color: #cbd5e1;
-  --fc-button-active-bg-color: #0f172a;
-  --fc-button-active-border-color: #0f172a;
-  font-family: inherit;
-  font-size: 0.85rem;
-}
-
-.fc .fc-toolbar {
-  margin-bottom: 1.25rem !important;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-}
-
-.fc .fc-toolbar-title {
-  font-size: 1.2rem !important;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  color: #0f172a;
-}
-
-.fc .fc-button-group {
-  background-color: #f1f5f9;
-  padding: 3px;
-  border-radius: 0.6rem;
-  gap: 2px;
-}
-
-.fc .fc-button-primary {
-  background-color: transparent !important;
-  border: none !important;
-  color: #475569 !important;
-  font-size: 0.75rem !important;
-  font-weight: 600 !important;
-  padding: 0.35rem 0.75rem !important;
-  text-transform: capitalize;
-  border-radius: 0.45rem !important;
-  box-shadow: none !important;
-  transition: all 0.15s ease;
-}
-
-.fc .fc-button-primary:hover {
-  background-color: rgba(255, 255, 255, 0.8) !important;
-  color: #0f172a !important;
-}
-
-.fc .fc-button-primary:focus {
-  box-shadow: none !important;
-}
-
-.fc .fc-button-active {
-  background-color: #ffffff !important;
-  color: #0f172a !important;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08) !important;
-}
-
-.fc .fc-today-button {
-  background-color: #fef3c7 !important;
-  color: #92400e !important;
-  border: 1px solid #fde68a !important;
-  margin-left: 0.5rem !important;
-}
-
-.fc .fc-today-button:hover:not(:disabled) {
-  background-color: #fde68a !important;
-}
-
-.fc .fc-today-button:disabled {
-  opacity: 0.45;
-}
-
-.fc-theme-standard .fc-scrollgrid {
-  border-radius: 0.75rem;
-  overflow: hidden;
-  border-color: #e2e8f0;
-}
-
-.fc .fc-col-header-cell {
-  background-color: #f8fafc;
-  padding: 0.65rem 0;
-  font-size: 0.7rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: #64748b;
-}
-
-.fc .fc-daygrid-day-frame {
-  min-height: 108px;
-  padding: 2px;
-  transition: background-color 0.15s ease;
-}
-
-.fc .fc-daygrid-day-frame:hover {
-  background-color: #f8fafc;
-}
-
-.fc .fc-day-other {
-  background-color: #fafbfc;
-}
-
-.fc .fc-daygrid-day-number {
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: #475569;
-  padding: 5px 8px;
-}
-
-.fc .fc-day-today {
-  background-color: #fffbeb !important;
-}
-
-.fc .fc-day-today .fc-daygrid-day-number {
-  background-color: #0f172a;
-  color: #fbbf24;
-  border-radius: 9999px;
-  width: 24px;
-  height: 24px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  margin: 4px;
-  font-weight: 700;
-}
-
-.fc-daygrid-event {
-  margin: 2px 3px !important;
-  border-radius: 6px !important;
-  border: none !important;
-  background: transparent !important;
-  padding: 0 !important;
-}
-
-.fc-timegrid-event {
-  border-radius: 6px !important;
-  border: none !important;
-  padding: 2px 4px !important;
+@media print {
+  nav,
+  #disciple-form,
+  #search-input,
+  td:last-child,
+  th:last-child {
+    display: none !important;
+  }
 }
