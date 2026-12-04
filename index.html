@@ -457,47 +457,11 @@
           </div>
         </div>
 
-        <!-- Period Correlation Strip (Previous vs Selected vs Most Recent / Next) -->
-        <div id="analytics-comparison-strip" class="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div class="bg-white rounded-2xl border border-slate-200 px-4 py-3.5 shadow-2xs flex items-center justify-between gap-3">
-            <div>
-              <p id="cmp-prev-label" class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Previous Period</p>
-              <p id="cmp-prev-detail" class="text-xs font-semibold text-slate-700 mt-0.5">—</p>
-            </div>
-            <div class="text-right">
-              <span id="cmp-prev-count" class="text-lg font-extrabold text-slate-900">0</span>
-              <span id="cmp-prev-delta" class="block text-[11px] font-semibold text-slate-500">—</span>
-            </div>
-          </div>
-
-          <div class="bg-amber-50/60 rounded-2xl border border-amber-200/90 px-4 py-3.5 shadow-2xs flex items-center justify-between gap-3">
-            <div>
-              <p id="cmp-current-label" class="text-[10px] font-bold uppercase tracking-wider text-amber-800">Selected Period</p>
-              <p id="cmp-current-detail" class="text-xs font-semibold text-slate-800 mt-0.5">—</p>
-            </div>
-            <div class="text-right">
-              <span id="cmp-current-count" class="text-lg font-extrabold text-amber-900">0</span>
-              <span id="cmp-current-sub" class="block text-[11px] font-medium text-amber-800/80">Active view</span>
-            </div>
-          </div>
-
-          <div class="bg-white rounded-2xl border border-slate-200 px-4 py-3.5 shadow-2xs flex items-center justify-between gap-3">
-            <div>
-              <p id="cmp-recent-label" class="text-[10px] font-bold uppercase tracking-wider text-sky-700">Most Recent / Next</p>
-              <p id="cmp-recent-detail" class="text-xs font-semibold text-slate-700 mt-0.5">—</p>
-            </div>
-            <div class="text-right">
-              <span id="cmp-recent-count" class="text-lg font-extrabold text-sky-800">0</span>
-              <span id="cmp-recent-delta" class="block text-[11px] font-semibold text-slate-500">—</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- Charts Row -->
+        <!-- Charts Row (Selected Period Centered in Trend Chart) -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs">
-            <h3 id="trend-chart-title" class="text-sm font-bold text-slate-900">Monthly Discipleship History (12-Month Window)</h3>
-            <p id="trend-chart-subtitle" class="text-xs text-slate-400 mb-4">Comparing previous months — selected period highlighted in gold</p>
+            <h3 id="trend-chart-title" class="text-sm font-bold text-slate-900">Discipleship History</h3>
+            <p id="trend-chart-subtitle" class="text-xs text-slate-400 mb-4">Selected period centered in gold between past and upcoming periods</p>
             <div class="h-64">
               <canvas id="meetings-trend-chart"></canvas>
             </div>
@@ -646,7 +610,7 @@
     </main>
   </div>
 
-  <!-- PERSON OVERVIEW MODAL (FIGURE 1: [Name], [Discipler] & [Activity to the Discipler], [Disciples], then Meeting History both as Disciple & Discipler/DMD) -->
+  <!-- PERSON OVERVIEW MODAL ([Name], [Discipler] & [Activity to the Discipler], [Disciples], then Meeting History both as Disciple & Discipler/DMD) -->
   <div id="person-overview-modal" class="hidden fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-[1px] flex items-center justify-center p-4">
     <div class="w-full max-w-xl bg-white rounded-2xl border border-slate-200 shadow-2xl max-h-[88vh] flex flex-col overflow-hidden">
       <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
