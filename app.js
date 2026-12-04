@@ -47,13 +47,51 @@ function fileToBase64(file) {
   });
 }
 
-async function uploadSingleFileToCentralDrive(file, dateStr, labelName) {
+function sanitizeDrivePart(value, fallback = "") {
+  const cleaned = String(value || "")
+    .replace(/[\\/:*?"<>|]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return cleaned || fallback;
+}
+
+function getFileExtension(file) {
+  const name = file?.name || "";
+  const dotIdx = name.lastIndexOf(".");
+  if (dotIdx > 0 && dotIdx < name.length - 1) {
+    return name.slice(dotIdx).toLowerCase();
+  }
+  if (file?.type === "image/png") return ".png";
+  if (file?.type === "image/webp") return ".webp";
+  return ".jpg";
+}
+
+async function uploadSingleFileToCentralDrive(file, {
+  meetingType,
+  dateStr,
+  activity,
+  disciplerName,
+  discipleName = "",
+  index = 0,
+  totalCount = 1
+}) {
   if (!APPS_SCRIPT_UPLOAD_URL || APPS_SCRIPT_UPLOAD_URL.includes("PASTE_YOUR")) {
     throw new Error("Please paste your Google Apps Script Web App URL into APPS_SCRIPT_UPLOAD_URL in app.js.");
   }
 
-  const safeLabel = (labelName || "Meetup").replace(/[^a-zA-Z0-9_-]/g, "_");
-  const fileName = `${dateStr}_${safeLabel}_${file.name}`;
+  const safeDiscipler = sanitizeDrivePart(disciplerName, "Unassigned");
+  const safeDisciple = sanitizeDrivePart(discipleName, "Disciple");
+  const safeActivity = sanitizeDrivePart(activity, "Meet-up");
+  const safeDate = sanitizeDrivePart(dateStr, new Date().toISOString().slice(0, 10));
+  const ext = getFileExtension(file);
+  const countSuffix = totalCount > 1 ? `_${index + 1}` : "";
+
+  const isGroup = meetingType === "group";
+  const fileName = isGroup
+    ? `${safeDiscipler}_${safeActivity}_${safeDate}${countSuffix}${ext}`
+    : `${safeDisciple}_${safeDiscipler}_${safeActivity}_${safeDate}${countSuffix}${ext}`;
+
+  const subFolder = isGroup ? "Group Discipleship" : safeDisciple;
   const base64Data = await fileToBase64(file);
 
   const res = await fetch(APPS_SCRIPT_UPLOAD_URL, {
@@ -61,6 +99,9 @@ async function uploadSingleFileToCentralDrive(file, dateStr, labelName) {
     headers: { "Content-Type": "text/plain;charset=utf-8" },
     body: JSON.stringify({
       secret: APPS_SCRIPT_UPLOAD_SECRET,
+      meetingType,
+      disciplerFolder: safeDiscipler,
+      subFolder,
       fileName,
       mimeType: file.type || "image/jpeg",
       base64Data
@@ -2259,14 +2300,44 @@ document.getElementById("event-modal-form").addEventListener("submit", async (e)
   const meetingType = document.getElementById("ev-meeting-type").value;
   const date = document.getElementById("ev-date").value;
   const activity = document.getElementById("ev-activity").value;
+  const isGroup = Boolean(groupBatchId || meetingType === "group");
 
-  let driveLabel = activity;
-  if (groupBatchId || meetingType === "group") {
-    driveLabel = `${modalGroupPicker.getDisciplerName()}_${activity}`;
+  let uploadMeta = null;
+
+  if (isGroup) {
+    const disciplerName = modalGroupPicker.getDisciplerName();
+    if (!disciplerName) return alert("Please select a discipler from the suggestions.");
+
+    const selectedIds = modalGroupPicker.getSelectedDiscipleIds();
+    if (selectedIds.length === 0) {
+      return alert(groupBatchId
+        ? "Please keep at least one disciple checked, or click Delete Group Session."
+        : "Please check at least one disciple who attended.");
+    }
+
+    uploadMeta = {
+      meetingType: "group",
+      dateStr: date,
+      activity,
+      disciplerName,
+      discipleName: ""
+    };
   } else {
     const discipleId = document.getElementById("ev-disciple").value;
+    if (!discipleId) return alert("Please select a disciple from the nickname suggestions.");
+
     const member = allDisciples.find(d => d.id === discipleId);
-    driveLabel = `${member?.nickname || member?.firstName || "Disciple"}_${activity}`;
+    const { first, last, nick } = getParsedNames(member || {});
+    const discipleName = `${first} ${last}`.trim() || nick || "Disciple";
+    const disciplerName = (member?.discipler || "Unassigned").trim();
+
+    uploadMeta = {
+      meetingType: "one-on-one",
+      dateStr: date,
+      activity,
+      disciplerName,
+      discipleName
+    };
   }
 
   try {
@@ -2276,7 +2347,11 @@ document.getElementById("event-modal-form").addEventListener("submit", async (e)
     if (pendingPhotoFiles.length > 0) {
       for (let i = 0; i < pendingPhotoFiles.length; i++) {
         setUploadStatus(`Uploading photo ${i + 1} of ${pendingPhotoFiles.length} to central Google Drive...`);
-        const uploaded = await uploadSingleFileToCentralDrive(pendingPhotoFiles[i].file, date, driveLabel);
+        const uploaded = await uploadSingleFileToCentralDrive(pendingPhotoFiles[i].file, {
+          ...uploadMeta,
+          index: i,
+          totalCount: pendingPhotoFiles.length
+        });
         newlyUploadedPhotos.push(uploaded);
       }
     }
@@ -2286,11 +2361,7 @@ document.getElementById("event-modal-form").addEventListener("submit", async (e)
 
     if (groupBatchId) {
       const disciplerName = modalGroupPicker.getDisciplerName();
-      if (!disciplerName) return alert("Please select a discipler.");
-
       const selectedIds = modalGroupPicker.getSelectedDiscipleIds();
-      if (selectedIds.length === 0) return alert("Please keep at least one disciple checked, or click Delete Group Session.");
-
       const batch = writeBatch(db);
       const existingByDisciple = new Map(activeGroupSessionsForEdit.map(s => [s.discipleId, s]));
       const selectedSet = new Set(selectedIds);
@@ -2328,7 +2399,6 @@ document.getElementById("event-modal-form").addEventListener("submit", async (e)
       await batch.commit();
     } else if (singleId) {
       const discipleId = document.getElementById("ev-disciple").value;
-      if (!discipleId) return alert("Please select a disciple from the nickname suggestions.");
       await updateDoc(doc(db, "sessions", singleId), {
         discipleId,
         date,
@@ -2337,7 +2407,6 @@ document.getElementById("event-modal-form").addEventListener("submit", async (e)
       });
     } else if (meetingType === "one-on-one") {
       const discipleId = document.getElementById("ev-disciple").value;
-      if (!discipleId) return alert("Please select a disciple from the nickname suggestions.");
       await addDoc(collection(db, "sessions"), {
         discipleId,
         meetingType: "one-on-one",
@@ -2348,11 +2417,7 @@ document.getElementById("event-modal-form").addEventListener("submit", async (e)
       });
     } else {
       const disciplerName = modalGroupPicker.getDisciplerName();
-      if (!disciplerName) return alert("Please select a discipler from the suggestions.");
-
       const selectedIds = modalGroupPicker.getSelectedDiscipleIds();
-      if (selectedIds.length === 0) return alert("Please check at least one disciple who attended.");
-
       const batch = writeBatch(db);
       const newBatchId = `grp_${Date.now()}`;
 
