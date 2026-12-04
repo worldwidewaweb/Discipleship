@@ -545,6 +545,12 @@ function getSessionActivityLabel(session) {
   return lesson || topic || "Meet-up";
 }
 
+function getMeetingTypeLabelText(meetingType) {
+  if (meetingType === "mentoring") return "Mentoring";
+  if (meetingType === "group") return "Group Discipleship";
+  return "One-on-One";
+}
+
 function getMeetingTypeBadge(meetingType) {
   if (meetingType === "mentoring") {
     return `<span class="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider bg-indigo-100 text-indigo-900 border border-indigo-300 px-2 py-0.5 rounded-full"><span class="w-1.5 h-1.5 rounded-full bg-indigo-600"></span>Mentoring</span>`;
@@ -1469,6 +1475,11 @@ const monthInputEl = document.getElementById("analytics-month-input");
 const quarterSelectEl = document.getElementById("analytics-quarter-select");
 const yearSelectEl = document.getElementById("analytics-year-select");
 
+function formatQuarterFullLabel(qNum, year) {
+  const ordinals = { 1: "1st", 2: "2nd", 3: "3rd", 4: "4th" };
+  return `${ordinals[qNum] || `${qNum}th`} Quarter of ${year}`;
+}
+
 function getMondayOfDate(dateObj) {
   const d = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
   const day = d.getDay();
@@ -1489,7 +1500,7 @@ function populatePeriodPickers() {
     end.setDate(start.getDate() + 6);
     const startStr = toLocalIsoDate(start);
     const endStr = toLocalIsoDate(end);
-    const label = `${start.toLocaleDateString("en-US", { month: "short", day: "numeric" })} – ${end.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}${i === 0 ? " (This Week)" : ""}`;
+    const label = `${start.toLocaleDateString("en-US", { month: "long", day: "numeric" })} – ${end.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}${i === 0 ? " (This Week)" : ""}`;
     weekOptions.push({ value: startStr, endStr, label });
   }
   if (!selectedWeekStart && weekOptions.length) selectedWeekStart = weekOptions[0].value;
@@ -1512,7 +1523,8 @@ function populatePeriodPickers() {
     const startStr = toLocalIsoDate(new Date(year, startMonth, 1));
     const endStr = toLocalIsoDate(new Date(year, startMonth + 3, 0));
     const key = `${year}-Q${qIdx + 1}`;
-    qOptions.push({ key, startStr, endStr, label: `Q${qIdx + 1} ${year}${i === 0 ? " (Current)" : ""}` });
+    const fullQName = formatQuarterFullLabel(qIdx + 1, year);
+    qOptions.push({ key, startStr, endStr, label: `${fullQName}${i === 0 ? " (Current)" : ""}` });
   }
   if (!selectedQuarterKey && qOptions.length) selectedQuarterKey = qOptions[0].key;
   if (quarterSelectEl) {
@@ -1603,7 +1615,7 @@ function getSelectedRangeAndMeetings() {
     const endDate = new Date(y, m - 1, d + 6);
     const endStr = toLocalIsoDate(endDate);
     const meetings = allSessions.filter(s => s.date && s.date >= startStr && s.date <= endStr);
-    const label = `${new Date(y, m - 1, d).toLocaleDateString("en-US", { month: "short", day: "numeric" })} – ${endDate.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`;
+    const label = `${new Date(y, m - 1, d).toLocaleDateString("en-US", { month: "long", day: "numeric" })} – ${endDate.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}`;
     return { startStr, endStr, label, daysInRange: 7, periodMeetings: meetings };
   }
 
@@ -1623,7 +1635,8 @@ function getSelectedRangeAndMeetings() {
   if (analyticsPeriod === "quarterly") {
     const [yPart, qPart] = (selectedQuarterKey || `${new Date().getFullYear()}-Q${Math.floor(new Date().getMonth() / 3) + 1}`).split("-Q");
     const y = Number(yPart) || new Date().getFullYear();
-    const qIdx = Math.max(0, Math.min(3, (Number(qPart) || 1) - 1));
+    const qNum = Math.max(1, Math.min(4, Number(qPart) || 1));
+    const qIdx = qNum - 1;
     const startMonth = qIdx * 3;
     const startDate = new Date(y, startMonth, 1);
     const endDate = new Date(y, startMonth + 3, 0);
@@ -1631,7 +1644,7 @@ function getSelectedRangeAndMeetings() {
     const endStr = toLocalIsoDate(endDate);
     const daysInRange = Math.max(1, Math.round((endDate - startDate) / (1000 * 60 * 60 * 24)) + 1);
     const meetings = allSessions.filter(s => s.date && s.date >= startStr && s.date <= endStr);
-    return { startStr, endStr, label: `Q${qIdx + 1} ${y}`, daysInRange, periodMeetings: meetings };
+    return { startStr, endStr, label: formatQuarterFullLabel(qNum, y), daysInRange, periodMeetings: meetings };
   }
 
   const y = Number(selectedYearValue) || new Date().getFullYear();
@@ -2394,11 +2407,14 @@ function getCompressedChartDataUrl(sourceCanvas, maxWidth = 1400, quality = 0.88
   return offscreen.toDataURL("image/jpeg", quality);
 }
 
-// Builds unranked summary overview rows: [Discipler (Nickname) | 1-on-1 | Group | Mentoring | Total]
+// Figure 2: Disciplers sorted descending by Total Meetings (most to least)
 function buildMeetingSummaryOverviewRows(allDisciplerSummaries) {
   const rows = (allDisciplerSummaries || [])
     .slice()
-    .sort((a, b) => (a.nickname || a.name).localeCompare(b.nickname || b.name))
+    .sort((a, b) =>
+      (b.count || 0) - (a.count || 0) ||
+      (a.nickname || a.name).localeCompare(b.nickname || b.name)
+    )
     .map(item => [
       item.nickname || item.name,
       String(item.oneOnOne || 0),
@@ -2412,19 +2428,13 @@ function buildMeetingSummaryOverviewRows(allDisciplerSummaries) {
     : [["No meeting summary overview recorded", "0", "0", "0", "0"]];
 }
 
-// Builds unranked rows for One-on-One, Group Discipleship, or Mentoring
-// Disciples list is sorted descending by meeting count (most to least meetings)
+// Figure 3: Proper ascending date order (earliest to latest)
 function buildSectionRowsByType(meetings, targetType) {
   const allMeetingsList = meetings || [];
   const filtered = allMeetingsList
     .filter(s => (s.meetingType || "one-on-one") === targetType);
 
   if (filtered.length === 0) return [];
-
-  const getDiscipleMeetingCount = (discipleId) => {
-    if (!discipleId) return 0;
-    return allMeetingsList.filter(item => item.discipleId === discipleId).length;
-  };
 
   if (targetType === "one-on-one") {
     return filtered
@@ -2435,10 +2445,8 @@ function buildSectionRowsByType(meetings, targetType) {
 
         const discipleMember = allDisciples.find(d => d.id === s.discipleId);
         const discipleFullName = getFullLegalName(discipleMember);
-        const discipleCount = getDiscipleMeetingCount(s.discipleId);
 
         return {
-          sortCount: discipleCount,
           date: s.date || "",
           row: [
             formatReadableDate(s.date),
@@ -2448,8 +2456,8 @@ function buildSectionRowsByType(meetings, targetType) {
         };
       })
       .sort((a, b) =>
-        b.sortCount - a.sortCount ||
-        b.date.localeCompare(a.date) ||
+        a.date.localeCompare(b.date) ||
+        a.row[1].localeCompare(b.row[1]) ||
         a.row[2].localeCompare(b.row[2])
       )
       .map(item => item.row);
@@ -2466,36 +2474,29 @@ function buildSectionRowsByType(meetings, targetType) {
     const batchKey = getGroupBatchKey(s);
     const attendeeMember = allDisciples.find(d => d.id === s.discipleId);
     const attendeeFullName = getFullLegalName(attendeeMember);
-    const attendeeCount = getDiscipleMeetingCount(s.discipleId);
 
     if (!batchMap.has(batchKey)) {
       batchMap.set(batchKey, {
         date: s.date || "",
         leaderName,
-        attendees: new Map(),
-        maxAttendeeCount: 0
+        attendees: new Set()
       });
     }
 
     const entry = batchMap.get(batchKey);
-    if (attendeeCount > entry.maxAttendeeCount) {
-      entry.maxAttendeeCount = attendeeCount;
-    }
     if (attendeeFullName && attendeeFullName !== "Unknown Member") {
-      entry.attendees.set(attendeeFullName, attendeeCount);
+      entry.attendees.add(attendeeFullName);
     }
   });
 
   return Array.from(batchMap.values())
     .sort((a, b) =>
-      b.maxAttendeeCount - a.maxAttendeeCount ||
-      b.date.localeCompare(a.date) ||
+      a.date.localeCompare(b.date) ||
       a.leaderName.localeCompare(b.leaderName)
     )
     .map(item => {
-      const sortedAttendees = Array.from(item.attendees.entries())
-        .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-        .map(([name]) => name)
+      const sortedAttendees = Array.from(item.attendees)
+        .sort((a, b) => a.localeCompare(b))
         .join(", ");
 
       return [
@@ -2518,6 +2519,7 @@ document.getElementById("export-analytics-pdf").addEventListener("click", () => 
     year: "numeric", month: "long", day: "numeric"
   });
 
+  // Figure 4: Updated header banner without top Generated Date
   docPdf.setFillColor(15, 23, 42);
   docPdf.rect(0, 0, pageWidth, 36, "F");
   docPdf.setFillColor(245, 184, 26);
@@ -2530,16 +2532,18 @@ document.getElementById("export-analytics-pdf").addEventListener("click", () => 
 
   docPdf.setTextColor(255, 255, 255);
   docPdf.setFont("helvetica", "bold");
-  docPdf.setFontSize(15);
-  docPdf.text("COMMUNITY BAPTIST CHURCH - FAMILY CAVITE", textStartX, 14);
+  docPdf.setFontSize(14.5);
+  docPdf.text("Community Baptist Church Family — Cavite", textStartX, 13.5);
+
+  docPdf.setFont("helvetica", "bold");
+  docPdf.setFontSize(10.5);
+  docPdf.setTextColor(251, 191, 36);
+  docPdf.text("Discipleship Ministry", textStartX, 20.5);
 
   docPdf.setFont("helvetica", "normal");
-  docPdf.setFontSize(10);
-  docPdf.setTextColor(251, 191, 36);
-  docPdf.text(`Discipleship Analytics & Monitoring Report  •  ${label}`, textStartX, 21);
-  docPdf.setFontSize(8.5);
+  docPdf.setFontSize(8.8);
   docPdf.setTextColor(203, 213, 225);
-  docPdf.text(`Generated on ${generatedDate}`, textStartX, 28);
+  docPdf.text(`Discipleship Analytics & Monitoring Report  •  ${label}`, textStartX, 27.5);
 
   const activeCount = allDisciples.filter(d => getComputedActivity(d).effectiveStatus === "Active").length;
   const activeRate = allDisciples.length ? Math.round((activeCount / allDisciples.length) * 100) : 0;
@@ -2607,7 +2611,7 @@ document.getElementById("export-analytics-pdf").addEventListener("click", () => 
   docPdf.autoTable({
     startY: yPos + 3,
     margin: { left: margin, right: margin },
-    head: [["Discipler (Nickname)", "1-on-1", "Group", "Mentoring", "Total Meetings"]],
+    head: [["Discipler", "1-on-1", "Group", "Mentoring", "Total Meetings"]],
     body: buildMeetingSummaryOverviewRows(allDisciplerSummaries),
     theme: "striped",
     headStyles: { fillColor: [15, 23, 42], textColor: 255, fontSize: 8.2, fontStyle: "bold" },
@@ -2627,7 +2631,7 @@ document.getElementById("export-analytics-pdf").addEventListener("click", () => 
       heading: `One-on-One Discipleship (${label})`,
       emptyMessage: "No one-on-one recorded",
       leaderHeader: "Discipler",
-      attendeeHeader: "Disciple (Full Name)",
+      attendeeHeader: "Disciple",
       headerColor: [2, 132, 199]
     },
     {
@@ -2635,7 +2639,7 @@ document.getElementById("export-analytics-pdf").addEventListener("click", () => 
       heading: `Group Discipleship (${label})`,
       emptyMessage: "No group discipleship recorded",
       leaderHeader: "Discipler",
-      attendeeHeader: "Disciples Name (Full Name)",
+      attendeeHeader: "Disciples",
       headerColor: [180, 83, 9]
     },
     {
@@ -2758,7 +2762,7 @@ function downloadFile(content, filename, mimeType) {
 }
 
 // ============================================================
-// 3. MASTER LIST (CLEAN READ-ONLY + INSTAGRAM PROFILE DRAWER)
+// 3. MASTER LIST (CLEAN READ-ONLY + CENTERED INSTAGRAM POP-OUT)
 // ============================================================
 document.getElementById("ml-view-table").addEventListener("click", () => {
   masterListViewMode = "table";
@@ -3662,11 +3666,40 @@ deleteEventBtn.addEventListener("click", async () => {
 });
 
 // ============================================================
-// INSTAGRAM-INSPIRED PROFILE DRAWER (PEN EDIT LOCK + 3-COL GRID)
+// FIGURE 1: CENTERED INSTAGRAM PROFILE POP-OUT MODAL
 // ============================================================
 const memberEditModal = document.getElementById("member-edit-modal");
 let activeEditMemberId = null;
 let isProfileEditing = false;
+
+function styleMemberModalAsCenteredPopout() {
+  if (!memberEditModal) return;
+  memberEditModal.className = "fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 sm:p-6";
+
+  const panel = memberEditModal.firstElementChild;
+  if (panel) {
+    panel.className = "w-full max-w-3xl max-h-[90vh] bg-white rounded-3xl shadow-2xl border border-slate-200/90 flex flex-col overflow-hidden";
+  }
+
+  // Hide any legacy static input rows outside #ig-edit-fields-box so there are no duplicate text inputs
+  const formEl = document.getElementById("member-edit-form");
+  if (formEl) {
+    Array.from(formEl.children).forEach(child => {
+      if (child.id === "ig-profile-header-card") return;
+      if (child.querySelector && child.querySelector("#edit-sessions-list")) return;
+      if (child.querySelector && (
+        child.querySelector("#edit-firstName") ||
+        child.querySelector("#edit-lastName") ||
+        child.querySelector("#edit-nickname") ||
+        child.querySelector("#edit-discipler") ||
+        child.querySelector("#edit-involvement") ||
+        child.querySelector("#edit-recentMeeting-display")
+      )) {
+        child.classList.add("hidden");
+      }
+    });
+  }
+}
 
 function getEditableProfileInputs() {
   return [
@@ -3690,20 +3723,20 @@ function setProfileEditMode(editing, memberSnapshot = null) {
 
   if (memberSnapshot) {
     const { first, last, nick } = getParsedNames(memberSnapshot);
-    document.getElementById("edit-firstName").value = first;
-    document.getElementById("edit-lastName").value = last;
-    document.getElementById("edit-nickname").value = nick;
-    document.getElementById("edit-discipler").value = memberSnapshot.discipler || "";
-    document.getElementById("edit-involvement").value = memberSnapshot.involvement || "Disciple";
+    const fEl = document.getElementById("edit-firstName");
+    const lEl = document.getElementById("edit-lastName");
+    const nEl = document.getElementById("edit-nickname");
+    const dEl = document.getElementById("edit-discipler");
+    const iEl = document.getElementById("edit-involvement");
+    if (fEl) fEl.value = first;
+    if (lEl) lEl.value = last;
+    if (nEl) nEl.value = nick;
+    if (dEl) dEl.value = memberSnapshot.discipler || "";
+    if (iEl) iEl.value = memberSnapshot.involvement || "Disciple";
   }
 
   getEditableProfileInputs().forEach(input => {
     input.disabled = !isProfileEditing;
-    if (!isProfileEditing) {
-      input.classList.add("bg-slate-100/80", "text-slate-600", "cursor-not-allowed");
-    } else {
-      input.classList.remove("bg-slate-100/80", "text-slate-600", "cursor-not-allowed");
-    }
   });
 
   if (editEditorBox) {
@@ -3712,24 +3745,22 @@ function setProfileEditMode(editing, memberSnapshot = null) {
 
   if (penToggleBtn) {
     penToggleBtn.innerHTML = isProfileEditing
-      ? `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6L6 18M6 6l12 12"/></svg><span>Lock</span>`
-      : `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg><span>Edit</span>`;
+      ? `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6L6 18M6 6l12 12"/></svg><span>Cancel Edit</span>`
+      : `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg><span>Edit Profile</span>`;
     penToggleBtn.className = isProfileEditing
-      ? "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-amber-400 text-slate-950 shadow-2xs transition cursor-pointer"
-      : "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 transition cursor-pointer";
+      ? "inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold bg-amber-400 text-slate-950 shadow-2xs transition cursor-pointer"
+      : "inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-900 border border-slate-200 transition cursor-pointer";
   }
 
   if (lockHintEl) {
-    lockHintEl.textContent = isProfileEditing
-      ? "Editing unlocked — update fields and click Save Profile."
-      : "Locked against accidental edits — tap the pen icon to edit.";
+    lockHintEl.classList.toggle("hidden", !isProfileEditing);
   }
 
   if (saveMemberBtn) {
     saveMemberBtn.classList.toggle("hidden", !isProfileEditing);
   }
   if (cancelMemberBtn) {
-    cancelMemberBtn.textContent = isProfileEditing ? "Cancel Edit" : "Close";
+    cancelMemberBtn.textContent = isProfileEditing ? "Cancel" : "Close";
   }
   if (deleteMemberBtn) {
     deleteMemberBtn.classList.toggle("hidden", !isProfileEditing);
@@ -3760,7 +3791,7 @@ document.getElementById("edit-sessions-list").addEventListener("click", (e) => {
 
   openPhotoLightbox({
     src: `https://drive.google.com/thumbnail?id=${photo.id}&sz=w2000`,
-    caption: `${getAtHandle(allDisciples.find(d => d.id === session.discipleId))} · ${getSessionActivityLabel(session)} — ${formatReadableDate(session.date)}`,
+    caption: `${getAtHandle(allDisciples.find(d => d.id === session.discipleId))} · ${getMeetingTypeLabelText(session.meetingType)} (${formatReadableDate(session.date)})`,
     driveUrl: photo.webViewLink || `https://drive.google.com/file/d/${photo.id}/view`
   });
 });
@@ -3768,6 +3799,15 @@ document.getElementById("edit-sessions-list").addEventListener("click", (e) => {
 function ensureInstagramProfileHeader(member, memberLogs, allMemberPhotos) {
   const formEl = document.getElementById("member-edit-form");
   if (!formEl) return;
+
+  // Remove any legacy duplicate edit inputs in the DOM before building our clean editor
+  ["edit-firstName", "edit-lastName", "edit-nickname", "edit-discipler", "edit-involvement"].forEach(oldId => {
+    const existingEl = document.getElementById(oldId);
+    if (existingEl && !existingEl.closest("#ig-edit-fields-box")) {
+      const container = existingEl.closest(".grid") || existingEl.parentElement;
+      if (container) container.remove();
+    }
+  });
 
   const { first, last } = getParsedNames(member);
   const handle = getAtHandle(member);
@@ -3786,49 +3826,48 @@ function ensureInstagramProfileHeader(member, memberLogs, allMemberPhotos) {
     formEl.insertBefore(igHeader, formEl.firstChild);
   }
 
-  igHeader.className = "rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs space-y-3.5";
+  igHeader.className = "rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-6 shadow-2xs space-y-5";
   igHeader.innerHTML = `
-    <div class="flex items-center justify-between gap-4">
-      <div class="relative shrink-0">
-        <div class="w-16 h-16 rounded-full p-0.5 bg-gradient-to-tr from-amber-500 via-rose-500 to-purple-600">
-          <div id="edit-avatar-initials" class="w-full h-full rounded-full bg-slate-900 text-white font-extrabold text-lg flex items-center justify-center border-2 border-white">
+    <div class="flex flex-col sm:flex-row sm:items-center gap-5 sm:gap-7">
+      <div class="shrink-0 self-start sm:self-center">
+        <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-full p-1 bg-gradient-to-tr from-amber-500 via-rose-500 to-purple-600 shadow-sm">
+          <div id="edit-avatar-initials" class="w-full h-full rounded-full bg-slate-900 text-white font-extrabold text-2xl flex items-center justify-center border-2 border-white">
             ${escapeHtml(initials)}
           </div>
         </div>
       </div>
 
-      <div class="grid grid-cols-3 gap-2 flex-1 text-center">
-        <div class="rounded-xl bg-slate-50 py-2 px-1 border border-slate-100">
-          <p class="text-sm font-extrabold text-slate-900">${memberLogs.length}</p>
-          <p class="text-[10px] font-medium text-slate-500">Meetings</p>
+      <div class="flex-1 min-w-0 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <h4 id="ig-profile-handle" class="text-lg font-extrabold text-slate-900 tracking-tight truncate">${escapeHtml(handle)}</h4>
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${badgeClass}">${escapeHtml(effectiveStatus)}</span>
+          </div>
+          <button type="button" id="ig-pen-edit-btn" title="Toggle edit mode" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-900 border border-slate-200 transition cursor-pointer"></button>
         </div>
-        <div class="rounded-xl bg-slate-50 py-2 px-1 border border-slate-100">
-          <p class="text-sm font-extrabold text-slate-900">${allMemberPhotos.length}</p>
-          <p class="text-[10px] font-medium text-slate-500">Photos</p>
+
+        <div class="flex items-center gap-6 text-xs sm:text-sm">
+          <div><strong class="font-extrabold text-slate-900">${memberLogs.length}</strong> <span class="text-slate-500">${memberLogs.length === 1 ? "meeting" : "meetings"}</span></div>
+          <div><strong class="font-extrabold text-slate-900">${allMemberPhotos.length}</strong> <span class="text-slate-500">${allMemberPhotos.length === 1 ? "photo" : "photos"}</span></div>
+          <div class="text-slate-500 truncate">Last met: <strong class="font-semibold text-slate-800">${escapeHtml(sinceInfo.text)}</strong></div>
         </div>
-        <div class="rounded-xl bg-slate-50 py-2 px-1 border border-slate-100 flex flex-col items-center justify-center">
-          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${badgeClass}">${escapeHtml(effectiveStatus)}</span>
-          <p class="text-[9px] text-slate-400 mt-0.5 truncate max-w-full">${escapeHtml(sinceInfo.text)}</p>
+
+        <div class="space-y-0.5">
+          <p id="ig-profile-fullname" class="text-sm font-bold text-slate-900">${escapeHtml(fullName)}</p>
+          <p id="ig-profile-bio" class="text-xs text-slate-600 leading-relaxed">
+            <span class="font-semibold text-slate-800">${escapeHtml(bioInvolvement)}</span>
+            <span class="text-slate-400 mx-1.5">•</span>
+            <span>Discipler: <strong class="font-semibold text-slate-800">${escapeHtml(disciplerName)}</strong></span>
+          </p>
         </div>
       </div>
     </div>
 
-    <div class="space-y-1">
-      <div class="flex items-center justify-between gap-2">
-        <span id="ig-profile-handle" class="text-sm font-extrabold text-slate-900 tracking-tight">${escapeHtml(handle)}</span>
-        <button type="button" id="ig-pen-edit-btn" title="Toggle edit mode" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 transition cursor-pointer"></button>
-      </div>
-      <p id="ig-profile-fullname" class="text-xs font-bold text-slate-800">${escapeHtml(fullName)}</p>
-      <p id="ig-profile-bio" class="text-xs text-slate-600 leading-relaxed">
-        <span class="font-semibold text-slate-900">Bio:</span> ${escapeHtml(bioInvolvement)}
-        <span class="text-slate-400 mx-1">·</span>
-        <span class="text-slate-500">Discipler: <strong class="text-slate-700">${escapeHtml(disciplerName)}</strong></span>
+    <div id="ig-edit-fields-box" class="hidden pt-4 border-t border-slate-100 space-y-3">
+      <p id="ig-edit-lock-hint" class="text-[11px] font-medium text-amber-800 bg-amber-50 border border-amber-200/80 px-3 py-1.5 rounded-lg">
+        Editing unlocked — update fields and click Save Profile below.
       </p>
-      <p id="ig-edit-lock-hint" class="text-[11px] text-slate-400 pt-0.5"></p>
-    </div>
-
-    <div id="ig-edit-fields-box" class="hidden pt-3 border-t border-slate-100 space-y-3">
-      <div class="grid grid-cols-2 gap-3">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
           <label class="block text-xs font-semibold text-slate-700 mb-1">First Name</label>
           <input type="text" id="edit-firstName" required class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm bg-white" />
@@ -3839,7 +3878,7 @@ function ensureInstagramProfileHeader(member, memberLogs, allMemberPhotos) {
         </div>
       </div>
 
-      <div class="grid grid-cols-2 gap-3">
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div>
           <label class="block text-xs font-semibold text-slate-700 mb-1">Nickname (@handle)</label>
           <input type="text" id="edit-nickname" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm bg-white" />
@@ -3848,16 +3887,15 @@ function ensureInstagramProfileHeader(member, memberLogs, allMemberPhotos) {
           <label class="block text-xs font-semibold text-slate-700 mb-1">Discipler</label>
           <input type="text" id="edit-discipler" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm bg-white" />
         </div>
-      </div>
-
-      <div>
-        <label class="block text-xs font-semibold text-slate-700 mb-1">Bio / Involvement</label>
-        <select id="edit-involvement" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm bg-white">
-          <option value="Kids Disciple">Kids Disciple</option>
-          <option value="Disciple">Disciple</option>
-          <option value="Discipler">Discipler</option>
-          <option value="Disciple Making Disciple">Disciple Making Disciple</option>
-        </select>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Bio / Involvement</label>
+          <select id="edit-involvement" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm bg-white">
+            <option value="Kids Disciple">Kids Disciple</option>
+            <option value="Disciple">Disciple</option>
+            <option value="Discipler">Discipler</option>
+            <option value="Disciple Making Disciple">Disciple Making Disciple</option>
+          </select>
+        </div>
       </div>
     </div>
   `;
@@ -3876,6 +3914,8 @@ function openMemberEditModal(id) {
   if (!m) return;
   activeEditMemberId = id;
 
+  styleMemberModalAsCenteredPopout();
+
   const memberLogs = getDiscipleMeetings(id)
     .sort((a, b) => (b.date || "").localeCompare(a.date || ""));
 
@@ -3889,103 +3929,78 @@ function openMemberEditModal(id) {
 
   ensureInstagramProfileHeader(m, memberLogs, allMemberPhotos);
 
-  document.getElementById("edit-card-header-title").textContent = getAtHandle(m);
+  const headerTitleEl = document.getElementById("edit-card-header-title");
+  if (headerTitleEl) headerTitleEl.textContent = getAtHandle(m);
   document.getElementById("edit-member-id").value = m.id;
-  document.getElementById("edit-recentMeeting-display").textContent = formatReadableDate(getEffectiveLastMeeting(m));
-  const sinceInfo = getTimeSinceLastMeet(getEffectiveLastMeeting(m));
-  document.getElementById("edit-daysSince-display").textContent = sinceInfo.text !== "—" ? `(${sinceInfo.text})` : "";
-
-  const { effectiveStatus, reason, badgeClass } = getComputedActivity(m);
-  const statusBadge = document.getElementById("edit-status-badge");
-  if (statusBadge) {
-    statusBadge.textContent = effectiveStatus;
-    statusBadge.className = `px-3 py-1 rounded-full text-xs font-semibold ${badgeClass}`;
-  }
-  const statusReasonEl = document.getElementById("edit-status-reason");
-  if (statusReasonEl) statusReasonEl.textContent = reason;
 
   setProfileEditMode(false, m);
 
-  document.getElementById("edit-sessions-count").textContent = `${memberLogs.length} ${memberLogs.length === 1 ? "meeting" : "meetings"}`;
+  const countBadge = document.getElementById("edit-sessions-count");
+  if (countBadge) {
+    countBadge.textContent = `${allMemberPhotos.length} ${allMemberPhotos.length === 1 ? "photo" : "photos"} · ${memberLogs.length} ${memberLogs.length === 1 ? "meeting" : "meetings"}`;
+  }
 
-  const igGalleryBannerHtml = allMemberPhotos.length > 0
+  // Instagram 3-column photo grid with hover overlay showing [Date & Type of Meeting]
+  const igPhotoGridHtml = allMemberPhotos.length > 0
     ? `
-      <div class="mb-4 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs">
-        <div class="flex items-center justify-between mb-2.5">
-          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-700">Instagram Photo Grid (${allMemberPhotos.length})</span>
-          <span class="text-[10px] text-slate-400">Tap any photo for full view</span>
-        </div>
-        <div class="grid grid-cols-3 gap-1.5">
-          ${allMemberPhotos.map(({ photo, session, photoIndex }) => `
+      <div class="grid grid-cols-3 gap-1 sm:gap-1.5 rounded-xl overflow-hidden">
+        ${allMemberPhotos.map(({ photo, session, photoIndex }) => {
+          const readableDate = formatReadableDate(session.date);
+          const typeText = getMeetingTypeLabelText(session.meetingType);
+          const activityText = getSessionActivityLabel(session);
+          return `
             <button
               type="button"
               data-record-photo-session="${escapeHtml(session.id)}"
               data-record-photo-index="${photoIndex}"
-              class="group relative aspect-square rounded-md overflow-hidden bg-slate-900 cursor-zoom-in focus:outline-none"
-              title="${escapeHtml(getSessionActivityLabel(session))} · ${formatReadableDate(session.date)}"
+              class="group relative aspect-square overflow-hidden bg-slate-900 cursor-zoom-in focus:outline-none"
+              title="${escapeHtml(readableDate)} · ${escapeHtml(typeText)}"
             >
               <img
-                src="https://drive.google.com/thumbnail?id=${encodeURIComponent(photo.id)}&sz=w800"
-                alt="${escapeHtml(photo.name || "Meetup photo")}"
-                class="w-full h-full object-cover group-hover:scale-105 transition duration-200"
+                src="https://drive.google.com/thumbnail?id=${encodeURIComponent(photo.id)}&sz=w900"
+                alt="${escapeHtml(typeText)}"
+                class="w-full h-full object-cover group-hover:scale-105 transition duration-300"
               />
-              <span class="absolute bottom-1 right-1 text-[9px] font-semibold bg-slate-950/75 text-white px-1.5 py-0.5 rounded opacity-0 group-hover:opacity-100 transition">
-                ${escapeHtml((session.date || "").slice(5))}
-              </span>
+              <div class="absolute inset-0 bg-slate-950/65 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex flex-col items-center justify-center p-2.5 text-center text-white">
+                <span class="text-xs font-extrabold tracking-tight leading-snug">${escapeHtml(readableDate)}</span>
+                <span class="mt-1 inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-400 text-slate-950">
+                  ${escapeHtml(typeText)}
+                </span>
+                <span class="mt-1 text-[10px] text-slate-200 truncate max-w-full">${escapeHtml(activityText)}</span>
+              </div>
             </button>
-          `).join("")}
-        </div>
+          `;
+        }).join("")}
+      </div>
+    `
+    : `<p class="text-xs text-slate-400 italic py-8 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-200">No meeting photos uploaded yet.</p>`;
+
+  // Only list text entries for meetings that do not have photos (avoiding redundant date & pic rows)
+  const photoLessLogs = memberLogs.filter(l => getPhotosForSession(l).length === 0);
+  const photoLessHtml = photoLessLogs.length > 0
+    ? `
+      <div class="mt-4 pt-3 border-t border-slate-100 space-y-1.5">
+        <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Other Logged Meetings (No Photo)</p>
+        ${photoLessLogs.map(l => {
+          const isMentoring = l.meetingType === "mentoring";
+          const leaderLabel = isMentoring ? "Mentor" : "Discipler";
+          const leader = escapeHtml(l.mentor || l.disciplerName || m.discipler || "—");
+          return `
+            <div class="px-3 py-2 rounded-xl border border-slate-200/80 bg-slate-50/70 flex items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+                <span class="text-xs font-bold text-slate-800">${escapeHtml(getSessionActivityLabel(l))}</span>
+                ${getMeetingTypeBadge(l.meetingType)}
+                <span class="text-[11px] text-slate-500">· ${leaderLabel}: <strong class="font-semibold text-slate-700">${leader}</strong></span>
+              </div>
+              <span class="text-xs font-semibold text-slate-600 shrink-0">${formatReadableDate(l.date)}</span>
+            </div>
+          `;
+        }).join("")}
       </div>
     `
     : "";
 
-  const logsHtml = memberLogs.length
-    ? memberLogs.map(l => {
-      const photos = getPhotosForSession(l);
-      const isMentoring = l.meetingType === "mentoring";
-      const leaderLabel = isMentoring ? "Mentor" : "Discipler";
-      const leader = escapeHtml(l.mentor || l.disciplerName || m.discipler || "—");
-      const photosHtml = photos.length
-        ? `
-          <div class="mt-2.5 pt-2.5 border-t border-slate-200/70">
-            <div class="grid grid-cols-3 gap-1.5">
-              ${photos.map((p, pIdx) => `
-                <button
-                  type="button"
-                  data-record-photo-session="${escapeHtml(l.id)}"
-                  data-record-photo-index="${pIdx}"
-                  class="group relative aspect-square rounded-md overflow-hidden border border-slate-200 bg-slate-900 cursor-zoom-in focus:outline-none"
-                  title="Click to view in HD"
-                >
-                  <img
-                    src="https://drive.google.com/thumbnail?id=${encodeURIComponent(p.id)}&sz=w800"
-                    alt="${escapeHtml(p.name || "Meeting photo")}"
-                    class="w-full h-full object-cover group-hover:scale-105 transition duration-200"
-                  />
-                </button>
-              `).join("")}
-            </div>
-          </div>
-        `
-        : "";
-
-      return `
-        <div class="p-3.5 rounded-xl border border-slate-200/90 bg-white shadow-2xs space-y-1">
-          <div class="flex justify-between items-start gap-2">
-            <div class="flex flex-wrap items-center gap-1.5">
-              <span class="text-xs font-bold text-slate-900">${escapeHtml(getSessionActivityLabel(l))}</span>
-              ${getMeetingTypeBadge(l.meetingType)}
-              <span class="text-[11px] text-slate-500">· ${leaderLabel}: <strong class="font-semibold text-slate-700">${leader}</strong></span>
-            </div>
-            <span class="text-xs text-slate-700 font-semibold shrink-0">${formatReadableDate(l.date)}</span>
-          </div>
-          ${photosHtml}
-        </div>
-      `;
-    }).join("")
-    : `<p class="text-xs text-slate-400 italic py-4 text-center bg-slate-50 rounded-xl border border-dashed border-slate-200">No meetings logged on the Calendar yet — status is No Data.</p>`;
-
-  document.getElementById("edit-sessions-list").innerHTML = igGalleryBannerHtml + logsHtml;
+  document.getElementById("edit-sessions-list").innerHTML = igPhotoGridHtml + photoLessHtml;
 
   memberEditModal.classList.remove("hidden");
 }
