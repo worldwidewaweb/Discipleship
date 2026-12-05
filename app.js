@@ -1,7 +1,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
-  collection, addDoc, onSnapshot, deleteDoc, doc, updateDoc, serverTimestamp, query, orderBy, writeBatch
+  collection, addDoc, onSnapshot, deleteDoc, doc, updateDoc, setDoc, serverTimestamp, query, orderBy, writeBatch
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import {
   getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged
@@ -34,7 +34,7 @@ const provider = new GoogleAuthProvider();
 // KNOWN ALIAS MAPPINGS (DISCIPLERS / MENTORS / MEMBERS)
 // ============================================================
 const LEADER_ALIAS_GROUPS = [
-  ["aj", "aj ivy", "allan john", "aj ivy (allan john)", "allan john ivy"]
+  ["aj", "aj ivy", "ivy, aj", "allan john", "aj ivy (allan john)", "allan john ivy"]
 ];
 
 function getAliasVariantsForValue(rawValue) {
@@ -183,6 +183,211 @@ function renderVerifiedBadge(involvement, size = "sm") {
       <span>Verified</span>
     </span>
   `;
+}
+
+// ============================================================
+// DISCIPLERS DIRECTORY (FIRESTORE `disciplers` + MASTER LIST)
+// ============================================================
+let savedDisciplerDocs = [];
+
+function normalizeDisciplerDocId(name) {
+  return String(name || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "") || `discipler_${Date.now()}`;
+}
+
+async function saveDisciplerNameToDatabase(rawName) {
+  const cleaned = String(rawName || "").trim();
+  if (!cleaned || cleaned.toLowerCase() === "unassigned") return null;
+  if (!auth.currentUser) return cleaned;
+
+  const canonical = canonicalizeLeaderName(cleaned);
+  const existsAlready = getDisciplerChoices().some(
+    choice => choice.toLowerCase() === canonical.toLowerCase() || choice.toLowerCase() === cleaned.toLowerCase()
+  );
+  if (existsAlready) return canonical;
+
+  const docId = normalizeDisciplerDocId(canonical);
+  try {
+    await setDoc(doc(db, "disciplers", docId), {
+      name: canonical,
+      updatedAt: serverTimestamp()
+    }, { merge: true });
+  } catch (err) {
+    console.warn("Could not save discipler to directory:", err);
+  }
+  return canonical;
+}
+
+function getDisciplerChoices() {
+  const choicesSet = new Set();
+
+  savedDisciplerDocs.forEach(item => {
+    const n = (item.name || "").trim();
+    if (n && n.toLowerCase() !== "unassigned") choicesSet.add(canonicalizeLeaderName(n));
+  });
+
+  allDisciples.forEach(d => {
+    const assigned = (d.discipler || "").trim();
+    if (assigned && assigned.toLowerCase() !== "unassigned") {
+      choicesSet.add(canonicalizeLeaderName(assigned));
+    }
+    if (isDisciplerInvolvement(d.involvement)) {
+      const { first, last, nick } = getParsedNames(d);
+      const full = `${first} ${last}`.trim();
+      const label = nick ? `${nick} (${full})` : full;
+      if (label) choicesSet.add(canonicalizeLeaderName(label));
+    }
+  });
+
+  return Array.from(choicesSet).sort((a, b) => a.localeCompare(b));
+}
+
+function convertDisciplerInputToDropdown(inputEl, { includeUnassigned = false, allowAddNew = true } = {}) {
+  if (!inputEl) return null;
+  if (inputEl.dataset.disciplerDropdownEnhanced === "true") {
+    return inputEl.parentElement.querySelector("select.discipler-choice-select");
+  }
+
+  inputEl.dataset.disciplerDropdownEnhanced = "true";
+  inputEl.classList.add("hidden");
+
+  const wrapper = document.createElement("div");
+  wrapper.className = "space-y-1.5";
+
+  const selectEl = document.createElement("select");
+  selectEl.className = "discipler-choice-select w-full px-3 py-2 border border-slate-300 rounded-xl text-sm bg-white text-slate-900 font-medium focus:outline-none focus:ring-2 focus:ring-amber-400 cursor-pointer";
+
+  const addRow = document.createElement("div");
+  addRow.className = "hidden flex items-center gap-1.5 pt-0.5";
+
+  const newInput = document.createElement("input");
+  newInput.type = "text";
+  newInput.placeholder = "New discipler name...";
+  newInput.className = "flex-1 px-2.5 py-1.5 border border-amber-300 rounded-lg text-xs bg-amber-50/40 text-slate-900 focus:outline-none";
+
+  const addSaveBtn = document.createElement("button");
+  addSaveBtn.type = "button";
+  addSaveBtn.textContent = "Save";
+  addSaveBtn.className = "px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white cursor-pointer";
+
+  const addCancelBtn = document.createElement("button");
+  addCancelBtn.type = "button";
+  addCancelBtn.textContent = "Cancel";
+  addCancelBtn.className = "px-2 py-1.5 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-800 cursor-pointer";
+
+  addRow.append(newInput, addSaveBtn, addCancelBtn);
+  inputEl.parentNode.insertBefore(wrapper, inputEl.nextSibling);
+  wrapper.append(selectEl);
+  if (allowAddNew) wrapper.append(addRow);
+
+  const syncToHiddenInput = () => {
+    inputEl.value = selectEl.value;
+    inputEl.dispatchEvent(new Event("change", { bubbles: true }));
+    inputEl.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+
+  const commitNewDiscipler = async () => {
+    const val = newInput.value.trim();
+    if (!val) return;
+    const savedName = await saveDisciplerNameToDatabase(val);
+    const chosen = savedName || canonicalizeLeaderName(val);
+    addRow.classList.add("hidden");
+    newInput.value = "";
+    refreshAllDisciplerDropdowns(chosen);
+  };
+
+  selectEl.addEventListener("change", () => {
+    if (allowAddNew && selectEl.value === "__ADD_NEW_DISCIPLER__") {
+      selectEl.value = inputEl.value || "";
+      addRow.classList.remove("hidden");
+      newInput.focus();
+      return;
+    }
+    syncToHiddenInput();
+  });
+
+  addSaveBtn.addEventListener("click", commitNewDiscipler);
+  newInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      commitNewDiscipler();
+    } else if (e.key === "Escape") {
+      addRow.classList.add("hidden");
+      newInput.value = "";
+    }
+  });
+  addCancelBtn.addEventListener("click", () => {
+    addRow.classList.add("hidden");
+    newInput.value = "";
+  });
+
+  selectEl._syncFromInput = (preferredVal) => {
+    const currentVal = (preferredVal !== undefined ? preferredVal : inputEl.value || "").trim();
+    const choices = getDisciplerChoices();
+    const options = [];
+
+    if (includeUnassigned) {
+      options.push({ value: "Unassigned", label: "Unassigned" });
+    } else {
+      options.push({ value: "", label: "Select Discipler..." });
+    }
+
+    const seen = new Set(options.map(o => o.value.toLowerCase()));
+    choices.forEach(c => {
+      if (!seen.has(c.toLowerCase())) {
+        seen.add(c.toLowerCase());
+        options.push({ value: c, label: c });
+      }
+    });
+
+    if (currentVal && currentVal.toLowerCase() !== "unassigned" && !seen.has(currentVal.toLowerCase())) {
+      const canon = canonicalizeLeaderName(currentVal);
+      if (!seen.has(canon.toLowerCase())) {
+        seen.add(canon.toLowerCase());
+        options.push({ value: canon, label: canon });
+      }
+    }
+
+    if (allowAddNew) {
+      options.push({ value: "__ADD_NEW_DISCIPLER__", label: "+ Add Discipler to Database..." });
+    }
+
+    selectEl.innerHTML = options
+      .map(o => `<option value="${escapeHtml(o.value)}">${escapeHtml(o.label)}</option>`)
+      .join("");
+
+    const matchedOption = Array.from(selectEl.options).find(
+      opt => opt.value !== "__ADD_NEW_DISCIPLER__" && opt.value.toLowerCase() === currentVal.toLowerCase()
+    );
+    selectEl.value = matchedOption ? matchedOption.value : (includeUnassigned ? "Unassigned" : "");
+    inputEl.value = selectEl.value;
+  };
+
+  selectEl._syncFromInput(inputEl.value);
+  return selectEl;
+}
+
+function initAllDisciplerDropdowns() {
+  convertDisciplerInputToDropdown(document.getElementById("add-discipler"), { includeUnassigned: true, allowAddNew: true });
+  convertDisciplerInputToDropdown(document.getElementById("edit-discipler"), { includeUnassigned: true, allowAddNew: true });
+  convertDisciplerInputToDropdown(document.getElementById("dash-group-discipler-search"), { includeUnassigned: false, allowAddNew: true });
+  convertDisciplerInputToDropdown(document.getElementById("ev-group-discipler-search"), { includeUnassigned: false, allowAddNew: true });
+}
+
+function refreshAllDisciplerDropdowns(preferredValue = undefined) {
+  initAllDisciplerDropdowns();
+  document.querySelectorAll("select.discipler-choice-select").forEach(sel => {
+    if (typeof sel._syncFromInput === "function") {
+      const hiddenInput = sel.parentElement?.previousElementSibling;
+      const targetVal = preferredValue !== undefined
+        ? preferredValue
+        : (hiddenInput ? hiddenInput.value : sel.value);
+      sel._syncFromInput(targetVal);
+    }
+  });
 }
 
 // ============================================================
@@ -381,6 +586,8 @@ onAuthStateChanged(auth, (user) => {
     if (appShell) appShell.classList.remove("hidden");
     if (loginBtn) loginBtn.classList.add("hidden");
     if (logoutBtn) logoutBtn.classList.remove("hidden");
+
+    initAllDisciplerDropdowns();
 
     if (!hasStartedSync) {
       hasStartedSync = true;
@@ -785,7 +992,10 @@ function setupDiscipleAutocomplete({ searchInputId, hiddenIdInputId, disciplerIn
   function selectMember(member) {
     hiddenInput.value = member.id;
     searchInput.value = getNicknameLabel(member);
-    disciplerInput.value = member.discipler || "Unassigned";
+    const dVal = member.discipler ? canonicalizeLeaderName(member.discipler) : "Unassigned";
+    disciplerInput.value = dVal;
+    const sel = disciplerInput.parentElement?.querySelector("select.discipler-choice-select");
+    if (sel && typeof sel._syncFromInput === "function") sel._syncFromInput(dVal);
     suggestionsBox.classList.add("hidden");
   }
 
@@ -831,6 +1041,8 @@ function setupDiscipleAutocomplete({ searchInputId, hiddenIdInputId, disciplerIn
   searchInput.addEventListener("input", () => {
     hiddenInput.value = "";
     disciplerInput.value = "";
+    const sel = disciplerInput.parentElement?.querySelector("select.discipler-choice-select");
+    if (sel && typeof sel._syncFromInput === "function") sel._syncFromInput("");
     renderSuggestions(searchInput.value);
   });
 
@@ -855,6 +1067,8 @@ function setupDiscipleAutocomplete({ searchInputId, hiddenIdInputId, disciplerIn
         hiddenInput.value = "";
         searchInput.value = "";
         disciplerInput.value = "";
+        const sel = disciplerInput.parentElement?.querySelector("select.discipler-choice-select");
+        if (sel && typeof sel._syncFromInput === "function") sel._syncFromInput("");
       }
     }
   };
@@ -895,36 +1109,34 @@ function setupBatchLeaderWorkflow({
 
   const isMentoring = mode === "mentoring";
   const memberPlural = isMentoring ? "mentees" : "disciples";
-  const memberSingular = isMentoring ? "mentee" : "disciple";
   const leaderNoun = isMentoring ? "mentor" : "discipler";
 
   function getAvailableLeaders() {
-    if (isMentoring) {
-      const namesSet = new Set();
-      allDisciples.forEach(d => {
-        const leader = (d.discipler || "").trim();
-        if (leader && leader.toLowerCase() !== "unassigned") namesSet.add(leader);
-        const { first, last, nick } = getParsedNames(d);
-        const full = `${first} ${last}`.trim();
-        if (full) namesSet.add(nick ? `${nick} (${full})` : full);
+    if (!isMentoring) {
+      return getDisciplerChoices().map(name => {
+        const variants = getAliasVariantsForValue(name);
+        const count = allDisciples.filter(d => {
+          const dVariants = getAliasVariantsForValue(d.discipler);
+          return Array.from(dVariants).some(v => variants.has(v));
+        }).length;
+        return { name, count };
       });
-      allSessions.forEach(s => {
-        const pastMentor = (s.mentor || "").trim();
-        if (pastMentor) namesSet.add(pastMentor);
-      });
-      return Array.from(namesSet)
-        .map(name => ({ name, count: allDisciples.length }))
-        .sort((a, b) => a.name.localeCompare(b.name));
     }
 
-    const map = new Map();
+    const namesSet = new Set();
     allDisciples.forEach(d => {
       const leader = (d.discipler || "").trim();
-      if (!leader || leader.toLowerCase() === "unassigned") return;
-      map.set(leader, (map.get(leader) || 0) + 1);
+      if (leader && leader.toLowerCase() !== "unassigned") namesSet.add(canonicalizeLeaderName(leader));
+      const { first, last, nick } = getParsedNames(d);
+      const full = `${first} ${last}`.trim();
+      if (full) namesSet.add(nick ? `${nick} (${full})` : full);
     });
-    return Array.from(map.entries())
-      .map(([name, count]) => ({ name, count }))
+    allSessions.forEach(s => {
+      const pastMentor = (s.mentor || "").trim();
+      if (pastMentor) namesSet.add(canonicalizeLeaderName(pastMentor));
+    });
+    return Array.from(namesSet)
+      .map(name => ({ name, count: allDisciples.length }))
       .sort((a, b) => a.name.localeCompare(b.name));
   }
 
@@ -1001,49 +1213,23 @@ function setupBatchLeaderWorkflow({
   }
 
   function selectLeader(name, preselectedIds = null) {
-    hiddenValue.value = name;
-    searchInput.value = name;
+    const cleanName = name ? canonicalizeLeaderName(name) : "";
+    hiddenValue.value = cleanName;
+    searchInput.value = cleanName;
+    const sel = searchInput.parentElement?.querySelector("select.discipler-choice-select");
+    if (sel && typeof sel._syncFromInput === "function") sel._syncFromInput(cleanName);
     suggestionsBox.classList.add("hidden");
-    renderChecklistForLeader(name, preselectedIds);
+    renderChecklistForLeader(cleanName, preselectedIds);
   }
 
-  function renderLeaderSuggestions(queryText = "") {
-    const q = queryText.trim().toLowerCase();
-    const matches = getAvailableLeaders()
-      .filter(item => item.name.toLowerCase().includes(q))
-      .slice(0, 15);
+  const syncHandler = () => {
+    const current = searchInput.value.trim();
+    hiddenValue.value = current;
+    renderChecklistForLeader(current);
+  };
 
-    if (matches.length === 0) {
-      if (isMentoring && queryText.trim()) {
-        suggestionsBox.innerHTML = `<div class="px-3.5 py-2.5 text-xs text-indigo-700 bg-indigo-50/60">Using custom mentor: <strong>${escapeHtml(queryText.trim())}</strong></div>`;
-        suggestionsBox.classList.remove("hidden");
-      } else {
-        suggestionsBox.innerHTML = `<div class="px-3.5 py-2.5 text-xs text-slate-400">No matching ${leaderNoun} found.</div>`;
-        suggestionsBox.classList.remove("hidden");
-      }
-      return;
-    }
-
-    suggestionsBox.innerHTML = matches.map(item => `
-      <button type="button" data-pick-leader="${escapeHtml(item.name)}" class="w-full text-left px-3.5 py-2 hover:bg-amber-50/70 transition flex items-center justify-between gap-2 cursor-pointer">
-        <span class="font-bold text-xs text-slate-900">${escapeHtml(item.name)}</span>
-        ${isMentoring ? "" : `<span class="text-[10px] font-semibold text-slate-600 bg-slate-100 px-2 py-0.5 rounded">${item.count} ${item.count === 1 ? memberSingular : memberPlural}</span>`}
-      </button>
-    `).join("");
-    suggestionsBox.classList.remove("hidden");
-  }
-
-  searchInput.addEventListener("focus", () => renderLeaderSuggestions(searchInput.value));
-  searchInput.addEventListener("input", () => {
-    hiddenValue.value = searchInput.value.trim();
-    renderLeaderSuggestions(searchInput.value);
-    renderChecklistForLeader(searchInput.value.trim());
-  });
-
-  suggestionsBox.addEventListener("click", (e) => {
-    const btn = e.target.closest("[data-pick-leader]");
-    if (btn) selectLeader(btn.dataset.pickLeader);
-  });
+  searchInput.addEventListener("change", syncHandler);
+  searchInput.addEventListener("input", syncHandler);
 
   checklistBox.addEventListener("change", updateSelectedCount);
   if (selectAllBtn) {
@@ -1058,12 +1244,6 @@ function setupBatchLeaderWorkflow({
       updateSelectedCount();
     });
   }
-
-  document.addEventListener("click", (e) => {
-    if (!searchInput.contains(e.target) && !suggestionsBox.contains(e.target)) {
-      suggestionsBox.classList.add("hidden");
-    }
-  });
 
   return {
     setLeaderAndAttendees(leaderName, attendeeIds = []) {
@@ -1087,6 +1267,8 @@ function setupBatchLeaderWorkflow({
     reset() {
       hiddenValue.value = "";
       searchInput.value = "";
+      const sel = searchInput.parentElement?.querySelector("select.discipler-choice-select");
+      if (sel && typeof sel._syncFromInput === "function") sel._syncFromInput("");
       renderChecklistForLeader("", []);
     }
   };
@@ -1263,9 +1445,16 @@ document.querySelectorAll(".ev-activity-btn").forEach(btn => {
 function startRealtimeSync() {
   onSnapshot(query(collection(db, "disciples"), orderBy("fullName", "asc")), (snap) => {
     allDisciples = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    refreshAllDisciplerDropdowns();
     if (document.getElementById("dash-meeting-type")?.value === "mentoring") {
       dashMentoringPicker.setLeaderAndAttendees(dashMentoringPicker.getLeaderName(), dashMentoringPicker.getSelectedIds());
     }
+    renderCurrentView();
+  });
+
+  onSnapshot(collection(db, "disciplers"), (snap) => {
+    savedDisciplerDocs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    refreshAllDisciplerDropdowns();
     renderCurrentView();
   });
 
@@ -1340,7 +1529,8 @@ document.getElementById("dash-meeting-form").addEventListener("submit", async (e
       dashMentoringPicker.reset();
     } else {
       const disciplerName = dashGroupPicker.getDisciplerName();
-      if (!disciplerName) return showDialog("Please select a discipler from the suggestions.", "Missing Discipler");
+      if (!disciplerName) return showDialog("Please select a discipler from the choices.", "Missing Discipler");
+      await saveDisciplerNameToDatabase(disciplerName);
 
       const selectedIds = dashGroupPicker.getSelectedDiscipleIds();
       if (selectedIds.length === 0) {
@@ -1733,16 +1923,16 @@ function canonicalizeLeaderName(rawLeader) {
   const trimmed = String(rawLeader || "").trim();
   if (!trimmed) return "Unassigned";
 
+  const variants = getAliasVariantsForValue(trimmed);
+  if (variants.has("aj") || variants.has("aj ivy") || variants.has("ivy, aj") || variants.has("allan john")) {
+    return "AJ Ivy (Allan John)";
+  }
+
   const matchedMember = findMemberByLookup(null, trimmed);
   if (matchedMember) {
     const { first, last, nick } = getParsedNames(matchedMember);
     const full = `${first} ${last}`.trim();
     return nick ? `${nick} (${full})` : (full || trimmed);
-  }
-
-  const variants = getAliasVariantsForValue(trimmed);
-  if (variants.has("aj") || variants.has("aj ivy") || variants.has("allan john")) {
-    return "AJ Ivy (Allan John)";
   }
 
   return trimmed;
@@ -2879,17 +3069,28 @@ document.getElementById("member-add-form").addEventListener("submit", async (e) 
   const firstName = document.getElementById("add-firstName").value.trim();
   const lastName = document.getElementById("add-lastName").value.trim();
   const nickname = document.getElementById("add-nickname").value.trim();
+  const discipler = document.getElementById("add-discipler").value.trim();
+  const involvement = document.getElementById("add-involvement").value;
+
+  if (discipler && discipler.toLowerCase() !== "unassigned") {
+    await saveDisciplerNameToDatabase(discipler);
+  }
+  if (isDisciplerInvolvement(involvement)) {
+    const label = nickname ? `${nickname} (${firstName} ${lastName})` : `${firstName} ${lastName}`;
+    await saveDisciplerNameToDatabase(label);
+  }
 
   await addDoc(collection(db, "disciples"), {
     firstName,
     lastName,
     fullName: `${lastName}, ${firstName}`,
     nickname: nickname || firstName,
-    discipler: document.getElementById("add-discipler").value.trim(),
-    involvement: document.getElementById("add-involvement").value,
+    discipler,
+    involvement,
     updatedAt: serverTimestamp()
   });
   e.target.reset();
+  refreshAllDisciplerDropdowns("Unassigned");
 });
 
 function getInvolvementPillClass(involvement) {
@@ -3383,6 +3584,8 @@ function setUploadStatus(msg) {
 }
 
 function openEventModal(ev = {}) {
+  initAllDisciplerDropdowns();
+
   const isMentoringEdit = Boolean(ev.isMentoringEvent || (ev.isGroupEvent && ev.meetingType === "mentoring"));
   const isGroupEdit = Boolean(ev.isGroupEvent && !isMentoringEdit);
   const isSingleEdit = Boolean(ev.id && !ev.isGroupEvent);
@@ -3484,7 +3687,8 @@ document.getElementById("event-modal-form").addEventListener("submit", async (e)
     uploadMeta = { meetingType: "mentoring", dateStr: date, activity: "Lesson", disciplerName: mentor, discipleName: "" };
   } else if (isGroup) {
     const disciplerName = modalGroupPicker.getDisciplerName();
-    if (!disciplerName) return showDialog("Please select a discipler from the suggestions.", "Missing Discipler");
+    if (!disciplerName) return showDialog("Please select a discipler from the choices.", "Missing Discipler");
+    await saveDisciplerNameToDatabase(disciplerName);
 
     const selectedIds = modalGroupPicker.getSelectedDiscipleIds();
     if (selectedIds.length === 0) {
@@ -3764,7 +3968,7 @@ deleteEventBtn.addEventListener("click", async () => {
 const memberEditModal = document.getElementById("member-edit-modal");
 let activeEditMemberId = null;
 let isProfileEditing = false;
-let activeProfilePerspective = "disciple"; // "discipler" | "disciple"
+let activeProfilePerspective = "disciple";
 
 function isMemberDisciplerRole(member) {
   if (!member) return false;
@@ -3838,7 +4042,6 @@ function styleMemberModalAsCenteredPopout() {
     });
   }
 
-  // Move Close button to the modal footer bar (exchanging position with the Discipler/Disciple bar)
   const cancelBtn = document.getElementById("cancel-member-modal-btn");
   const submitBtn = formEl ? formEl.querySelector("button[type='submit']") : null;
   if (cancelBtn && submitBtn && cancelBtn.parentElement !== submitBtn.parentElement) {
@@ -3877,12 +4080,17 @@ function setProfileEditMode(editing, memberSnapshot = null) {
     if (fEl) fEl.value = first;
     if (lEl) lEl.value = last;
     if (nEl) nEl.value = nick;
-    if (dEl) dEl.value = memberSnapshot.discipler || "";
+    if (dEl) dEl.value = memberSnapshot.discipler || "Unassigned";
     if (iEl) iEl.value = memberSnapshot.involvement || "Disciple";
   }
 
   getEditableProfileInputs().forEach(input => {
     input.disabled = !isProfileEditing;
+    const sel = input.parentElement?.querySelector("select.discipler-choice-select");
+    if (sel) {
+      sel.disabled = !isProfileEditing;
+      if (typeof sel._syncFromInput === "function") sel._syncFromInput(input.value);
+    }
   });
 
   if (editEditorBox) {
@@ -4063,6 +4271,8 @@ function ensureInstagramProfileHeader(member, activeLogs, activePhotos, {
       </div>
     </div>
   `;
+
+  convertDisciplerInputToDropdown(document.getElementById("edit-discipler"), { includeUnassigned: true, allowAddNew: true });
 
   let roleBar = document.getElementById("ig-role-selector-bar");
   if (!roleBar) {
@@ -4271,14 +4481,24 @@ document.getElementById("member-edit-form").addEventListener("submit", async (e)
   const firstName = document.getElementById("edit-firstName").value.trim();
   const lastName = document.getElementById("edit-lastName").value.trim();
   const nickname = document.getElementById("edit-nickname").value.trim();
+  const discipler = document.getElementById("edit-discipler").value.trim();
+  const involvement = document.getElementById("edit-involvement").value;
+
+  if (discipler && discipler.toLowerCase() !== "unassigned") {
+    await saveDisciplerNameToDatabase(discipler);
+  }
+  if (isDisciplerInvolvement(involvement)) {
+    const label = nickname ? `${nickname} (${firstName} ${lastName})` : `${firstName} ${lastName}`;
+    await saveDisciplerNameToDatabase(label);
+  }
 
   await updateDoc(doc(db, "disciples", id), {
     firstName,
     lastName,
     fullName: `${lastName}, ${firstName}`,
     nickname: nickname || firstName,
-    discipler: document.getElementById("edit-discipler").value.trim(),
-    involvement: document.getElementById("edit-involvement").value,
+    discipler,
+    involvement,
     updatedAt: serverTimestamp()
   });
   setProfileEditMode(false);
@@ -4348,6 +4568,7 @@ document.getElementById("csv-upload").addEventListener("change", (e) => {
 
     const headers = parseCSVRow(lines[0]).map(h => h.toLowerCase());
     const recordsToCreate = [];
+    const disciplersToSave = new Set();
 
     for (let i = 1; i < lines.length; i++) {
       const cols = parseCSVRow(lines[i]);
@@ -4362,15 +4583,31 @@ document.getElementById("csv-upload").addEventListener("change", (e) => {
       if (!fullName) continue;
 
       const parsed = getParsedNames({ firstName, lastName, fullName });
+      const nickname = getCol("nickname") || parsed.first;
+      const discipler = getCol("discipler") || "Unassigned";
+      const involvement = getCol("involvement") || "Disciple";
+
+      if (discipler && discipler.toLowerCase() !== "unassigned") {
+        disciplersToSave.add(canonicalizeLeaderName(discipler));
+      }
+      if (isDisciplerInvolvement(involvement)) {
+        const label = nickname ? `${nickname} (${parsed.first} ${parsed.last})` : `${parsed.first} ${parsed.last}`;
+        disciplersToSave.add(canonicalizeLeaderName(label));
+      }
+
       recordsToCreate.push({
         firstName: parsed.first,
         lastName: parsed.last,
         fullName: `${parsed.last}, ${parsed.first}`.replace(/^,\s*/, ""),
-        nickname: getCol("nickname") || parsed.first,
-        discipler: getCol("discipler") || "Unassigned",
-        involvement: getCol("involvement") || "Disciple",
+        nickname,
+        discipler,
+        involvement,
         updatedAt: serverTimestamp()
       });
+    }
+
+    for (const dName of disciplersToSave) {
+      await saveDisciplerNameToDatabase(dName);
     }
 
     for (let i = 0; i < recordsToCreate.length; i += 450) {
