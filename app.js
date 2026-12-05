@@ -209,9 +209,71 @@ function renderVerifiedBadge(involvement, size = "sm", showLabel = false) {
 }
 
 // ============================================================
-// MASTER LIST VISUAL DIFFERENTIATION (SEARCH BAR VS ADD MEMBER CARD)
+// GLOBAL UI POLISH OUTSIDE THE INSTAGRAM PROFILE CARD
 // ============================================================
+function enhanceAppSurfacesPalette() {
+  // Dashboard quick-log & recent activity cards
+  const dashQuickForm = document.getElementById("dash-meeting-form");
+  if (dashQuickForm && dashQuickForm.dataset.uiPolished !== "true") {
+    dashQuickForm.dataset.uiPolished = "true";
+    const quickCard = dashQuickForm.closest(".bg-white") || dashQuickForm.parentElement;
+    if (quickCard) {
+      quickCard.classList.add(
+        "bg-gradient-to-br",
+        "from-sky-50/55",
+        "via-white",
+        "to-amber-50/55",
+        "border-sky-200/80",
+        "shadow-xs"
+      );
+    }
+  }
+
+  const dashRecentList = document.getElementById("dash-recent-meetings-list");
+  if (dashRecentList && dashRecentList.dataset.uiPolished !== "true") {
+    dashRecentList.dataset.uiPolished = "true";
+    const recentCard = dashRecentList.closest(".bg-white") || dashRecentList.parentElement;
+    if (recentCard) {
+      recentCard.classList.add(
+        "bg-gradient-to-br",
+        "from-white",
+        "via-white",
+        "to-indigo-50/35",
+        "border-slate-200/90",
+        "shadow-xs"
+      );
+    }
+  }
+
+  // Master List toolbar & view switcher
+  const mlTableBtn = document.getElementById("ml-view-table");
+  const mlToggleWrap = mlTableBtn?.parentElement;
+  if (mlToggleWrap && mlToggleWrap.dataset.uiPolished !== "true") {
+    mlToggleWrap.dataset.uiPolished = "true";
+    mlToggleWrap.classList.remove("bg-slate-100");
+    mlToggleWrap.classList.add("bg-sky-50/90", "border", "border-sky-200/75");
+  }
+
+  // Calendar card framing
+  const calEl = document.getElementById("fullcalendar-el");
+  if (calEl && calEl.dataset.uiPolished !== "true") {
+    calEl.dataset.uiPolished = "true";
+    const calCard = calEl.closest(".bg-white") || calEl.parentElement;
+    if (calCard) {
+      calCard.classList.add(
+        "bg-gradient-to-br",
+        "from-sky-50/40",
+        "via-white",
+        "to-amber-50/45",
+        "border-sky-200/75",
+        "shadow-xs"
+      );
+    }
+  }
+}
+
 function enhanceMasterListSectionContrast() {
+  enhanceAppSurfacesPalette();
   const searchInput = document.getElementById("ml-search-input");
   const addForm = document.getElementById("member-add-form");
 
@@ -998,7 +1060,7 @@ function renderThreeTypeVisualPanel(formatCounts, periodLabel) {
       label: "One-on-One",
       count: formatCounts.oneOnOne,
       percent: pct(formatCounts.oneOnOne),
-      cardClass: "bg-sky-50/70 border-sky-200/80",
+      cardClass: "bg-sky-50/75 border-sky-200/85",
       dotClass: "bg-sky-500",
       barClass: "bg-sky-500",
       numClass: "text-sky-900"
@@ -1007,7 +1069,7 @@ function renderThreeTypeVisualPanel(formatCounts, periodLabel) {
       label: "Group Discipleship",
       count: formatCounts.group,
       percent: pct(formatCounts.group),
-      cardClass: "bg-amber-50/70 border-amber-200/80",
+      cardClass: "bg-amber-50/75 border-amber-200/85",
       dotClass: "bg-amber-500",
       barClass: "bg-amber-500",
       numClass: "text-amber-900"
@@ -1016,7 +1078,7 @@ function renderThreeTypeVisualPanel(formatCounts, periodLabel) {
       label: "Mentoring",
       count: formatCounts.mentoring,
       percent: pct(formatCounts.mentoring),
-      cardClass: "bg-indigo-50/70 border-indigo-200/80",
+      cardClass: "bg-indigo-50/75 border-indigo-200/85",
       dotClass: "bg-indigo-500",
       barClass: "bg-indigo-600",
       numClass: "text-indigo-900"
@@ -1024,13 +1086,13 @@ function renderThreeTypeVisualPanel(formatCounts, periodLabel) {
   ];
 
   return `
-    <div id="type-breakdown-visual" class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs mb-6">
+    <div id="type-breakdown-visual" class="bg-gradient-to-br from-white via-sky-50/25 to-amber-50/35 rounded-2xl border border-sky-200/80 p-5 shadow-2xs mb-6">
       <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5">
         <div>
           <h3 class="text-sm font-bold text-slate-900">Discipleship Format Breakdown</h3>
           <p class="text-xs text-slate-500">Distribution across One-on-One, Group Discipleship, and Mentoring (${escapeHtml(periodLabel)})</p>
         </div>
-        <span class="text-xs font-bold text-slate-700 bg-slate-100 px-2.5 py-1 rounded-full">${total} Total Logged</span>
+        <span class="text-xs font-bold text-indigo-900 bg-indigo-50 border border-indigo-200/80 px-2.5 py-1 rounded-full">${total} Total Logged</span>
       </div>
 
       <div class="h-3 w-full rounded-full bg-slate-100 overflow-hidden flex mb-4">
@@ -1650,6 +1712,8 @@ document.getElementById("dash-recent-meetings-list").addEventListener("click", (
 });
 
 function renderDashboard() {
+  enhanceAppSurfacesPalette();
+
   const total = allDisciples.length;
   let activeCount = 0;
   let inactiveCount = 0;
@@ -1677,13 +1741,33 @@ function renderDashboard() {
   });
   const topLeaderEntry = Object.entries(disciplerCounts).sort((a, b) => b[1] - a[1])[0];
 
-  document.getElementById("dash-stat-total").textContent = total;
-  document.getElementById("dash-stat-active").textContent = activeCount;
+  const totalEl = document.getElementById("dash-stat-total");
+  const activeEl = document.getElementById("dash-stat-active");
+  const monthEl = document.getElementById("dash-stat-month-meetings");
+  const topDiscEl = document.getElementById("dash-stat-top-discipler");
+
+  totalEl.textContent = total;
+  activeEl.textContent = activeCount;
   document.getElementById("dash-stat-inactive-sub").textContent = `${inactiveCount} Inactive · ${evalCount} Eval · ${noDataCount} No Data`;
-  document.getElementById("dash-stat-month-meetings").textContent = monthMeetings.length;
+  monthEl.textContent = monthMeetings.length;
   document.getElementById("dash-stat-total-meetings").textContent = `${allSessions.length} all-time logged`;
-  document.getElementById("dash-stat-top-discipler").textContent = topLeaderEntry ? topLeaderEntry[0] : "—";
+  topDiscEl.textContent = topLeaderEntry ? topLeaderEntry[0] : "—";
   document.getElementById("dash-stat-top-count").textContent = topLeaderEntry ? `${topLeaderEntry[1]} meetups led` : "0 meetups led";
+
+  const kpiCards = [
+    { el: totalEl, tint: "from-sky-50/75 via-white to-white border-sky-200/80 text-sky-950" },
+    { el: activeEl, tint: "from-emerald-50/75 via-white to-white border-emerald-200/80 text-emerald-900" },
+    { el: monthEl, tint: "from-amber-50/80 via-white to-white border-amber-200/80 text-amber-950" },
+    { el: topDiscEl, tint: "from-indigo-50/70 via-white to-white border-indigo-200/80 text-indigo-950" }
+  ];
+  kpiCards.forEach(({ el, tint }) => {
+    const card = el?.closest(".bg-white");
+    if (card && card.dataset.kpiPolished !== "true") {
+      card.dataset.kpiPolished = "true";
+      card.classList.remove("bg-white", "border-slate-200", "border-slate-200/90");
+      card.classList.add("bg-gradient-to-br", "shadow-2xs", ...tint.split(" "));
+    }
+  });
 
   const feedItems = [];
   const groupedFeedMap = new Map();
@@ -2241,6 +2325,7 @@ function renderLeaderListHTML(items, startRankIndex, roleKind) {
 }
 
 function renderAnalytics() {
+  enhanceAppSurfacesPalette();
   updatePeriodPickerVisibility();
   const {
     label,
@@ -2317,6 +2402,22 @@ function renderAnalytics() {
     ratioEl.textContent = `1 : ${discipleToLeaderRatio}`;
     ratioSubEl.textContent = `${disciplerRoleCount} verified leaders · ${uniqueReached}/${totalDisciples} met`;
   }
+
+  const anaKpis = [
+    { el: totalDiscEl, tint: "from-sky-50/75 via-white to-white border-sky-200/80" },
+    { el: document.getElementById("ana-period-count"), tint: "from-amber-50/80 via-white to-white border-amber-200/80" },
+    { el: document.getElementById("ana-active-rate"), tint: "from-emerald-50/75 via-white to-white border-emerald-200/80" },
+    { el: avgEl, tint: "from-indigo-50/70 via-white to-white border-indigo-200/80" },
+    { el: ratioEl, tint: "from-sky-50/60 via-white to-indigo-50/40 border-sky-200/80" }
+  ];
+  anaKpis.forEach(({ el, tint }) => {
+    const card = el?.closest(".bg-white");
+    if (card && card.dataset.anaKpiPolished !== "true") {
+      card.dataset.anaKpiPolished = "true";
+      card.classList.remove("bg-white", "border-slate-200", "border-slate-200/90");
+      card.classList.add("bg-gradient-to-br", "shadow-2xs", ...tint.split(" "));
+    }
+  });
 
   const topDiscListEl = document.getElementById("top-disciplers-list");
   const honDiscWrapEl = document.getElementById("honorable-disciplers-wrap");
@@ -3473,6 +3574,7 @@ function buildCalendarEvents() {
 }
 
 function renderCalendar() {
+  enhanceAppSurfacesPalette();
   const calEl = document.getElementById("fullcalendar-el");
   if (!calEl || !window.FullCalendar) return;
 
@@ -4238,7 +4340,7 @@ function setProfileEditMode(editing, memberSnapshot = null) {
       : `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg><span>Edit Profile</span>`;
     penToggleBtn.className = isProfileEditing
       ? "inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold bg-amber-400 text-slate-950 shadow-2xs transition cursor-pointer"
-      : "inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200/80 transition cursor-pointer";
+      : "inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 shadow-2xs transition cursor-pointer";
   }
 
   if (lockHintEl) {
@@ -4329,7 +4431,7 @@ function ensureInstagramProfileHeader(member, activeLogs, activePhotos, {
     formEl.insertBefore(igHeader, formEl.firstChild);
   }
 
-  igHeader.className = "rounded-2xl border border-sky-200/80 bg-gradient-to-br from-sky-50/75 via-white to-amber-50/60 p-5 sm:p-6 shadow-2xs space-y-4";
+  igHeader.className = "rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-6 shadow-2xs space-y-4";
   igHeader.innerHTML = `
     <div class="flex flex-col sm:flex-row sm:items-center gap-5 sm:gap-7">
       <div class="shrink-0 self-start sm:self-center">
@@ -4347,19 +4449,19 @@ function ensureInstagramProfileHeader(member, activeLogs, activePhotos, {
             ${verifiedBadgeHtml}
             <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${badgeClass}">${escapeHtml(effectiveStatus)}</span>
           </div>
-          <button type="button" id="ig-pen-edit-btn" title="Toggle edit mode" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200/80 transition cursor-pointer"></button>
+          <button type="button" id="ig-pen-edit-btn" title="Toggle edit mode" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 shadow-2xs transition cursor-pointer"></button>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2 sm:gap-2.5 text-xs">
-          <span class="px-2.5 py-1 rounded-lg bg-sky-50/90 border border-sky-200/70 text-sky-950"><strong class="font-extrabold">${activeLogs.length}</strong> <span class="text-sky-700">${meetingsStatLabel}</span></span>
-          <span class="px-2.5 py-1 rounded-lg bg-amber-50/90 border border-amber-200/70 text-amber-950"><strong class="font-extrabold">${activePhotos.length}</strong> <span class="text-amber-800">${activePhotos.length === 1 ? "photo" : "photos"}</span></span>
-          <span class="px-2.5 py-1 rounded-lg bg-indigo-50/80 border border-indigo-200/70 text-indigo-950 truncate"><span class="text-indigo-700">${lastMetLabel}</span> <strong class="font-semibold">${escapeHtml(sinceInfo.text)}</strong></span>
+        <div class="flex flex-wrap items-center gap-4 sm:gap-6 text-xs text-slate-700">
+          <span><strong class="font-extrabold text-slate-900">${activeLogs.length}</strong> ${meetingsStatLabel}</span>
+          <span><strong class="font-extrabold text-slate-900">${activePhotos.length}</strong> ${activePhotos.length === 1 ? "photo" : "photos"}</span>
+          <span class="truncate">${lastMetLabel} <strong class="font-semibold text-slate-900">${escapeHtml(sinceInfo.text)}</strong></span>
         </div>
 
         <div class="space-y-0.5">
           <p id="ig-profile-fullname" class="text-sm font-bold text-slate-900">${escapeHtml(fullName)}</p>
           <p id="ig-profile-bio" class="text-xs text-slate-600 leading-relaxed">
-            <span class="font-semibold text-indigo-800 bg-indigo-50/80 border border-indigo-200/60 px-2 py-0.5 rounded">${escapeHtml(bioInvolvement)}</span>
+            <span class="font-semibold text-slate-800">${escapeHtml(bioInvolvement)}</span>
             <span class="text-slate-400 mx-1.5">•</span>
             <span>Discipler: <strong class="font-semibold text-slate-800">${escapeHtml(disciplerName)}</strong></span>
           </p>
@@ -4367,7 +4469,7 @@ function ensureInstagramProfileHeader(member, activeLogs, activePhotos, {
       </div>
     </div>
 
-    <div id="ig-edit-fields-box" class="hidden pt-4 border-t border-amber-200/70 space-y-3">
+    <div id="ig-edit-fields-box" class="hidden pt-4 border-t border-slate-100 space-y-3">
       <p id="ig-edit-lock-hint" class="text-[11px] font-medium text-amber-800 bg-amber-50 border border-amber-200/80 px-3 py-1.5 rounded-lg">
         Editing unlocked — update fields and click Save Profile below.
       </p>
@@ -4420,21 +4522,21 @@ function ensureInstagramProfileHeader(member, activeLogs, activePhotos, {
   }
 
   if (showRoleSelector) {
-    roleBar.className = "rounded-2xl border border-amber-200/80 bg-gradient-to-r from-amber-50/65 via-slate-50/80 to-sky-50/65 px-4 py-3 flex flex-wrap items-center justify-between gap-2";
+    roleBar.className = "rounded-2xl border border-slate-200/90 bg-slate-50/80 px-4 py-3 flex flex-wrap items-center justify-between gap-2";
     roleBar.innerHTML = `
-      <span class="text-[11px] font-bold uppercase tracking-wider text-amber-900">Meeting Role View</span>
-      <div class="inline-flex p-1 rounded-xl bg-white border border-slate-200/90 gap-1 shadow-2xs">
+      <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Meeting Role View</span>
+      <div class="inline-flex p-1 rounded-xl bg-white border border-slate-200/90 gap-1">
         <button
           type="button"
           data-ig-perspective="discipler"
-          class="px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${isDisciplerPerspective ? "bg-indigo-600 text-white shadow-2xs" : "text-slate-600 hover:text-indigo-900 hover:bg-indigo-50/60"}"
+          class="px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${isDisciplerPerspective ? "bg-indigo-600 text-white shadow-2xs" : "text-slate-600 hover:text-slate-900"}"
         >
           As Discipler (${ledCount})
         </button>
         <button
           type="button"
           data-ig-perspective="disciple"
-          class="px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${!isDisciplerPerspective ? "bg-sky-600 text-white shadow-2xs" : "text-slate-600 hover:text-sky-900 hover:bg-sky-50/60"}"
+          class="px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${!isDisciplerPerspective ? "bg-sky-600 text-white shadow-2xs" : "text-slate-600 hover:text-slate-900"}"
         >
           As Disciple (${attendedCount})
         </button>
@@ -4545,7 +4647,7 @@ function renderMemberProfileModalContent(id, { preserveEditMode = false } = {}) 
         }).join("")}
       </div>
     `
-    : `<p class="text-xs text-slate-500 italic py-8 text-center bg-gradient-to-r from-sky-50/50 via-slate-50 to-amber-50/50 rounded-2xl border border-dashed border-sky-200/80">${isDisciplerView ? "No meeting photos uploaded as a discipler yet." : "No meeting photos uploaded yet."}</p>`;
+    : `<p class="text-xs text-slate-400 italic py-8 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-200">${isDisciplerView ? "No meeting photos uploaded as a discipler yet." : "No meeting photos uploaded yet."}</p>`;
 
   const photoLessLogs = activeLogs.filter(l => getPhotosForSession(l).length === 0);
   const photoLessHtml = photoLessLogs.length > 0
