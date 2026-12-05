@@ -151,7 +151,7 @@ const showConfirm = (message, title = "Confirm Action", confirmText = "Confirm",
   openAppDialog({ title, message, confirmText, cancelText: "Cancel", showCancel: true, tone });
 
 // ============================================================
-// HTML ESCAPING HELPER (XSS PROTECTION)
+// HTML ESCAPING HELPER (XSS PROTECTION) & VERIFIED BADGE
 // ============================================================
 function escapeHtml(value) {
   return String(value ?? "")
@@ -160,6 +160,29 @@ function escapeHtml(value) {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
+}
+
+function isDisciplerInvolvement(involvement) {
+  const inv = String(involvement || "").trim().toLowerCase();
+  return inv === "discipler" || inv === "disciple making disciple";
+}
+
+function renderVerifiedBadge(involvement, size = "sm") {
+  if (!isDisciplerInvolvement(involvement)) return "";
+  const iconClass = size === "md" ? "w-4 h-4" : "w-3.5 h-3.5";
+  const textClass = size === "md" ? "text-[11px]" : "text-[10px]";
+  return `
+    <span
+      title="Verified Discipler"
+      class="inline-flex items-center gap-0.5 font-bold text-sky-600 shrink-0 align-middle ${textClass}"
+    >
+      <svg class="${iconClass} text-sky-500 fill-sky-500" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M12 2.25c1.14 0 2.18.56 2.81 1.48.55.8 1.43 1.32 2.4 1.41 1.11.1 2.04.83 2.38 1.89.3.94.15 1.97-.41 2.78-.57.82-.68 1.86-.3 2.78.42 1.03.17 2.21-.63 2.98-.72.69-1.1 1.66-1.03 2.65.08 1.12-.54 2.17-1.55 2.63-.9.41-1.95.33-2.78-.21-.84-.55-1.91-.59-2.79-.1-.97.54-2.16.45-3.04-.23-.78-.6-1.83-.72-2.72-.31-1.01.46-2.21.25-3-.53-.7-.69-1.15-1.6-1.15-2.56 0-.96.45-1.87 1.15-2.56.79-.78 1.99-.99 3-.53.89.41 1.94.29 2.72-.31.88-.68 2.07-.77 3.04-.23.88.49 1.95.45 2.79-.1.83.54 1.88.62 2.78.21 1.01-.46 1.63-1.51 1.55-2.63-.07-.99.31-1.96 1.03-2.65.8-.77 1.05-1.95.63-2.98-.38-.92-.27-1.96.3-2.78.56-.81.71-1.84.41-2.78-.34-1.06-1.27-1.79-2.38-1.89-.97-.09-1.85-.61-2.4-1.41A3.4 3.4 0 0 0 12 2.25Z"/>
+        <path d="M9.6 12.2l1.65 1.65 3.35-3.5" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span>Verified</span>
+    </span>
+  `;
 }
 
 // ============================================================
@@ -1769,6 +1792,7 @@ function getAnalyticsSnapshot() {
       nickname: matchedMember ? getNicknameOnlyName(matchedMember, leaderName) : leaderName,
       lookupName: leaderName,
       memberId: matchedMember?.id || null,
+      involvement: matchedMember?.involvement || "Discipler",
       count: 0,
       oneOnOne: 0,
       group: 0,
@@ -1795,6 +1819,7 @@ function getAnalyticsSnapshot() {
       nickname: getNicknameOnlyName(m),
       lookupName: formatDisplayName(m).primary,
       discipler: m?.discipler ? canonicalizeLeaderName(m.discipler) : "—",
+      involvement: m?.involvement || "Disciple",
       memberId: s.discipleId,
       count: 0,
       oneOnOne: 0,
@@ -1865,6 +1890,8 @@ function renderLeaderListHTML(items, startRankIndex, roleKind) {
     const absIdx = startRankIndex + idx;
     const rankNum = absIdx + 1;
     const style = getRankBadgeStyle(absIdx);
+    const showBadge = roleKind === "discipler" || isDisciplerInvolvement(item.involvement);
+    const badgeHtml = showBadge ? renderVerifiedBadge(item.involvement || "Discipler", "sm") : "";
     const subLine = roleKind === "disciple" && item.discipler
       ? `<p class="text-[11px] text-slate-400">Discipler: ${escapeHtml(item.discipler)}</p>`
       : "";
@@ -1880,7 +1907,10 @@ function renderLeaderListHTML(items, startRankIndex, roleKind) {
         <div class="flex items-center gap-3 min-w-0">
           <span class="w-6 h-6 rounded-full text-xs font-extrabold flex items-center justify-center shrink-0 ${style.badgeClass}">${rankNum}</span>
           <div class="min-w-0">
-            <p class="font-semibold text-slate-800 truncate">${escapeHtml(item.name)}</p>
+            <div class="flex items-center gap-1.5 min-w-0">
+              <p class="font-semibold text-slate-800 truncate">${escapeHtml(item.name)}</p>
+              ${badgeHtml}
+            </div>
             ${subLine}
           </div>
         </div>
@@ -1960,10 +1990,7 @@ function renderAnalytics() {
   const ratioEl = document.getElementById("ana-ratio-value");
   const ratioSubEl = document.getElementById("ana-ratio-sub");
   if (ratioEl && ratioSubEl) {
-    const disciplerRoleCount = allDisciples.filter(d => {
-      const inv = (d.involvement || "").toLowerCase();
-      return inv === "discipler" || inv === "disciple making disciple";
-    }).length;
+    const disciplerRoleCount = allDisciples.filter(d => isDisciplerInvolvement(d.involvement)).length;
     const distinctLeadersInPeriod = new Set(periodMeetings.map(s => resolveLeaderForSession(s)).filter(n => n && n !== "Unassigned")).size;
     const ratioLeaderBase = disciplerRoleCount > 0 ? disciplerRoleCount : Math.max(1, distinctLeadersInPeriod);
     const discipleToLeaderRatio = totalDisciples > 0 ? (totalDisciples / ratioLeaderBase).toFixed(1) : "0.0";
@@ -2244,9 +2271,13 @@ function openPersonOverview({ kind, memberId, lookupName }) {
     ? Array.from(disciplesSet).sort((a, b) => a.localeCompare(b)).join(", ")
     : "None assigned";
 
-  document.getElementById("overview-person-name").textContent = displayName;
-  document.getElementById("overview-person-badge").textContent =
-    matchedMember?.involvement || (kind === "discipler" ? "Discipler / Mentor" : "Disciple");
+  const roleText = matchedMember?.involvement || (kind === "discipler" ? "Discipler / Mentor" : "Disciple");
+  const nameEl = document.getElementById("overview-person-name");
+  if (nameEl) {
+    const showBadge = kind === "discipler" || isDisciplerInvolvement(roleText);
+    nameEl.innerHTML = `${escapeHtml(displayName)} ${showBadge ? renderVerifiedBadge(roleText, "md") : ""}`;
+  }
+  document.getElementById("overview-person-badge").textContent = roleText;
   document.getElementById("overview-person-meta").textContent = `Timeframe: ${label}`;
 
   document.getElementById("overview-period-meetings").textContent = inPeriodSessions.length;
@@ -2901,11 +2932,15 @@ function renderMasterList() {
       const sinceInfo = getTimeSinceLastMeet(lastMeet);
       const { effectiveStatus, reason, badgeClass } = getComputedActivity(d);
       const roleClass = getInvolvementPillClass(d.involvement);
+      const verifiedHtml = renderVerifiedBadge(d.involvement, "sm");
 
       return `
         <tr class="ml-table-row">
           <td class="p-3.5">
-            <div class="font-semibold text-slate-900">${escapeHtml(primary)}</div>
+            <div class="flex items-center gap-1.5 font-semibold text-slate-900">
+              <span>${escapeHtml(primary)}</span>
+              ${verifiedHtml}
+            </div>
             ${secondary ? `<div class="text-[11px] text-slate-400">${escapeHtml(secondary)}</div>` : ""}
           </td>
           <td class="p-3.5 text-xs font-medium text-slate-700">
@@ -2953,11 +2988,15 @@ function renderMasterList() {
         const lastMeet = getEffectiveLastMeeting(d);
         const sinceInfo = getTimeSinceLastMeet(lastMeet);
         const { effectiveStatus, cardBadgeClass } = getComputedActivity(d);
+        const verifiedHtml = renderVerifiedBadge(d.involvement, "sm");
 
         return `
           <div data-action="open-edit-card" data-id="${escapeHtml(d.id)}" class="notion-card cursor-pointer bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-2.5">
             <div class="flex justify-between items-start gap-2">
-              <p class="font-bold text-sm text-slate-900 leading-snug">${escapeHtml(primary)}</p>
+              <div class="flex items-center gap-1.5 min-w-0">
+                <p class="font-bold text-sm text-slate-900 leading-snug truncate">${escapeHtml(primary)}</p>
+                ${verifiedHtml}
+              </div>
               <span class="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${cardBadgeClass}">${escapeHtml(effectiveStatus)}</span>
             </div>
             ${secondary ? `<p class="text-[11px] text-slate-400">${escapeHtml(secondary)}</p>` : ""}
@@ -3319,7 +3358,7 @@ savedPhotosGrid.addEventListener("click", (e) => {
 pendingPhotosGrid.addEventListener("click", (e) => {
   const removeBtn = e.target.closest("[data-remove-pending-photo]");
   if (removeBtn) {
-    const [removed] = pendingPhotoFiles.splice(Number(removeBtn.dataset.removePendingPhoto), 1);
+    const [removed] = pendingPhotoFiles.splice(Number(removeBtn.dataset.removePending-photo), 1);
     if (removed?.previewUrl) URL.revokeObjectURL(removed.previewUrl);
     renderPhotoGalleries();
     return;
@@ -3729,8 +3768,7 @@ let activeProfilePerspective = "disciple"; // "discipler" | "disciple"
 
 function isMemberDisciplerRole(member) {
   if (!member) return false;
-  const inv = (member.involvement || "").trim().toLowerCase();
-  if (inv === "discipler" || inv === "disciple making disciple") return true;
+  if (isDisciplerInvolvement(member.involvement)) return true;
   return allSessions.some(s => doesLeaderMatchMember(resolveLeaderForSession(s), member));
 }
 
@@ -3785,7 +3823,7 @@ function styleMemberModalAsCenteredPopout() {
   const formEl = document.getElementById("member-edit-form");
   if (formEl) {
     Array.from(formEl.children).forEach(child => {
-      if (child.id === "ig-profile-header-card") return;
+      if (child.id === "ig-profile-header-card" || child.id === "ig-role-selector-bar") return;
       if (child.querySelector && child.querySelector("#edit-sessions-list")) return;
       if (child.querySelector && (
         child.querySelector("#edit-firstName") ||
@@ -3798,6 +3836,14 @@ function styleMemberModalAsCenteredPopout() {
         child.classList.add("hidden");
       }
     });
+  }
+
+  // Move Close button to the modal footer bar (exchanging position with the Discipler/Disciple bar)
+  const cancelBtn = document.getElementById("cancel-member-modal-btn");
+  const submitBtn = formEl ? formEl.querySelector("button[type='submit']") : null;
+  if (cancelBtn && submitBtn && cancelBtn.parentElement !== submitBtn.parentElement) {
+    cancelBtn.className = "px-4 py-2 rounded-xl text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition cursor-pointer";
+    submitBtn.parentElement.insertBefore(cancelBtn, submitBtn);
   }
 }
 
@@ -3904,6 +3950,7 @@ function ensureInstagramProfileHeader(member, activeLogs, activePhotos, {
   attendedCount = 0
 } = {}) {
   const formEl = document.getElementById("member-edit-form");
+  const sessionsListEl = document.getElementById("edit-sessions-list");
   if (!formEl) return;
 
   ["edit-firstName", "edit-lastName", "edit-nickname", "edit-discipler", "edit-involvement"].forEach(oldId => {
@@ -3919,6 +3966,7 @@ function ensureInstagramProfileHeader(member, activeLogs, activePhotos, {
   const fullName = getFullLegalName(member);
   const bioInvolvement = member.involvement || "Disciple";
   const disciplerName = member.discipler || "Unassigned";
+  const verifiedBadgeHtml = renderVerifiedBadge(bioInvolvement, "md");
 
   const latestInView = activeLogs[0]?.date || "";
   const sinceInfo = getTimeSinceLastMeet(latestInView);
@@ -3938,33 +3986,8 @@ function ensureInstagramProfileHeader(member, activeLogs, activePhotos, {
     formEl.insertBefore(igHeader, formEl.firstChild);
   }
 
-  const roleSelectorHtml = showRoleSelector
-    ? `
-      <div class="pb-4 mb-1 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
-        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Meeting Role View</span>
-        <div class="inline-flex p-1 rounded-xl bg-slate-100 border border-slate-200/80 gap-1">
-          <button
-            type="button"
-            data-ig-perspective="discipler"
-            class="px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${isDisciplerPerspective ? "bg-slate-900 text-white shadow-2xs" : "text-slate-600 hover:text-slate-900"}"
-          >
-            As Discipler (${ledCount})
-          </button>
-          <button
-            type="button"
-            data-ig-perspective="disciple"
-            class="px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${!isDisciplerPerspective ? "bg-slate-900 text-white shadow-2xs" : "text-slate-600 hover:text-slate-900"}"
-          >
-            As Disciple (${attendedCount})
-          </button>
-        </div>
-      </div>
-    `
-    : "";
-
   igHeader.className = "rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-6 shadow-2xs space-y-4";
   igHeader.innerHTML = `
-    ${roleSelectorHtml}
     <div class="flex flex-col sm:flex-row sm:items-center gap-5 sm:gap-7">
       <div class="shrink-0 self-start sm:self-center">
         <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-full p-1 bg-gradient-to-tr from-amber-500 via-rose-500 to-purple-600 shadow-sm">
@@ -3976,8 +3999,9 @@ function ensureInstagramProfileHeader(member, activeLogs, activePhotos, {
 
       <div class="flex-1 min-w-0 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex items-center gap-2.5 min-w-0">
+          <div class="flex flex-wrap items-center gap-2 min-w-0">
             <h4 id="ig-profile-handle" class="text-lg font-extrabold text-slate-900 tracking-tight truncate">${escapeHtml(handle)}</h4>
+            ${verifiedBadgeHtml}
             <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${badgeClass}">${escapeHtml(effectiveStatus)}</span>
           </div>
           <button type="button" id="ig-pen-edit-btn" title="Toggle edit mode" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-900 border border-slate-200 transition cursor-pointer"></button>
@@ -3990,7 +4014,10 @@ function ensureInstagramProfileHeader(member, activeLogs, activePhotos, {
         </div>
 
         <div class="space-y-0.5">
-          <p id="ig-profile-fullname" class="text-sm font-bold text-slate-900">${escapeHtml(fullName)}</p>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <p id="ig-profile-fullname" class="text-sm font-bold text-slate-900">${escapeHtml(fullName)}</p>
+            ${verifiedBadgeHtml}
+          </div>
           <p id="ig-profile-bio" class="text-xs text-slate-600 leading-relaxed">
             <span class="font-semibold text-slate-800">${escapeHtml(bioInvolvement)}</span>
             <span class="text-slate-400 mx-1.5">•</span>
@@ -4037,7 +4064,46 @@ function ensureInstagramProfileHeader(member, activeLogs, activePhotos, {
     </div>
   `;
 
-  igHeader.querySelectorAll("[data-ig-perspective]").forEach(btn => {
+  let roleBar = document.getElementById("ig-role-selector-bar");
+  if (!roleBar) {
+    roleBar = document.createElement("div");
+    roleBar.id = "ig-role-selector-bar";
+  }
+
+  const gallerySectionEl = sessionsListEl ? sessionsListEl.parentElement : null;
+  if (gallerySectionEl && gallerySectionEl.parentElement) {
+    gallerySectionEl.parentElement.insertBefore(roleBar, gallerySectionEl);
+  } else {
+    igHeader.insertAdjacentElement("afterend", roleBar);
+  }
+
+  if (showRoleSelector) {
+    roleBar.className = "rounded-2xl border border-slate-200/90 bg-slate-50/70 px-4 py-3 flex flex-wrap items-center justify-between gap-2";
+    roleBar.innerHTML = `
+      <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Meeting Role View</span>
+      <div class="inline-flex p-1 rounded-xl bg-white border border-slate-200/90 gap-1 shadow-2xs">
+        <button
+          type="button"
+          data-ig-perspective="discipler"
+          class="px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${isDisciplerPerspective ? "bg-slate-900 text-white shadow-2xs" : "text-slate-600 hover:text-slate-900"}"
+        >
+          As Discipler (${ledCount})
+        </button>
+        <button
+          type="button"
+          data-ig-perspective="disciple"
+          class="px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${!isDisciplerPerspective ? "bg-slate-900 text-white shadow-2xs" : "text-slate-600 hover:text-slate-900"}"
+        >
+          As Disciple (${attendedCount})
+        </button>
+      </div>
+    `;
+  } else {
+    roleBar.className = "hidden";
+    roleBar.innerHTML = "";
+  }
+
+  roleBar.querySelectorAll("[data-ig-perspective]").forEach(btn => {
     btn.addEventListener("click", () => {
       const nextPerspective = btn.dataset.igPerspective;
       if (nextPerspective && nextPerspective !== activeProfilePerspective && activeEditMemberId) {
@@ -4088,7 +4154,9 @@ function renderMemberProfileModalContent(id, { preserveEditMode = false } = {}) 
   });
 
   const headerTitleEl = document.getElementById("edit-card-header-title");
-  if (headerTitleEl) headerTitleEl.textContent = getAtHandle(m);
+  if (headerTitleEl) {
+    headerTitleEl.innerHTML = `${escapeHtml(getAtHandle(m))} ${renderVerifiedBadge(m.involvement, "sm")}`;
+  }
   document.getElementById("edit-member-id").value = m.id;
 
   setProfileEditMode(preserveEditMode ? isProfileEditing : false, m);
