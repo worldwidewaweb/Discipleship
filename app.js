@@ -219,18 +219,26 @@ function enhanceMasterListSectionContrast() {
     searchInput.dataset.contrastEnhanced = "true";
     const filterContainer = searchInput.closest(".bg-white") || searchInput.parentElement?.parentElement;
     if (filterContainer) {
-      filterContainer.classList.add("border-slate-300/90", "shadow-xs", "relative");
+      filterContainer.classList.add(
+        "bg-gradient-to-r",
+        "from-sky-50/55",
+        "via-white",
+        "to-indigo-50/45",
+        "border-sky-200/80",
+        "shadow-xs",
+        "relative"
+      );
       if (!filterContainer.querySelector(".ml-section-tag-search")) {
         const headerBar = document.createElement("div");
-        headerBar.className = "ml-section-tag-search flex items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-slate-100";
+        headerBar.className = "ml-section-tag-search flex items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-sky-100";
         headerBar.innerHTML = `
-          <div class="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
-            <svg class="w-3.5 h-3.5 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+          <div class="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-sky-900">
+            <svg class="w-3.5 h-3.5 text-sky-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
               <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
             </svg>
             <span>Search &amp; Filter Master List</span>
           </div>
-          <span class="text-[11px] text-slate-400">Find existing members</span>
+          <span class="text-[11px] font-medium text-sky-700/80">Find existing members</span>
         `;
         filterContainer.insertBefore(headerBar, filterContainer.firstChild);
       }
@@ -244,12 +252,12 @@ function enhanceMasterListSectionContrast() {
       addContainer.classList.remove("bg-white", "border-slate-200", "border-slate-200/90");
       addContainer.classList.add(
         "bg-gradient-to-br",
-        "from-amber-50/75",
+        "from-amber-50/85",
         "via-white",
-        "to-slate-50/90",
+        "to-orange-50/50",
         "border-amber-300/90",
         "ring-1",
-        "ring-amber-200/50",
+        "ring-amber-200/60",
         "shadow-xs"
       );
 
@@ -1737,12 +1745,12 @@ function renderDashboard() {
       const listPrefix = isMentoring ? "Mentees:" : "Disciples:";
 
       return `
-        <div class="py-3.5 flex items-start justify-between gap-3 hover:bg-slate-50/70 px-2 rounded-lg transition-colors">
+        <div class="py-3.5 flex items-start justify-between gap-3 hover:bg-amber-50/40 px-2.5 rounded-xl transition-colors">
           <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-center gap-2">
               <span class="font-bold text-sm text-slate-900">${leaderRoleLabel}: ${escapeHtml(item.leaderName)}</span>
               ${getMeetingTypeBadge(item.type)}
-              <span class="text-[11px] bg-slate-100 text-slate-700 px-2 py-0.5 rounded font-medium">${attendeeNames.length} ${memberPlural} (+1 meeting each)</span>
+              <span class="text-[11px] bg-indigo-50 text-indigo-800 border border-indigo-200/70 px-2 py-0.5 rounded font-medium">${attendeeNames.length} ${memberPlural} (+1 meeting each)</span>
             </div>
             <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
               <span class="text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200/80 px-2 py-0.5 rounded">${escapeHtml(item.activity)}</span>
@@ -1754,7 +1762,7 @@ function renderDashboard() {
             </div>
           </div>
           <div class="text-right shrink-0">
-            <span class="text-xs font-bold text-slate-700">${formatReadableDate(item.date)}</span>
+            <span class="text-xs font-bold text-sky-800 bg-sky-50 border border-sky-200/70 px-2.5 py-1 rounded-lg">${formatReadableDate(item.date)}</span>
           </div>
         </div>
       `;
@@ -1767,12 +1775,12 @@ function renderDashboard() {
     const photos = getPhotosForSession(s);
 
     return `
-      <div class="py-3.5 flex items-start justify-between gap-3 hover:bg-slate-50/70 px-2 rounded-lg transition-colors">
+      <div class="py-3.5 flex items-start justify-between gap-3 hover:bg-amber-50/40 px-2.5 rounded-xl transition-colors">
         <div>
           <div class="flex flex-wrap items-center gap-2">
             <span class="font-semibold text-sm text-slate-900">${escapeHtml(primary)}</span>
             ${getMeetingTypeBadge(s.meetingType)}
-            <span class="text-[11px] bg-slate-100 text-slate-700 px-2 py-0.5 rounded font-medium">Discipler: ${escapeHtml(resolveLeaderForSession(s, member))}</span>
+            <span class="text-[11px] bg-sky-50 text-sky-800 border border-sky-200/70 px-2 py-0.5 rounded font-medium">Discipler: ${escapeHtml(resolveLeaderForSession(s, member))}</span>
           </div>
           <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
             <span class="text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200/80 px-2 py-0.5 rounded">${escapeHtml(activityLabel)}</span>
@@ -1780,7 +1788,7 @@ function renderDashboard() {
           </div>
         </div>
         <div class="text-right shrink-0">
-          <span class="text-xs font-bold text-slate-700">${formatReadableDate(s.date)}</span>
+          <span class="text-xs font-bold text-sky-800 bg-sky-50 border border-sky-200/70 px-2.5 py-1 rounded-lg">${formatReadableDate(s.date)}</span>
         </div>
       </div>
     `;
@@ -2174,16 +2182,16 @@ function getRankBadgeStyle(rankIndex) {
   }
   if (rankIndex === 1) {
     return {
-      rowClass: "bg-slate-50/80 hover:bg-slate-100/70",
-      badgeClass: "bg-slate-100 text-slate-800 border border-slate-300",
-      pillClass: "bg-slate-200/80 text-slate-800 border border-slate-300"
+      rowClass: "bg-sky-50/60 hover:bg-sky-100/60",
+      badgeClass: "bg-sky-100 text-sky-900 border border-sky-300",
+      pillClass: "bg-sky-100 text-sky-900 border border-sky-300"
     };
   }
   if (rankIndex === 2) {
     return {
-      rowClass: "bg-orange-50/40 hover:bg-orange-100/50",
-      badgeClass: "bg-orange-100 text-orange-900 border border-orange-300",
-      pillClass: "bg-orange-100 text-orange-950 border border-orange-300"
+      rowClass: "bg-indigo-50/45 hover:bg-indigo-100/50",
+      badgeClass: "bg-indigo-100 text-indigo-900 border border-indigo-300",
+      pillClass: "bg-indigo-100 text-indigo-900 border border-indigo-300"
     };
   }
   return {
@@ -2690,8 +2698,8 @@ function renderCharts() {
 
   const labels = history.buckets.map(b => b.label);
   const values = history.buckets.map(b => b.count);
-  const bgColors = history.buckets.map(b => b.isSelected ? "#f59e0b" : "#0f172a");
-  const hoverColors = history.buckets.map(b => b.isSelected ? "#d97706" : "#334155");
+  const bgColors = history.buckets.map(b => b.isSelected ? "#f59e0b" : "#0284c7");
+  const hoverColors = history.buckets.map(b => b.isSelected ? "#d97706" : "#4f46e5");
 
   const trendCtx = document.getElementById("meetings-trend-chart");
   if (trendChart) trendChart.destroy();
@@ -2745,7 +2753,7 @@ function renderCharts() {
       labels: roles,
       datasets: [{
         data: roleCounts,
-        backgroundColor: ["#7c3aed", "#0f172a", "#0284c7", "#f59e0b"],
+        backgroundColor: ["#7c3aed", "#4f46e5", "#0284c7", "#f59e0b"],
         borderWidth: 2,
         borderColor: "#ffffff"
       }]
@@ -3258,7 +3266,7 @@ function renderMasterList() {
       const verifiedHtml = renderVerifiedBadge(d.involvement, "sm", false);
 
       return `
-        <tr class="ml-table-row">
+        <tr class="ml-table-row hover:bg-amber-50/45 transition-colors">
           <td class="p-3.5">
             <div class="flex items-center gap-1.5 font-semibold text-slate-900">
               <span>${escapeHtml(primary)}</span>
@@ -3289,7 +3297,7 @@ function renderMasterList() {
             </div>
           </td>
           <td class="p-3.5 text-right">
-            <button data-action="open-edit-card" data-id="${escapeHtml(d.id)}" class="btn-interactive inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-900 text-slate-800 hover:text-white cursor-pointer">
+            <button data-action="open-edit-card" data-id="${escapeHtml(d.id)}" class="btn-interactive inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-50 hover:bg-indigo-600 text-sky-900 hover:text-white border border-sky-200/80 transition cursor-pointer">
               Profile
             </button>
           </td>
@@ -3314,7 +3322,7 @@ function renderMasterList() {
         const verifiedHtml = renderVerifiedBadge(d.involvement, "sm", false);
 
         return `
-          <div data-action="open-edit-card" data-id="${escapeHtml(d.id)}" class="notion-card cursor-pointer bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-2.5">
+          <div data-action="open-edit-card" data-id="${escapeHtml(d.id)}" class="notion-card cursor-pointer bg-white p-4 rounded-xl border border-slate-200 hover:border-amber-300 shadow-2xs space-y-2.5">
             <div class="flex justify-between items-start gap-2">
               <div class="flex items-center gap-1.5 min-w-0">
                 <p class="font-bold text-sm text-slate-900 leading-snug truncate">${escapeHtml(primary)}</p>
@@ -3338,14 +3346,14 @@ function renderMasterList() {
               </div>
             </div>
             <div class="pt-1 flex justify-end">
-              <span class="text-[11px] font-semibold text-slate-700 hover:text-amber-600">View Profile &rarr;</span>
+              <span class="text-[11px] font-semibold text-sky-700 hover:text-amber-600">View Profile &rarr;</span>
             </div>
           </div>
         `;
       }).join("");
 
       return `
-        <div class="bg-slate-100/90 p-3 rounded-xl border border-slate-200/90 space-y-2.5">
+        <div class="bg-gradient-to-b from-slate-100/90 to-sky-50/40 p-3 rounded-xl border border-slate-200/90 space-y-2.5">
           <div class="flex justify-between items-center px-1">
             <span class="px-2.5 py-0.5 rounded text-xs font-bold ${col.pill}">${escapeHtml(col.title)}</span>
             <span class="text-xs font-bold text-slate-400">${items.length}</span>
@@ -4230,7 +4238,7 @@ function setProfileEditMode(editing, memberSnapshot = null) {
       : `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg><span>Edit Profile</span>`;
     penToggleBtn.className = isProfileEditing
       ? "inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold bg-amber-400 text-slate-950 shadow-2xs transition cursor-pointer"
-      : "inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-900 border border-slate-200 transition cursor-pointer";
+      : "inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200/80 transition cursor-pointer";
   }
 
   if (lockHintEl) {
@@ -4321,11 +4329,11 @@ function ensureInstagramProfileHeader(member, activeLogs, activePhotos, {
     formEl.insertBefore(igHeader, formEl.firstChild);
   }
 
-  igHeader.className = "rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-6 shadow-2xs space-y-4";
+  igHeader.className = "rounded-2xl border border-sky-200/80 bg-gradient-to-br from-sky-50/75 via-white to-amber-50/60 p-5 sm:p-6 shadow-2xs space-y-4";
   igHeader.innerHTML = `
     <div class="flex flex-col sm:flex-row sm:items-center gap-5 sm:gap-7">
       <div class="shrink-0 self-start sm:self-center">
-        <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-full p-1 bg-gradient-to-tr from-amber-500 via-rose-500 to-purple-600 shadow-sm">
+        <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-full p-1 bg-gradient-to-tr from-amber-500 via-sky-500 to-indigo-600 shadow-sm">
           <div id="edit-avatar-initials" class="w-full h-full rounded-full bg-slate-900 text-white font-extrabold text-2xl flex items-center justify-center border-2 border-white">
             ${escapeHtml(initials)}
           </div>
@@ -4339,22 +4347,19 @@ function ensureInstagramProfileHeader(member, activeLogs, activePhotos, {
             ${verifiedBadgeHtml}
             <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${badgeClass}">${escapeHtml(effectiveStatus)}</span>
           </div>
-          <button type="button" id="ig-pen-edit-btn" title="Toggle edit mode" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-900 border border-slate-200 transition cursor-pointer"></button>
+          <button type="button" id="ig-pen-edit-btn" title="Toggle edit mode" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200/80 transition cursor-pointer"></button>
         </div>
 
-        <div class="flex flex-wrap items-center gap-5 sm:gap-6 text-xs sm:text-sm">
-          <div><strong class="font-extrabold text-slate-900">${activeLogs.length}</strong> <span class="text-slate-500">${meetingsStatLabel}</span></div>
-          <div><strong class="font-extrabold text-slate-900">${activePhotos.length}</strong> <span class="text-slate-500">${activePhotos.length === 1 ? "photo" : "photos"}</span></div>
-          <div class="text-slate-500 truncate">${lastMetLabel} <strong class="font-semibold text-slate-800">${escapeHtml(sinceInfo.text)}</strong></div>
+        <div class="flex flex-wrap items-center gap-2 sm:gap-2.5 text-xs">
+          <span class="px-2.5 py-1 rounded-lg bg-sky-50/90 border border-sky-200/70 text-sky-950"><strong class="font-extrabold">${activeLogs.length}</strong> <span class="text-sky-700">${meetingsStatLabel}</span></span>
+          <span class="px-2.5 py-1 rounded-lg bg-amber-50/90 border border-amber-200/70 text-amber-950"><strong class="font-extrabold">${activePhotos.length}</strong> <span class="text-amber-800">${activePhotos.length === 1 ? "photo" : "photos"}</span></span>
+          <span class="px-2.5 py-1 rounded-lg bg-indigo-50/80 border border-indigo-200/70 text-indigo-950 truncate"><span class="text-indigo-700">${lastMetLabel}</span> <strong class="font-semibold">${escapeHtml(sinceInfo.text)}</strong></span>
         </div>
 
         <div class="space-y-0.5">
-          <div class="flex flex-wrap items-center gap-1.5">
-            <p id="ig-profile-fullname" class="text-sm font-bold text-slate-900">${escapeHtml(fullName)}</p>
-            ${verifiedBadgeHtml}
-          </div>
+          <p id="ig-profile-fullname" class="text-sm font-bold text-slate-900">${escapeHtml(fullName)}</p>
           <p id="ig-profile-bio" class="text-xs text-slate-600 leading-relaxed">
-            <span class="font-semibold text-slate-800">${escapeHtml(bioInvolvement)}</span>
+            <span class="font-semibold text-indigo-800 bg-indigo-50/80 border border-indigo-200/60 px-2 py-0.5 rounded">${escapeHtml(bioInvolvement)}</span>
             <span class="text-slate-400 mx-1.5">•</span>
             <span>Discipler: <strong class="font-semibold text-slate-800">${escapeHtml(disciplerName)}</strong></span>
           </p>
@@ -4362,7 +4367,7 @@ function ensureInstagramProfileHeader(member, activeLogs, activePhotos, {
       </div>
     </div>
 
-    <div id="ig-edit-fields-box" class="hidden pt-4 border-t border-slate-100 space-y-3">
+    <div id="ig-edit-fields-box" class="hidden pt-4 border-t border-amber-200/70 space-y-3">
       <p id="ig-edit-lock-hint" class="text-[11px] font-medium text-amber-800 bg-amber-50 border border-amber-200/80 px-3 py-1.5 rounded-lg">
         Editing unlocked — update fields and click Save Profile below.
       </p>
@@ -4415,21 +4420,21 @@ function ensureInstagramProfileHeader(member, activeLogs, activePhotos, {
   }
 
   if (showRoleSelector) {
-    roleBar.className = "rounded-2xl border border-slate-200/90 bg-slate-50/70 px-4 py-3 flex flex-wrap items-center justify-between gap-2";
+    roleBar.className = "rounded-2xl border border-amber-200/80 bg-gradient-to-r from-amber-50/65 via-slate-50/80 to-sky-50/65 px-4 py-3 flex flex-wrap items-center justify-between gap-2";
     roleBar.innerHTML = `
-      <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Meeting Role View</span>
+      <span class="text-[11px] font-bold uppercase tracking-wider text-amber-900">Meeting Role View</span>
       <div class="inline-flex p-1 rounded-xl bg-white border border-slate-200/90 gap-1 shadow-2xs">
         <button
           type="button"
           data-ig-perspective="discipler"
-          class="px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${isDisciplerPerspective ? "bg-slate-900 text-white shadow-2xs" : "text-slate-600 hover:text-slate-900"}"
+          class="px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${isDisciplerPerspective ? "bg-indigo-600 text-white shadow-2xs" : "text-slate-600 hover:text-indigo-900 hover:bg-indigo-50/60"}"
         >
           As Discipler (${ledCount})
         </button>
         <button
           type="button"
           data-ig-perspective="disciple"
-          class="px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${!isDisciplerPerspective ? "bg-slate-900 text-white shadow-2xs" : "text-slate-600 hover:text-slate-900"}"
+          class="px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${!isDisciplerPerspective ? "bg-sky-600 text-white shadow-2xs" : "text-slate-600 hover:text-sky-900 hover:bg-sky-50/60"}"
         >
           As Disciple (${attendedCount})
         </button>
@@ -4540,7 +4545,7 @@ function renderMemberProfileModalContent(id, { preserveEditMode = false } = {}) 
         }).join("")}
       </div>
     `
-    : `<p class="text-xs text-slate-400 italic py-8 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-200">${isDisciplerView ? "No meeting photos uploaded as a discipler yet." : "No meeting photos uploaded yet."}</p>`;
+    : `<p class="text-xs text-slate-500 italic py-8 text-center bg-gradient-to-r from-sky-50/50 via-slate-50 to-amber-50/50 rounded-2xl border border-dashed border-sky-200/80">${isDisciplerView ? "No meeting photos uploaded as a discipler yet." : "No meeting photos uploaded yet."}</p>`;
 
   const photoLessLogs = activeLogs.filter(l => getPhotosForSession(l).length === 0);
   const photoLessHtml = photoLessLogs.length > 0
