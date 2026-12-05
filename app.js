@@ -31,6 +31,56 @@ const auth = getAuth(app);
 const provider = new GoogleAuthProvider();
 
 // ============================================================
+// KNOWN ALIAS MAPPINGS (DISCIPLERS / MENTORS / MEMBERS)
+// ============================================================
+const LEADER_ALIAS_GROUPS = [
+  ["aj", "aj ivy", "allan john", "aj ivy (allan john)", "allan john ivy"]
+];
+
+function getAliasVariantsForValue(rawValue) {
+  const cleaned = String(rawValue || "").trim().toLowerCase();
+  if (!cleaned) return new Set();
+
+  const variants = new Set([cleaned]);
+  LEADER_ALIAS_GROUPS.forEach(group => {
+    const normalizedGroup = group.map(x => x.toLowerCase());
+    if (
+      normalizedGroup.includes(cleaned) ||
+      normalizedGroup.some(alias => cleaned.startsWith(`${alias} (`) || cleaned.startsWith(`${alias} -`))
+    ) {
+      normalizedGroup.forEach(alias => variants.add(alias));
+    }
+  });
+  return variants;
+}
+
+function getMemberAliasVariants(member, fallbackName = "") {
+  const variants = new Set();
+  const addWithAliases = (val) => {
+    const v = String(val || "").trim().toLowerCase();
+    if (!v) return;
+    getAliasVariantsForValue(v).forEach(x => variants.add(x));
+  };
+
+  if (fallbackName) addWithAliases(fallbackName);
+
+  if (member) {
+    const { first, last, nick } = getParsedNames(member);
+    const full = `${first} ${last}`.trim();
+    const lastFirst = last && first ? `${last}, ${first}`.trim() : "";
+
+    addWithAliases(member.fullName);
+    addWithAliases(full);
+    addWithAliases(lastFirst);
+    addWithAliases(nick);
+    addWithAliases(first);
+    if (nick && full) addWithAliases(`${nick} (${full})`);
+  }
+
+  return variants;
+}
+
+// ============================================================
 // CUSTOM DIALOG BOX HELPERS (ALERT & CONFIRM REPLACEMENT)
 // ============================================================
 function openAppDialog({ title = "Notice", message = "", confirmText = "OK", cancelText = "Cancel", showCancel = false, tone = "amber" }) {
@@ -869,16 +919,17 @@ function setupBatchLeaderWorkflow({
       return;
     }
 
-    const normalizedLeader = (leaderName || "").trim().toLowerCase();
+    const leaderVariants = getAliasVariantsForValue(leaderName);
     const candidates = isMentoring
       ? allDisciples.filter(d => {
-          if (!normalizedLeader) return true;
-          const { first, last, nick } = getParsedNames(d);
-          const full = `${first} ${last}`.trim().toLowerCase();
-          const label = (nick ? `${nick} (${full})` : full).toLowerCase();
-          return full !== normalizedLeader && label !== normalizedLeader && (nick || "").toLowerCase() !== normalizedLeader;
+          if (leaderVariants.size === 0) return true;
+          const mVariants = getMemberAliasVariants(d);
+          return !Array.from(mVariants).some(v => leaderVariants.has(v));
         })
-      : allDisciples.filter(d => (d.discipler || "").trim().toLowerCase() === normalizedLeader);
+      : allDisciples.filter(d => {
+          const dVariants = getAliasVariantsForValue(d.discipler);
+          return Array.from(dVariants).some(v => leaderVariants.has(v));
+        });
 
     const sortedCandidates = [...candidates].sort((a, b) => {
       const nickA = (a.nickname || a.firstName || "").toLowerCase();
@@ -1344,7 +1395,7 @@ function renderDashboard() {
   const disciplerCounts = {};
   monthMeetings.forEach(s => {
     const member = allDisciples.find(d => d.id === s.discipleId);
-    const leader = s.mentor || member?.discipler || s.disciplerName || "Unassigned";
+    const leader = resolveLeaderForSession(s, member);
     disciplerCounts[leader] = (disciplerCounts[leader] || 0) + 1;
   });
   const topLeaderEntry = Object.entries(disciplerCounts).sort((a, b) => b[1] - a[1])[0];
@@ -1364,7 +1415,7 @@ function renderDashboard() {
     if (!s.date) return;
     if (isBatchMeetingType(s.meetingType)) {
       const member = allDisciples.find(d => d.id === s.discipleId);
-      const leaderName = (s.mentor || s.disciplerName || member?.discipler || "Unassigned").trim();
+      const leaderName = resolveLeaderForSession(s, member);
       const batchKey = getGroupBatchKey(s);
 
       if (!groupedFeedMap.has(batchKey)) {
@@ -1452,7 +1503,7 @@ function renderDashboard() {
           <div class="flex flex-wrap items-center gap-2">
             <span class="font-semibold text-sm text-slate-900">${escapeHtml(primary)}</span>
             ${getMeetingTypeBadge(s.meetingType)}
-            <span class="text-[11px] bg-slate-100 text-slate-700 px-2 py-0.5 rounded font-medium">Discipler: ${escapeHtml(member?.discipler || s.disciplerName || "—")}</span>
+            <span class="text-[11px] bg-slate-100 text-slate-700 px-2 py-0.5 rounded font-medium">Discipler: ${escapeHtml(resolveLeaderForSession(s, member))}</span>
           </div>
           <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
             <span class="text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200/80 px-2 py-0.5 rounded">${escapeHtml(activityLabel)}</span>
@@ -1655,9 +1706,29 @@ function getSelectedRangeAndMeetings() {
   return { startStr, endStr, label: `Year ${y}`, daysInRange: isLeap ? 366 : 365, periodMeetings: meetings };
 }
 
-function resolveLeaderForSession(session) {
-  const member = allDisciples.find(d => d.id === session.discipleId);
-  return (session.mentor || member?.discipler || session.disciplerName || "Unassigned").trim();
+function canonicalizeLeaderName(rawLeader) {
+  const trimmed = String(rawLeader || "").trim();
+  if (!trimmed) return "Unassigned";
+
+  const matchedMember = findMemberByLookup(null, trimmed);
+  if (matchedMember) {
+    const { first, last, nick } = getParsedNames(matchedMember);
+    const full = `${first} ${last}`.trim();
+    return nick ? `${nick} (${full})` : (full || trimmed);
+  }
+
+  const variants = getAliasVariantsForValue(trimmed);
+  if (variants.has("aj") || variants.has("aj ivy") || variants.has("allan john")) {
+    return "AJ Ivy (Allan John)";
+  }
+
+  return trimmed;
+}
+
+function resolveLeaderForSession(session, explicitMember = null) {
+  const member = explicitMember || allDisciples.find(d => d.id === session.discipleId);
+  const raw = (session.mentor || member?.discipler || session.disciplerName || "Unassigned").trim();
+  return canonicalizeLeaderName(raw);
 }
 
 function findMemberByLookup(memberId, lookupName) {
@@ -1665,36 +1736,21 @@ function findMemberByLookup(memberId, lookupName) {
     const byId = allDisciples.find(d => d.id === memberId);
     if (byId) return byId;
   }
-  const q = String(lookupName || "").trim().toLowerCase();
-  if (!q) return null;
+  const lookupVariants = getAliasVariantsForValue(lookupName);
+  if (lookupVariants.size === 0) return null;
 
   return allDisciples.find(d => {
-    const { first, last, nick } = getParsedNames(d);
-    const full = `${first} ${last}`.trim().toLowerCase();
-    const lastFirst = last && first ? `${last}, ${first}`.toLowerCase() : "";
-    const nickFull = (nick ? `${nick} (${full})` : full).toLowerCase();
-    return full === q || lastFirst === q || nickFull === q || (nick && nick.toLowerCase() === q);
+    const mVariants = getMemberAliasVariants(d);
+    return Array.from(mVariants).some(v => lookupVariants.has(v));
   }) || null;
 }
 
 function doesLeaderMatchMember(sessionLeader, member, fallbackName = "") {
-  const sLow = String(sessionLeader || "").trim().toLowerCase();
-  if (!sLow) return false;
+  const leaderVariants = getAliasVariantsForValue(sessionLeader);
+  if (leaderVariants.size === 0) return false;
 
-  const targets = new Set();
-  if (fallbackName) targets.add(String(fallbackName).trim().toLowerCase());
-  if (member) {
-    const { first, last, nick } = getParsedNames(member);
-    const full = `${first} ${last}`.trim().toLowerCase();
-    const lastFirst = last && first ? `${last}, ${first}`.toLowerCase() : "";
-    if (full) targets.add(full);
-    if (lastFirst) targets.add(lastFirst);
-    if (nick) {
-      targets.add(nick.toLowerCase());
-      if (full) targets.add(`${nick.toLowerCase()} (${full})`);
-    }
-  }
-  return targets.has(sLow);
+  const targetVariants = getMemberAliasVariants(member, fallbackName);
+  return Array.from(targetVariants).some(v => leaderVariants.has(v));
 }
 
 function getAnalyticsSnapshot() {
@@ -1702,7 +1758,8 @@ function getAnalyticsSnapshot() {
 
   const disciplerMap = new Map();
   periodMeetings.forEach(s => {
-    const leaderName = resolveLeaderForSession(s);
+    const member = allDisciples.find(d => d.id === s.discipleId);
+    const leaderName = resolveLeaderForSession(s, member);
     const matchedMember = findMemberByLookup(null, leaderName);
 
     const key = matchedMember ? `member:${matchedMember.id}` : `name:${leaderName.toLowerCase()}`;
@@ -1737,7 +1794,7 @@ function getAnalyticsSnapshot() {
       name: formatDisplayName(m).primary,
       nickname: getNicknameOnlyName(m),
       lookupName: formatDisplayName(m).primary,
-      discipler: m?.discipler || "—",
+      discipler: m?.discipler ? canonicalizeLeaderName(m.discipler) : "—",
       memberId: s.discipleId,
       count: 0,
       oneOnOne: 0,
@@ -2158,7 +2215,7 @@ function openPersonOverview({ kind, memberId, lookupName }) {
   const assignedDisciplerMember = assignedDisciplerName ? findMemberByLookup(null, assignedDisciplerName) : null;
   const formattedDiscipler = assignedDisciplerMember
     ? formatDisplayName(assignedDisciplerMember).primary
-    : (assignedDisciplerName || "Unassigned");
+    : (assignedDisciplerName ? canonicalizeLeaderName(assignedDisciplerName) : "Unassigned");
 
   const sessionsWithDiscipler = asDiscipleSessions.filter(s => {
     if (!assignedDisciplerName || assignedDisciplerName.toLowerCase() === "unassigned") return true;
@@ -2969,7 +3026,7 @@ function buildCalendarEvents() {
 
     if (isBatchMeetingType(s.meetingType)) {
       const member = allDisciples.find(d => d.id === s.discipleId);
-      const leaderName = (s.mentor || s.disciplerName || member?.discipler || "Unassigned").trim();
+      const leaderName = resolveLeaderForSession(s, member);
       const batchKey = getGroupBatchKey(s);
 
       if (!groupedBatches.has(batchKey)) {
@@ -3683,7 +3740,6 @@ function getLedMeetingsForMember(member) {
     s.date && doesLeaderMatchMember(resolveLeaderForSession(s), member)
   );
 
-  // Deduplicate group/mentoring sessions into single led events while keeping attendee context
   const deduped = [];
   const batchMap = new Map();
 
@@ -4045,7 +4101,6 @@ function renderMemberProfileModalContent(id, { preserveEditMode = false } = {}) 
     countBadge.textContent = `${roleTag}${allMemberPhotos.length} ${allMemberPhotos.length === 1 ? "photo" : "photos"} · ${activeLogs.length} ${activeLogs.length === 1 ? "meeting" : "meetings"}`;
   }
 
-  // Instagram 3-column photo grid with hover overlay showing [Date & Type of Meeting]
   const igPhotoGridHtml = allMemberPhotos.length > 0
     ? `
       <div class="grid grid-cols-3 gap-1 sm:gap-1.5 rounded-xl overflow-hidden">
@@ -4082,7 +4137,6 @@ function renderMemberProfileModalContent(id, { preserveEditMode = false } = {}) 
     `
     : `<p class="text-xs text-slate-400 italic py-8 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-200">${isDisciplerView ? "No meeting photos uploaded as a discipler yet." : "No meeting photos uploaded yet."}</p>`;
 
-  // Only list text entries for meetings that do not have photos
   const photoLessLogs = activeLogs.filter(l => getPhotosForSession(l).length === 0);
   const photoLessHtml = photoLessLogs.length > 0
     ? `
