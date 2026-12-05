@@ -104,6 +104,24 @@
       background-color: #f8fafc;
       border-color: #cbd5e1;
     }
+
+    /* Instagram-inspired story gradient ring & square grid polish */
+    .ig-story-ring {
+      background: linear-gradient(45deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%);
+      padding: 3px;
+      border-radius: 9999px;
+    }
+    .ig-story-inner {
+      background: #ffffff;
+      padding: 2px;
+      border-radius: 9999px;
+    }
+    .ig-grid-item {
+      aspect-ratio: 1 / 1;
+      position: relative;
+      overflow: hidden;
+      background-color: #f1f5f9;
+    }
   </style>
 </head>
 <body class="min-h-screen antialiased">
@@ -878,69 +896,97 @@
   </div>
 
   <!-- INSTAGRAM-STYLE MEMBER PROFILE MODAL -->
-  <div id="member-profile-modal" class="hidden fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-    <div class="bg-white rounded-2xl border border-slate-200 max-w-3xl w-full shadow-2xl overflow-hidden my-auto max-h-[90vh] flex flex-col">
-      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-white sticky top-0 z-10">
+  <div id="member-profile-modal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+    <div class="bg-white rounded-3xl border border-slate-200/90 max-w-2xl w-full shadow-2xl overflow-hidden my-auto max-h-[92vh] flex flex-col">
+      <!-- Top IG Navigation Bar -->
+      <div class="px-5 py-3.5 border-b border-slate-200/80 flex items-center justify-between bg-white sticky top-0 z-20">
         <div class="flex items-center gap-2 min-w-0">
-          <span id="ig-handle" class="text-sm font-extrabold text-slate-900 truncate">@member</span>
-          <span id="ig-verified-badge-slot" class="inline-flex items-center"></span>
+          <span id="ig-handle" class="text-sm sm:text-[15px] font-extrabold tracking-tight text-slate-900 truncate">@member</span>
+          <span id="ig-verified-badge-slot" class="inline-flex items-center shrink-0"></span>
         </div>
-        <div class="flex items-center gap-2">
-          <button id="ig-edit-member-btn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 text-slate-700 hover:bg-slate-50 transition cursor-pointer">
-            Edit
+
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <button id="ig-edit-member-btn" type="button" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200/80 text-slate-900 transition cursor-pointer">
+            Edit profile
           </button>
-          <button id="ig-delete-member-btn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 text-rose-700 hover:bg-rose-100 transition cursor-pointer">
+          <button id="ig-delete-member-btn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 transition cursor-pointer">
             Delete
           </button>
-          <button id="close-profile-modal-btn" type="button" class="ml-1 text-slate-400 hover:text-slate-700 text-xl font-bold leading-none cursor-pointer">&times;</button>
+          <button id="close-profile-modal-btn" type="button" aria-label="Close profile" class="w-8 h-8 rounded-full hover:bg-slate-100 text-slate-500 hover:text-slate-900 text-xl font-normal flex items-center justify-center transition cursor-pointer">&times;</button>
         </div>
       </div>
 
-      <div class="p-6 overflow-y-auto space-y-6">
-        <div class="flex flex-col sm:flex-row items-center sm:items-start gap-5">
-          <div id="ig-avatar-initials" class="w-20 h-20 rounded-full bg-gradient-to-tr from-amber-400 to-amber-600 text-slate-950 font-extrabold text-2xl flex items-center justify-center shrink-0 shadow-xs">
-            M
+      <!-- Scrollable IG Profile Body -->
+      <div class="overflow-y-auto flex-1 bg-white">
+        <!-- IG Profile Header -->
+        <div class="px-5 sm:px-7 pt-6 pb-5 space-y-4">
+          <div class="flex items-center gap-5 sm:gap-8">
+            <!-- Story Ring Avatar -->
+            <div class="ig-story-ring shrink-0 shadow-xs">
+              <div class="ig-story-inner">
+                <div id="ig-avatar-initials" class="w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-slate-900 text-white font-extrabold text-2xl sm:text-3xl flex items-center justify-center select-none">
+                  M
+                </div>
+              </div>
+            </div>
+
+            <!-- Horizontal IG Stats Row -->
+            <div class="flex-1 grid grid-cols-3 gap-2 text-center">
+              <div class="py-1">
+                <p id="ig-stat-meetings" class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight">0</p>
+                <p class="text-[11px] sm:text-xs text-slate-500 font-medium">meetings</p>
+              </div>
+              <div class="py-1">
+                <p id="ig-stat-photos" class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight">0</p>
+                <p class="text-[11px] sm:text-xs text-slate-500 font-medium">photos</p>
+              </div>
+              <div class="py-1 min-w-0">
+                <p id="ig-stat-discipler" class="text-xs sm:text-sm font-bold text-slate-900 truncate leading-snug mt-0.5">Unassigned</p>
+                <p class="text-[11px] sm:text-xs text-slate-500 font-medium">discipler</p>
+              </div>
+            </div>
           </div>
 
-          <div class="flex-1 text-center sm:text-left space-y-2.5 w-full">
-            <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-              <h3 id="ig-fullname" class="text-lg font-extrabold text-slate-900">Full Name</h3>
-              <span id="ig-nickname-pill" class="text-xs font-semibold bg-slate-100 text-slate-700 px-2.5 py-0.5 rounded-full">Nickname</span>
-              <span id="ig-role-badge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full">Role</span>
+          <!-- IG Bio & Badges Block -->
+          <div class="space-y-1.5">
+            <div class="flex flex-wrap items-center gap-2">
+              <h3 id="ig-fullname" class="text-sm font-bold text-slate-900">Full Name</h3>
+              <span id="ig-nickname-pill" class="text-[11px] font-semibold bg-slate-100 text-slate-700 px-2.5 py-0.5 rounded-full">Nickname</span>
+              <span id="ig-role-badge" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full">Role</span>
               <span id="ig-gender-badge"></span>
-              <span id="ig-status-badge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full">Status</span>
+              <span id="ig-status-badge" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full">Status</span>
             </div>
 
-            <div class="grid grid-cols-3 gap-3 pt-1 max-w-md mx-auto sm:mx-0">
-              <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-200/70">
-                <p id="ig-stat-meetings" class="text-base font-extrabold text-slate-900">0</p>
-                <p class="text-[11px] text-slate-500">Meetings</p>
-              </div>
-              <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-200/70">
-                <p id="ig-stat-photos" class="text-base font-extrabold text-slate-900">0</p>
-                <p class="text-[11px] text-slate-500">Photos</p>
-              </div>
-              <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-200/70">
-                <p id="ig-stat-discipler" class="text-xs font-bold text-slate-900 truncate mt-1">Unassigned</p>
-                <p class="text-[11px] text-slate-500">Discipler</p>
-              </div>
-            </div>
-
-            <div class="text-xs text-slate-500 flex flex-wrap items-center justify-center sm:justify-start gap-x-4 gap-y-1 pt-1">
-              <span>Last Meet: <strong id="ig-last-meet" class="text-slate-700">—</strong></span>
-              <span>Since Last Meet: <strong id="ig-time-since" class="text-slate-700">—</strong></span>
+            <div class="text-xs text-slate-600 flex flex-wrap items-center gap-x-4 gap-y-1 pt-0.5">
+              <span>Last meet: <strong id="ig-last-meet" class="font-semibold text-slate-900">—</strong></span>
+              <span>Since last meet: <strong id="ig-time-since" class="font-semibold text-slate-900">—</strong></span>
             </div>
           </div>
         </div>
 
-        <div class="space-y-3">
-          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">Session Photo Gallery</h4>
-          <div id="ig-photo-grid" class="grid grid-cols-3 gap-2.5"></div>
+        <!-- IG Profile Tab Divider (Posts / Photos + Activity) -->
+        <div class="border-t border-slate-200 px-5 sm:px-7">
+          <div class="grid grid-cols-2 -mb-px">
+            <div class="py-3 border-t-2 border-slate-900 text-slate-900 text-[11px] font-bold uppercase tracking-widest flex items-center justify-center gap-1.5">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
+              <span>Photos</span>
+            </div>
+            <div class="py-3 border-t-2 border-transparent text-slate-400 text-[11px] font-bold uppercase tracking-widest flex items-center justify-center gap-1.5">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+              <span>Timeline</span>
+            </div>
+          </div>
         </div>
 
-        <div class="space-y-3">
-          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">Recorded Meetings Timeline</h4>
-          <div id="ig-meetings-timeline" class="space-y-2"></div>
+        <!-- 3-Column IG Photo Grid -->
+        <div class="px-5 sm:px-7 pb-6 pt-1 space-y-6">
+          <div id="ig-photo-grid" class="grid grid-cols-3 gap-1 sm:gap-1.5"></div>
+
+          <!-- IG Activity Feed Below Grid -->
+          <div class="space-y-2.5 pt-3 border-t border-slate-100">
+            <h4 class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Recorded Meetings Timeline</h4>
+            <div id="ig-meetings-timeline" class="space-y-2"></div>
+          </div>
         </div>
       </div>
     </div>
