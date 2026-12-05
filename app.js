@@ -187,7 +187,7 @@ function isVerifiedDisciplerMember(member) {
   return Boolean(member && isDisciplerInvolvement(member.involvement));
 }
 
-function renderVerifiedBadge(involvement, size = "sm") {
+function renderVerifiedBadge(involvement, size = "sm", showLabel = true) {
   if (!isDisciplerInvolvement(involvement)) return "";
   const pxSize = size === "md" ? 20 : 16;
   const textClass = size === "md" ? "text-[11px]" : "text-[10px]";
@@ -203,9 +203,70 @@ function renderVerifiedBadge(involvement, size = "sm") {
         height="${pxSize}"
         class="w-4 h-4 ${size === "md" ? "sm:w-5 sm:h-5" : ""} object-contain shrink-0 inline-block"
       />
-      <span>Verified</span>
+      ${showLabel ? "<span>Verified</span>" : ""}
     </span>
   `;
+}
+
+// ============================================================
+// MASTER LIST VISUAL DIFFERENTIATION (SEARCH BAR VS ADD MEMBER CARD)
+// ============================================================
+function enhanceMasterListSectionContrast() {
+  const searchInput = document.getElementById("ml-search-input");
+  const addForm = document.getElementById("member-add-form");
+
+  if (searchInput && searchInput.dataset.contrastEnhanced !== "true") {
+    searchInput.dataset.contrastEnhanced = "true";
+    const filterContainer = searchInput.closest(".bg-white") || searchInput.parentElement?.parentElement;
+    if (filterContainer) {
+      filterContainer.classList.add("border-slate-300/90", "shadow-xs", "relative");
+      if (!filterContainer.querySelector(".ml-section-tag-search")) {
+        const headerBar = document.createElement("div");
+        headerBar.className = "ml-section-tag-search flex items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-slate-100";
+        headerBar.innerHTML = `
+          <div class="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
+            <svg class="w-3.5 h-3.5 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+              <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+            </svg>
+            <span>Search &amp; Filter Master List</span>
+          </div>
+          <span class="text-[11px] text-slate-400">Find existing members</span>
+        `;
+        filterContainer.insertBefore(headerBar, filterContainer.firstChild);
+      }
+    }
+  }
+
+  if (addForm && addForm.dataset.contrastEnhanced !== "true") {
+    addForm.dataset.contrastEnhanced = "true";
+    const addContainer = addForm.closest(".bg-white") || addForm.parentElement;
+    if (addContainer) {
+      addContainer.classList.remove("bg-white", "border-slate-200", "border-slate-200/90");
+      addContainer.classList.add(
+        "bg-gradient-to-br",
+        "from-amber-50/75",
+        "via-white",
+        "to-slate-50/90",
+        "border-amber-300/90",
+        "ring-1",
+        "ring-amber-200/50",
+        "shadow-xs"
+      );
+
+      if (!addContainer.querySelector(".ml-section-tag-add")) {
+        const addHeader = document.createElement("div");
+        addHeader.className = "ml-section-tag-add flex items-center justify-between gap-2 pb-2.5 mb-3 border-b border-amber-200/70";
+        addHeader.innerHTML = `
+          <div class="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-amber-900">
+            <span class="w-4 h-4 rounded-md bg-amber-400 text-slate-950 inline-flex items-center justify-center font-black text-xs">+</span>
+            <span>Register New Member</span>
+          </div>
+          <span class="text-[11px] font-medium text-amber-800/80">Add to database</span>
+        `;
+        addContainer.insertBefore(addHeader, addContainer.firstChild);
+      }
+    }
+  }
 }
 
 // ============================================================
@@ -610,6 +671,7 @@ onAuthStateChanged(auth, (user) => {
     if (logoutBtn) logoutBtn.classList.remove("hidden");
 
     initAllDisciplerDropdowns();
+    enhanceMasterListSectionContrast();
 
     if (!hasStartedSync) {
       hasStartedSync = true;
@@ -2137,7 +2199,7 @@ function renderLeaderListHTML(items, startRankIndex, roleKind) {
     const rankNum = absIdx + 1;
     const style = getRankBadgeStyle(absIdx);
     const badgeHtml = isDisciplerInvolvement(item.involvement)
-      ? renderVerifiedBadge(item.involvement, "sm")
+      ? renderVerifiedBadge(item.involvement, "sm", true)
       : "";
     const subLine = roleKind === "disciple" && item.discipler
       ? `<p class="text-[11px] text-slate-400">Discipler: ${escapeHtml(item.discipler)}</p>`
@@ -2523,7 +2585,7 @@ function openPersonOverview({ kind, memberId, lookupName }) {
   const roleText = matchedMember?.involvement || (kind === "discipler" ? "Discipler / Mentor" : "Disciple");
   const nameEl = document.getElementById("overview-person-name");
   if (nameEl) {
-    nameEl.innerHTML = `${escapeHtml(displayName)} ${isDisciplerInvolvement(roleText) ? renderVerifiedBadge(roleText, "md") : ""}`;
+    nameEl.innerHTML = `${escapeHtml(displayName)} ${isDisciplerInvolvement(roleText) ? renderVerifiedBadge(roleText, "md", true) : ""}`;
   }
   document.getElementById("overview-person-badge").textContent = roleText;
   document.getElementById("overview-person-meta").textContent = `Timeframe: ${label}`;
@@ -3161,6 +3223,8 @@ function getInvolvementPillClass(involvement) {
 }
 
 function renderMasterList() {
+  enhanceMasterListSectionContrast();
+
   const term = document.getElementById("ml-search-input").value.toLowerCase();
   const roleFilter = document.getElementById("ml-filter-involvement").value;
   const actFilter = document.getElementById("ml-filter-activity").value;
@@ -3191,7 +3255,8 @@ function renderMasterList() {
       const sinceInfo = getTimeSinceLastMeet(lastMeet);
       const { effectiveStatus, reason, badgeClass } = getComputedActivity(d);
       const roleClass = getInvolvementPillClass(d.involvement);
-      const verifiedHtml = renderVerifiedBadge(d.involvement, "sm");
+      // Master List: retain badge icon only (no "Verified" word)
+      const verifiedHtml = renderVerifiedBadge(d.involvement, "sm", false);
 
       return `
         <tr class="ml-table-row">
@@ -3247,7 +3312,8 @@ function renderMasterList() {
         const lastMeet = getEffectiveLastMeeting(d);
         const sinceInfo = getTimeSinceLastMeet(lastMeet);
         const { effectiveStatus, cardBadgeClass } = getComputedActivity(d);
-        const verifiedHtml = renderVerifiedBadge(d.involvement, "sm");
+        // Master List Cards: retain badge icon only (no "Verified" word)
+        const verifiedHtml = renderVerifiedBadge(d.involvement, "sm", false);
 
         return `
           <div data-action="open-edit-card" data-id="${escapeHtml(d.id)}" class="notion-card cursor-pointer bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-2.5">
@@ -4237,7 +4303,7 @@ function ensureInstagramProfileHeader(member, activeLogs, activePhotos, {
   const fullName = getFullLegalName(member);
   const bioInvolvement = member.involvement || "Disciple";
   const disciplerName = member.discipler || "Unassigned";
-  const verifiedBadgeHtml = renderVerifiedBadge(bioInvolvement, "md");
+  const verifiedBadgeHtml = renderVerifiedBadge(bioInvolvement, "md", true);
 
   const latestInView = activeLogs[0]?.date || "";
   const sinceInfo = getTimeSinceLastMeet(latestInView);
@@ -4428,7 +4494,7 @@ function renderMemberProfileModalContent(id, { preserveEditMode = false } = {}) 
 
   const headerTitleEl = document.getElementById("edit-card-header-title");
   if (headerTitleEl) {
-    headerTitleEl.innerHTML = `${escapeHtml(getAtHandle(m))} ${renderVerifiedBadge(m.involvement, "sm")}`;
+    headerTitleEl.innerHTML = `${escapeHtml(getAtHandle(m))} ${renderVerifiedBadge(m.involvement, "sm", true)}`;
   }
   document.getElementById("edit-member-id").value = m.id;
 
