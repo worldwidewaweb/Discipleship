@@ -23,6 +23,11 @@ const firebaseConfig = {
 // ============================================================
 const APPS_SCRIPT_UPLOAD_URL = "https://script.google.com/macros/s/AKfycby0rWnJQ263DHwGQhfzvzPqn8td6GANko-hcmCMJ_akKUYjaBGCEv-voi4XGz1LWD41tg/exec";
 
+// ============================================================
+// VERIFIED BADGE BASE64 ASSET
+// ============================================================
+const VERIFIED_BADGE_SRC = "data:image/png;base64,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";
+
 const app = initializeApp(firebaseConfig);
 const db = initializeFirestore(app, {
   localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })
@@ -169,17 +174,20 @@ function isDisciplerInvolvement(involvement) {
 
 function renderVerifiedBadge(involvement, size = "sm") {
   if (!isDisciplerInvolvement(involvement)) return "";
-  const iconClass = size === "md" ? "w-4 h-4" : "w-3.5 h-3.5";
+  const pxSize = size === "md" ? 20 : 16;
   const textClass = size === "md" ? "text-[11px]" : "text-[10px]";
   return `
     <span
       title="Verified Discipler"
-      class="inline-flex items-center gap-0.5 font-bold text-sky-600 shrink-0 align-middle ${textClass}"
+      class="inline-flex items-center gap-1 font-semibold text-sky-600 shrink-0 align-middle ${textClass}"
     >
-      <svg class="${iconClass} text-sky-500 fill-sky-500" viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M12 2.25c1.14 0 2.18.56 2.81 1.48.55.8 1.43 1.32 2.4 1.41 1.11.1 2.04.83 2.38 1.89.3.94.15 1.97-.41 2.78-.57.82-.68 1.86-.3 2.78.42 1.03.17 2.21-.63 2.98-.72.69-1.1 1.66-1.03 2.65.08 1.12-.54 2.17-1.55 2.63-.9.41-1.95.33-2.78-.21-.84-.55-1.91-.59-2.79-.1-.97.54-2.16.45-3.04-.23-.78-.6-1.83-.72-2.72-.31-1.01.46-2.21.25-3-.53-.7-.69-1.15-1.6-1.15-2.56 0-.96.45-1.87 1.15-2.56.79-.78 1.99-.99 3-.53.89.41 1.94.29 2.72-.31.88-.68 2.07-.77 3.04-.23.88.49 1.95.45 2.79-.1.83.54 1.88.62 2.78.21 1.01-.46 1.63-1.51 1.55-2.63-.07-.99.31-1.96 1.03-2.65.8-.77 1.05-1.95.63-2.98-.38-.92-.27-1.96.3-2.78.56-.81.71-1.84.41-2.78-.34-1.06-1.27-1.79-2.38-1.89-.97-.09-1.85-.61-2.4-1.41A3.4 3.4 0 0 0 12 2.25Z"/>
-        <path d="M9.6 12.2l1.65 1.65 3.35-3.5" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-      </svg>
+      <img
+        src="${VERIFIED_BADGE_SRC}"
+        alt="Verified"
+        width="${pxSize}"
+        height="${pxSize}"
+        class="w-4 h-4 ${size === "md" ? "sm:w-5 sm:h-5" : ""} object-contain shrink-0 inline-block"
+      />
       <span>Verified</span>
     </span>
   `;
@@ -276,7 +284,7 @@ function convertDisciplerInputToDropdown(inputEl, { includeUnassigned = false, a
   const addCancelBtn = document.createElement("button");
   addCancelBtn.type = "button";
   addCancelBtn.textContent = "Cancel";
-  addCancelBtn.className = "px-2 py-1.5 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-800 cursor-pointer";
+  addCancelBtn.className = "px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-800 cursor-pointer";
 
   addRow.append(newInput, addSaveBtn, addCancelBtn);
   inputEl.parentNode.insertBefore(wrapper, inputEl.nextSibling);
@@ -1110,35 +1118,6 @@ function setupBatchLeaderWorkflow({
   const isMentoring = mode === "mentoring";
   const memberPlural = isMentoring ? "mentees" : "disciples";
   const leaderNoun = isMentoring ? "mentor" : "discipler";
-
-  function getAvailableLeaders() {
-    if (!isMentoring) {
-      return getDisciplerChoices().map(name => {
-        const variants = getAliasVariantsForValue(name);
-        const count = allDisciples.filter(d => {
-          const dVariants = getAliasVariantsForValue(d.discipler);
-          return Array.from(dVariants).some(v => variants.has(v));
-        }).length;
-        return { name, count };
-      });
-    }
-
-    const namesSet = new Set();
-    allDisciples.forEach(d => {
-      const leader = (d.discipler || "").trim();
-      if (leader && leader.toLowerCase() !== "unassigned") namesSet.add(canonicalizeLeaderName(leader));
-      const { first, last, nick } = getParsedNames(d);
-      const full = `${first} ${last}`.trim();
-      if (full) namesSet.add(nick ? `${nick} (${full})` : full);
-    });
-    allSessions.forEach(s => {
-      const pastMentor = (s.mentor || "").trim();
-      if (pastMentor) namesSet.add(canonicalizeLeaderName(pastMentor));
-    });
-    return Array.from(namesSet)
-      .map(name => ({ name, count: allDisciples.length }))
-      .sort((a, b) => a.name.localeCompare(b.name));
-  }
 
   function updateSelectedCount() {
     const checked = checklistBox.querySelectorAll("input[type='checkbox']:checked").length;
@@ -3559,7 +3538,7 @@ savedPhotosGrid.addEventListener("click", (e) => {
 pendingPhotosGrid.addEventListener("click", (e) => {
   const removeBtn = e.target.closest("[data-remove-pending-photo]");
   if (removeBtn) {
-    const [removed] = pendingPhotoFiles.splice(Number(removeBtn.dataset.removePending-photo), 1);
+    const [removed] = pendingPhotoFiles.splice(Number(removeBtn.dataset.removePendingPhoto), 1);
     if (removed?.previewUrl) URL.revokeObjectURL(removed.previewUrl);
     renderPhotoGalleries();
     return;
