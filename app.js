@@ -187,7 +187,7 @@ function isVerifiedDisciplerMember(member) {
   return Boolean(member && isDisciplerInvolvement(member.involvement));
 }
 
-function renderVerifiedBadge(involvement, size = "sm", showLabel = true) {
+function renderVerifiedBadge(involvement, size = "sm", showLabel = false) {
   if (!isDisciplerInvolvement(involvement)) return "";
   const pxSize = size === "md" ? 20 : 16;
   const textClass = size === "md" ? "text-[11px]" : "text-[10px]";
@@ -2199,7 +2199,7 @@ function renderLeaderListHTML(items, startRankIndex, roleKind) {
     const rankNum = absIdx + 1;
     const style = getRankBadgeStyle(absIdx);
     const badgeHtml = isDisciplerInvolvement(item.involvement)
-      ? renderVerifiedBadge(item.involvement, "sm", true)
+      ? renderVerifiedBadge(item.involvement, "sm", false)
       : "";
     const subLine = roleKind === "disciple" && item.discipler
       ? `<p class="text-[11px] text-slate-400">Discipler: ${escapeHtml(item.discipler)}</p>`
@@ -2585,7 +2585,7 @@ function openPersonOverview({ kind, memberId, lookupName }) {
   const roleText = matchedMember?.involvement || (kind === "discipler" ? "Discipler / Mentor" : "Disciple");
   const nameEl = document.getElementById("overview-person-name");
   if (nameEl) {
-    nameEl.innerHTML = `${escapeHtml(displayName)} ${isDisciplerInvolvement(roleText) ? renderVerifiedBadge(roleText, "md", true) : ""}`;
+    nameEl.innerHTML = `${escapeHtml(displayName)} ${isDisciplerInvolvement(roleText) ? renderVerifiedBadge(roleText, "md", false) : ""}`;
   }
   document.getElementById("overview-person-badge").textContent = roleText;
   document.getElementById("overview-person-meta").textContent = `Timeframe: ${label}`;
@@ -3255,7 +3255,6 @@ function renderMasterList() {
       const sinceInfo = getTimeSinceLastMeet(lastMeet);
       const { effectiveStatus, reason, badgeClass } = getComputedActivity(d);
       const roleClass = getInvolvementPillClass(d.involvement);
-      // Master List: retain badge icon only (no "Verified" word)
       const verifiedHtml = renderVerifiedBadge(d.involvement, "sm", false);
 
       return `
@@ -3312,7 +3311,6 @@ function renderMasterList() {
         const lastMeet = getEffectiveLastMeeting(d);
         const sinceInfo = getTimeSinceLastMeet(lastMeet);
         const { effectiveStatus, cardBadgeClass } = getComputedActivity(d);
-        // Master List Cards: retain badge icon only (no "Verified" word)
         const verifiedHtml = renderVerifiedBadge(d.involvement, "sm", false);
 
         return `
@@ -4303,7 +4301,7 @@ function ensureInstagramProfileHeader(member, activeLogs, activePhotos, {
   const fullName = getFullLegalName(member);
   const bioInvolvement = member.involvement || "Disciple";
   const disciplerName = member.discipler || "Unassigned";
-  const verifiedBadgeHtml = renderVerifiedBadge(bioInvolvement, "md", true);
+  const verifiedBadgeHtml = renderVerifiedBadge(bioInvolvement, "md", false);
 
   const latestInView = activeLogs[0]?.date || "";
   const sinceInfo = getTimeSinceLastMeet(latestInView);
@@ -4494,7 +4492,7 @@ function renderMemberProfileModalContent(id, { preserveEditMode = false } = {}) 
 
   const headerTitleEl = document.getElementById("edit-card-header-title");
   if (headerTitleEl) {
-    headerTitleEl.innerHTML = `${escapeHtml(getAtHandle(m))} ${renderVerifiedBadge(m.involvement, "sm", true)}`;
+    headerTitleEl.innerHTML = `${escapeHtml(getAtHandle(m))} ${renderVerifiedBadge(m.involvement, "sm", false)}`;
   }
   document.getElementById("edit-member-id").value = m.id;
 
