@@ -36,26 +36,37 @@ const auth = getAuth(app);
 const provider = new GoogleAuthProvider();
 
 // ============================================================
-// KNOWN ALIAS MAPPINGS (DISCIPLERS / MENTORS / MEMBERS)
+// KNOWN ALIAS MAPPINGS (AJ IVY & VERIFIED DISCIPLERS ONLY)
 // ============================================================
-const LEADER_ALIAS_GROUPS = [
-  ["aj", "aj ivy", "ivy, aj", "allan john", "aj ivy (allan john)", "allan john ivy"]
-];
+const AJ_IVY_ALIASES = new Set([
+  "aj",
+  "aj ivy",
+  "ivy, aj",
+  "allan john",
+  "allan john ivy",
+  "aj ivy (allan john)",
+  "allan john (aj ivy)"
+]);
+
+function isAjIvyLabel(rawValue) {
+  const cleaned = String(rawValue || "").trim().toLowerCase();
+  if (!cleaned) return false;
+  if (cleaned.includes("avante")) return false;
+  if (AJ_IVY_ALIASES.has(cleaned)) return true;
+  if (cleaned.includes("ivy") && (cleaned.includes("aj") || cleaned.includes("allan john"))) {
+    return true;
+  }
+  return false;
+}
 
 function getAliasVariantsForValue(rawValue) {
   const cleaned = String(rawValue || "").trim().toLowerCase();
   if (!cleaned) return new Set();
 
   const variants = new Set([cleaned]);
-  LEADER_ALIAS_GROUPS.forEach(group => {
-    const normalizedGroup = group.map(x => x.toLowerCase());
-    if (
-      normalizedGroup.includes(cleaned) ||
-      normalizedGroup.some(alias => cleaned.startsWith(`${alias} (`) || cleaned.startsWith(`${alias} -`))
-    ) {
-      normalizedGroup.forEach(alias => variants.add(alias));
-    }
-  });
+  if (isAjIvyLabel(cleaned)) {
+    AJ_IVY_ALIASES.forEach(a => variants.add(a));
+  }
   return variants;
 }
 
@@ -172,6 +183,10 @@ function isDisciplerInvolvement(involvement) {
   return inv === "discipler" || inv === "disciple making disciple";
 }
 
+function isVerifiedDisciplerMember(member) {
+  return Boolean(member && isDisciplerInvolvement(member.involvement));
+}
+
 function renderVerifiedBadge(involvement, size = "sm") {
   if (!isDisciplerInvolvement(involvement)) return "";
   const pxSize = size === "md" ? 20 : 16;
@@ -194,7 +209,7 @@ function renderVerifiedBadge(involvement, size = "sm") {
 }
 
 // ============================================================
-// DISCIPLERS DIRECTORY (FIRESTORE `disciplers` + MASTER LIST)
+// DISCIPLERS DIRECTORY (FIRESTORE `disciplers` + VERIFIED MEMBERS)
 // ============================================================
 let savedDisciplerDocs = [];
 
@@ -232,21 +247,20 @@ async function saveDisciplerNameToDatabase(rawName) {
 function getDisciplerChoices() {
   const choicesSet = new Set();
 
-  savedDisciplerDocs.forEach(item => {
-    const n = (item.name || "").trim();
-    if (n && n.toLowerCase() !== "unassigned") choicesSet.add(canonicalizeLeaderName(n));
+  allDisciples.forEach(d => {
+    if (!isVerifiedDisciplerMember(d)) return;
+    const { first, last, nick } = getParsedNames(d);
+    const full = `${first} ${last}`.trim();
+    const label = nick ? `${nick} (${full})` : full;
+    if (label) choicesSet.add(canonicalizeLeaderName(label));
   });
 
-  allDisciples.forEach(d => {
-    const assigned = (d.discipler || "").trim();
-    if (assigned && assigned.toLowerCase() !== "unassigned") {
-      choicesSet.add(canonicalizeLeaderName(assigned));
-    }
-    if (isDisciplerInvolvement(d.involvement)) {
-      const { first, last, nick } = getParsedNames(d);
-      const full = `${first} ${last}`.trim();
-      const label = nick ? `${nick} (${full})` : full;
-      if (label) choicesSet.add(canonicalizeLeaderName(label));
+  savedDisciplerDocs.forEach(item => {
+    const n = (item.name || "").trim();
+    if (!n || n.toLowerCase() === "unassigned") return;
+    const matched = findMemberByLookup(null, n);
+    if (matched && isVerifiedDisciplerMember(matched)) {
+      choicesSet.add(canonicalizeLeaderName(n));
     }
   });
 
@@ -1587,8 +1601,9 @@ function renderDashboard() {
   const disciplerCounts = {};
   monthMeetings.forEach(s => {
     const member = allDisciples.find(d => d.id === s.discipleId);
-    const leader = resolveLeaderForSession(s, member);
-    disciplerCounts[leader] = (disciplerCounts[leader] || 0) + 1;
+    const verifiedLeader = resolveVerifiedDisciplerForSession(s, member);
+    if (!verifiedLeader) return;
+    disciplerCounts[verifiedLeader.name] = (disciplerCounts[verifiedLeader.name] || 0) + 1;
   });
   const topLeaderEntry = Object.entries(disciplerCounts).sort((a, b) => b[1] - a[1])[0];
 
@@ -1898,29 +1913,88 @@ function getSelectedRangeAndMeetings() {
   return { startStr, endStr, label: `Year ${y}`, daysInRange: isLeap ? 366 : 365, periodMeetings: meetings };
 }
 
+function findVerifiedMemberByLookup(memberId, lookupName) {
+  if (memberId) {
+    const byId = allDisciples.find(d => d.id === memberId && isVerifiedDisciplerMember(d));
+    if (byId) return byId;
+  }
+
+  const lookupVariants = getAliasVariantsForValue(lookupName);
+  if (lookupVariants.size === 0) return null;
+
+  if (isAjIvyLabel(lookupName)) {
+    const ivyVerified = allDisciples.find(d =>
+      isVerifiedDisciplerMember(d) &&
+      (isAjIvyLabel(d.fullName) ||
+        isAjIvyLabel(`${d.firstName || ""} ${d.lastName || ""}`) ||
+        isAjIvyLabel(`${d.lastName || ""}, ${d.firstName || ""}`) ||
+        isAjIvyLabel(d.nickname))
+    );
+    if (ivyVerified) return ivyVerified;
+  }
+
+  return allDisciples.find(d => {
+    if (!isVerifiedDisciplerMember(d)) return false;
+    const mVariants = getMemberAliasVariants(d);
+    return Array.from(mVariants).some(v => lookupVariants.has(v));
+  }) || null;
+}
+
 function canonicalizeLeaderName(rawLeader) {
   const trimmed = String(rawLeader || "").trim();
   if (!trimmed) return "Unassigned";
 
-  const variants = getAliasVariantsForValue(trimmed);
-  if (variants.has("aj") || variants.has("aj ivy") || variants.has("ivy, aj") || variants.has("allan john")) {
-    return "AJ Ivy (Allan John)";
-  }
-
-  const matchedMember = findMemberByLookup(null, trimmed);
-  if (matchedMember) {
-    const { first, last, nick } = getParsedNames(matchedMember);
+  const verifiedMatch = findVerifiedMemberByLookup(null, trimmed);
+  if (verifiedMatch) {
+    const { first, last, nick } = getParsedNames(verifiedMatch);
     const full = `${first} ${last}`.trim();
     return nick ? `${nick} (${full})` : (full || trimmed);
+  }
+
+  if (isAjIvyLabel(trimmed)) {
+    return "AJ Ivy (Allan John)";
   }
 
   return trimmed;
 }
 
-function resolveLeaderForSession(session, explicitMember = null) {
+function resolveVerifiedDisciplerForSession(session, explicitMember = null) {
   const member = explicitMember || allDisciples.find(d => d.id === session.discipleId);
-  const raw = (session.mentor || member?.discipler || session.disciplerName || "Unassigned").trim();
-  return canonicalizeLeaderName(raw);
+  const rawLeader = (session.mentor || session.disciplerName || member?.discipler || "").trim();
+
+  const directVerified = findVerifiedMemberByLookup(null, rawLeader);
+  if (directVerified) {
+    const canonName = canonicalizeLeaderName(rawLeader);
+    return {
+      member: directVerified,
+      name: canonName,
+      nickname: getNicknameOnlyName(directVerified, canonName),
+      involvement: directVerified.involvement
+    };
+  }
+
+  if (member && member.discipler) {
+    const assignedVerified = findVerifiedMemberByLookup(null, member.discipler);
+    if (assignedVerified) {
+      const canonName = canonicalizeLeaderName(member.discipler);
+      return {
+        member: assignedVerified,
+        name: canonName,
+        nickname: getNicknameOnlyName(assignedVerified, canonName),
+        involvement: assignedVerified.involvement
+      };
+    }
+  }
+
+  return null;
+}
+
+function resolveLeaderForSession(session, explicitMember = null) {
+  const verified = resolveVerifiedDisciplerForSession(session, explicitMember);
+  if (verified) return verified.name;
+  const member = explicitMember || allDisciples.find(d => d.id === session.discipleId);
+  const raw = (session.mentor || session.disciplerName || member?.discipler || "Unassigned").trim();
+  return raw || "Unassigned";
 }
 
 function findMemberByLookup(memberId, lookupName) {
@@ -1951,10 +2025,13 @@ function getAnalyticsSnapshot() {
   const disciplerMap = new Map();
   periodMeetings.forEach(s => {
     const member = allDisciples.find(d => d.id === s.discipleId);
-    const leaderName = resolveLeaderForSession(s, member);
-    const matchedMember = findMemberByLookup(null, leaderName);
+    const verified = resolveVerifiedDisciplerForSession(s, member);
+    if (!verified) return;
 
+    const matchedMember = verified.member;
+    const leaderName = verified.name;
     const key = matchedMember ? `member:${matchedMember.id}` : `name:${leaderName.toLowerCase()}`;
+
     const current = disciplerMap.get(key) || {
       key,
       name: matchedMember ? formatDisplayName(matchedMember).primary : leaderName,
@@ -2059,8 +2136,9 @@ function renderLeaderListHTML(items, startRankIndex, roleKind) {
     const absIdx = startRankIndex + idx;
     const rankNum = absIdx + 1;
     const style = getRankBadgeStyle(absIdx);
-    const showBadge = roleKind === "discipler" || isDisciplerInvolvement(item.involvement);
-    const badgeHtml = showBadge ? renderVerifiedBadge(item.involvement || "Discipler", "sm") : "";
+    const badgeHtml = isDisciplerInvolvement(item.involvement)
+      ? renderVerifiedBadge(item.involvement, "sm")
+      : "";
     const subLine = roleKind === "disciple" && item.discipler
       ? `<p class="text-[11px] text-slate-400">Discipler: ${escapeHtml(item.discipler)}</p>`
       : "";
@@ -2160,12 +2238,14 @@ function renderAnalytics() {
   const ratioSubEl = document.getElementById("ana-ratio-sub");
   if (ratioEl && ratioSubEl) {
     const disciplerRoleCount = allDisciples.filter(d => isDisciplerInvolvement(d.involvement)).length;
-    const distinctLeadersInPeriod = new Set(periodMeetings.map(s => resolveLeaderForSession(s)).filter(n => n && n !== "Unassigned")).size;
+    const distinctLeadersInPeriod = new Set(
+      periodMeetings.map(s => resolveVerifiedDisciplerForSession(s)?.name).filter(Boolean)
+    ).size;
     const ratioLeaderBase = disciplerRoleCount > 0 ? disciplerRoleCount : Math.max(1, distinctLeadersInPeriod);
     const discipleToLeaderRatio = totalDisciples > 0 ? (totalDisciples / ratioLeaderBase).toFixed(1) : "0.0";
 
     ratioEl.textContent = `1 : ${discipleToLeaderRatio}`;
-    ratioSubEl.textContent = `${disciplerRoleCount} leaders · ${uniqueReached}/${totalDisciples} met`;
+    ratioSubEl.textContent = `${disciplerRoleCount} verified leaders · ${uniqueReached}/${totalDisciples} met`;
   }
 
   const topDiscListEl = document.getElementById("top-disciplers-list");
@@ -2174,7 +2254,7 @@ function renderAnalytics() {
 
   topDiscListEl.innerHTML = topDisciplers.length
     ? renderLeaderListHTML(topDisciplers, 0, "discipler")
-    : `<p class="text-xs text-slate-400 p-6 text-center">No meetings logged in this timeframe.</p>`;
+    : `<p class="text-xs text-slate-400 p-6 text-center">No verified discipler meetings logged in this timeframe.</p>`;
 
   if (honorableDisciplers.length > 0 && honDiscWrapEl && honDiscListEl) {
     honDiscWrapEl.classList.remove("hidden");
@@ -2443,8 +2523,7 @@ function openPersonOverview({ kind, memberId, lookupName }) {
   const roleText = matchedMember?.involvement || (kind === "discipler" ? "Discipler / Mentor" : "Disciple");
   const nameEl = document.getElementById("overview-person-name");
   if (nameEl) {
-    const showBadge = kind === "discipler" || isDisciplerInvolvement(roleText);
-    nameEl.innerHTML = `${escapeHtml(displayName)} ${showBadge ? renderVerifiedBadge(roleText, "md") : ""}`;
+    nameEl.innerHTML = `${escapeHtml(displayName)} ${isDisciplerInvolvement(roleText) ? renderVerifiedBadge(roleText, "md") : ""}`;
   }
   document.getElementById("overview-person-badge").textContent = roleText;
   document.getElementById("overview-person-meta").textContent = `Timeframe: ${label}`;
@@ -2681,7 +2760,7 @@ function buildMeetingSummaryOverviewRows(allDisciplerSummaries) {
 
   return rows.length > 0
     ? rows
-    : [["No meeting summary overview recorded", "0", "0", "0", "0"]];
+    : [["No verified discipler meetings recorded", "0", "0", "0", "0"]];
 }
 
 function buildSectionRowsByType(meetings, targetType) {
@@ -2865,7 +2944,7 @@ document.getElementById("export-analytics-pdf").addEventListener("click", () => 
   docPdf.autoTable({
     startY: yPos + 3,
     margin: { left: margin, right: margin },
-    head: [["Discipler", "1-on-1", "Group", "Mentoring", "Total Meetings"]],
+    head: [["Verified Discipler", "1-on-1", "Group", "Mentoring", "Total Meetings"]],
     body: buildMeetingSummaryOverviewRows(allDisciplerSummaries),
     theme: "striped",
     headStyles: { fillColor: [15, 23, 42], textColor: 255, fontSize: 8.2, fontStyle: "bold" },
@@ -2988,7 +3067,7 @@ document.getElementById("export-analytics-pdf").addEventListener("click", () => 
 document.getElementById("export-analytics-csv").addEventListener("click", () => {
   const { label, formatCounts, topDisciplers, topDisciples } = getAnalyticsSnapshot();
   let csv = `CBC Family Cavite Discipleship Analytics (${label}) — ${formatCounts.oneOnOne} 1-on-1, ${formatCounts.group} Group, ${formatCounts.mentoring} Mentoring\n\n`;
-  csv += "DISCIPLERS / MENTORS\nDiscipler / Mentor,1-on-1,Group,Mentoring,Total Meetings\n";
+  csv += "VERIFIED DISCIPLERS / MENTORS\nDiscipler / Mentor,1-on-1,Group,Mentoring,Total Meetings\n";
   topDisciplers.forEach((d) => {
     csv += `"${d.name.replace(/"/g, '""')}",${d.oneOnOne || 0},${d.group || 0},${d.mentoring || 0},${d.count}\n`;
   });
@@ -3952,14 +4031,19 @@ let activeProfilePerspective = "disciple";
 function isMemberDisciplerRole(member) {
   if (!member) return false;
   if (isDisciplerInvolvement(member.involvement)) return true;
-  return allSessions.some(s => doesLeaderMatchMember(resolveLeaderForSession(s), member));
+  return allSessions.some(s => {
+    const verified = resolveVerifiedDisciplerForSession(s);
+    return verified && verified.member?.id === member.id;
+  });
 }
 
 function getLedMeetingsForMember(member) {
-  if (!member) return [];
-  const rawLed = allSessions.filter(s =>
-    s.date && doesLeaderMatchMember(resolveLeaderForSession(s), member)
-  );
+  if (!member || !isVerifiedDisciplerMember(member)) return [];
+  const rawLed = allSessions.filter(s => {
+    if (!s.date) return false;
+    const verified = resolveVerifiedDisciplerForSession(s);
+    return verified && verified.member?.id === member.id;
+  });
 
   const deduped = [];
   const batchMap = new Map();
