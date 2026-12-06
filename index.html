@@ -53,6 +53,22 @@
       transform: scale(0.97);
     }
 
+    .ig-story-ring {
+      background: linear-gradient(45deg, #f59e0b 0%, #f97316 45%, #e11d48 100%);
+      padding: 3px;
+      border-radius: 9999px;
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
+    }
+    .ig-story-ring:hover {
+      transform: scale(1.04);
+      box-shadow: 0 8px 20px -6px rgba(245, 158, 11, 0.45);
+    }
+    .ig-story-ring-idle {
+      background: #cbd5e1;
+      padding: 2px;
+      border-radius: 9999px;
+    }
+
     .fc {
       --fc-border-color: #e2e8f0;
       --fc-today-bg-color: rgba(245, 184, 26, 0.12);
@@ -160,14 +176,11 @@
 
   <!-- MAIN APPLICATION SHELL (HIDDEN UNTIL SIGNED IN) -->
   <div id="app-shell" class="hidden min-h-screen flex flex-col">
-    <!-- Colored Top Accent Bar -->
     <div class="h-1.5 w-full bg-gradient-to-r from-amber-500 via-orange-500 to-sky-600"></div>
 
-    <!-- Top Header -->
     <header class="sticky top-0 z-30 bg-gradient-to-r from-amber-50/95 via-white/95 to-sky-50/90 backdrop-blur border-b border-amber-200/70">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="flex flex-wrap items-center justify-between gap-4 py-3">
-          <!-- Circular Logo + Colored Brand Identity -->
           <div class="flex items-center gap-3.5">
             <img id="church-logo-img" src="logo.png" alt="CBC Family Cavite Logo" class="w-12 h-12 rounded-full object-cover ring-2 ring-amber-400 shadow-xs shrink-0" />
             <div>
@@ -183,7 +196,6 @@
             </div>
           </div>
 
-          <!-- Global Name Display Format & Auth -->
           <div class="flex items-center gap-2.5">
             <label for="name-format" class="text-xs font-semibold text-slate-600 hidden md:inline">Name Format:</label>
             <select id="name-format" class="text-xs font-semibold bg-white border border-amber-200/90 rounded-lg px-2.5 py-1.5 text-slate-800 hover:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-400/40 cursor-pointer">
@@ -202,7 +214,6 @@
           </div>
         </div>
 
-        <!-- Primary Navigation Tabs -->
         <nav class="flex items-center gap-6 -mb-px overflow-x-auto" aria-label="Primary Views">
           <button data-tab="dashboard" class="main-tab-btn py-3.5 text-sm font-semibold border-b-2 border-amber-500 text-slate-900 whitespace-nowrap inline-flex items-center gap-2 transition-colors cursor-pointer">
             <svg class="w-4 h-4 text-amber-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
@@ -227,7 +238,6 @@
       </div>
     </header>
 
-    <!-- Main Content Container -->
     <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-7">
 
       <!-- 1. DASHBOARD VIEW -->
@@ -397,7 +407,6 @@
 
       <!-- 2. ANALYTICS VIEW -->
       <section id="view-analytics" class="hidden space-y-6">
-        <!-- Timeframe Bar & Exports -->
         <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs">
           <div class="flex flex-wrap items-center gap-2">
             <div class="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-slate-100">
@@ -408,7 +417,6 @@
               <button type="button" data-period="yearly" class="period-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition cursor-pointer">Yearly</button>
             </div>
 
-            <!-- Specific Period Picker -->
             <div id="analytics-specific-picker-wrap" class="flex items-center gap-1.5">
               <select id="analytics-week-select" class="hidden px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:border-slate-900"></select>
               <input id="analytics-month-input" type="month" class="px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:border-slate-900" />
@@ -424,7 +432,6 @@
           </div>
         </div>
 
-        <!-- 5 Dynamic KPI Cards -->
         <div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-4">
           <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs">
             <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Total Disciples</p>
@@ -457,7 +464,6 @@
           </div>
         </div>
 
-        <!-- Charts Row -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs">
             <h3 id="trend-chart-title" class="text-sm font-bold text-slate-900">Discipleship History</h3>
@@ -476,7 +482,6 @@
           </div>
         </div>
 
-        <!-- Top 10 + Extra #11–#13 -->
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
             <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
@@ -780,10 +785,7 @@
   <div id="edit-modal" class="hidden fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
     <div class="bg-white rounded-2xl border border-slate-200 max-w-2xl w-full shadow-2xl overflow-hidden my-auto max-h-[90vh] flex flex-col">
       <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-white sticky top-0 z-10">
-        <div class="flex items-center gap-2 min-w-0">
-          <span id="member-modal-title" class="text-sm font-extrabold text-slate-900 truncate">Member Discipleship Profile</span>
-          <span id="ig-handle" class="text-xs font-bold text-amber-700 bg-amber-50 border border-amber-200/80 px-2 py-0.5 rounded-full truncate">@member</span>
-        </div>
+        <span id="member-modal-title" class="text-sm font-extrabold text-slate-900 truncate">Member Discipleship Profile</span>
         <div class="flex items-center gap-2">
           <button id="ig-edit-mode-btn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 text-slate-700 hover:bg-slate-50 transition cursor-pointer">
             Edit
@@ -797,38 +799,42 @@
 
       <!-- PROFILE VIEW -->
       <div id="ig-profile-view" class="p-6 overflow-y-auto space-y-6">
-        <div class="flex flex-col sm:flex-row items-center sm:items-start gap-5">
-          <div id="ig-avatar-initials" class="w-20 h-20 rounded-full bg-gradient-to-tr from-amber-400 to-amber-600 text-slate-950 font-extrabold text-2xl flex items-center justify-center shrink-0 shadow-xs">
-            M
-          </div>
+        <div class="flex flex-col sm:flex-row items-center sm:items-start gap-6">
+          <!-- Story Ring Avatar -->
+          <button
+            id="ig-story-ring-btn"
+            type="button"
+            title="View story / latest photo"
+            class="ig-story-ring shrink-0 cursor-pointer focus:outline-none"
+          >
+            <span class="block w-24 h-24 rounded-full bg-white p-[2px]">
+              <span id="ig-avatar-initials" class="w-full h-full rounded-full bg-gradient-to-tr from-amber-400 to-amber-500 text-slate-950 font-extrabold text-2xl flex items-center justify-center">
+                LA
+              </span>
+            </span>
+          </button>
 
-          <div class="flex-1 text-center sm:text-left space-y-2.5 w-full">
-            <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-              <h3 id="ig-display-name" class="text-lg font-extrabold text-slate-900">Full Name</h3>
-              <span id="ig-role-badge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full">Role</span>
-              <span id="ig-status-badge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full">Status</span>
-            </div>
-
-            <!-- Meeting Met | Meeting Lead | Discipler -->
-            <div class="grid grid-cols-3 gap-3 pt-1 max-w-md mx-auto sm:mx-0">
-              <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-200/70">
-                <p id="ig-stat-meeting-met" class="text-base font-extrabold text-slate-900">0</p>
-                <p class="text-[11px] font-semibold text-slate-500">Meeting Met</p>
-              </div>
-              <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-200/70">
-                <p id="ig-stat-meeting-lead" class="text-base font-extrabold text-slate-900">0</p>
-                <p class="text-[11px] font-semibold text-slate-500">Meeting Lead</p>
-              </div>
-              <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-200/70">
-                <p id="ig-stat-discipler-count" class="text-base font-extrabold text-amber-700">0</p>
-                <p class="text-[11px] font-semibold text-slate-500">Discipler</p>
+          <!-- Profile Header Info: @[nickname] above Name, Inline Stats (No Boxes), Role & Discipler in Bio -->
+          <div class="flex-1 text-center sm:text-left space-y-2.5 w-full min-w-0">
+            <div class="space-y-0.5">
+              <p id="ig-handle" class="text-sm font-bold text-slate-600">@nickname</p>
+              <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                <h3 id="ig-display-name" class="text-xl font-extrabold text-slate-900">Full Name</h3>
+                <span id="ig-status-badge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full">Active</span>
               </div>
             </div>
 
-            <div class="text-xs text-slate-600 bg-slate-50/80 border border-slate-200/70 rounded-xl p-3 space-y-1 text-left">
-              <p><span class="font-semibold text-slate-800">Nickname:</span> <span id="ig-bio-nickname">—</span></p>
-              <p><span class="font-semibold text-slate-800">Discipler:</span> <span id="ig-bio-discipler">Unassigned</span></p>
-              <p><span class="font-semibold text-slate-800">Disciples:</span> <span id="ig-bio-disciples">None assigned</span></p>
+            <!-- Inline Stats Row (No Boxes) -->
+            <div class="flex flex-wrap items-center justify-center sm:justify-start gap-5 pt-0.5 text-sm text-slate-800">
+              <span><strong id="ig-stat-meeting-met" class="font-extrabold text-slate-900">0</strong> <span class="text-slate-600">Meeting Met</span></span>
+              <span><strong id="ig-stat-meeting-lead" class="font-extrabold text-slate-900">0</strong> <span class="text-slate-600">Meeting Lead</span></span>
+              <span><strong id="ig-stat-discipler-count" class="font-extrabold text-slate-900">0</strong> <span class="text-slate-600">Discipler</span></span>
+            </div>
+
+            <!-- Bio with Disciple / DMD / Discipler Type & Discipler Name -->
+            <div class="text-xs sm:text-sm text-slate-700 space-y-0.5 pt-0.5 leading-relaxed">
+              <p id="ig-bio-role" class="font-bold text-slate-900">Disciple</p>
+              <p class="text-slate-600">Discipler: <span id="ig-bio-discipler-name" class="font-semibold text-slate-800">Unassigned</span></p>
             </div>
           </div>
         </div>
@@ -852,7 +858,7 @@
           </button>
         </form>
 
-        <!-- Instagram Photo-Only Grid -->
+        <!-- Instagram Photo-Only Grid (Hover Shows [Meeting Type] + [Date]) -->
         <div class="space-y-2.5">
           <div class="flex items-center justify-between">
             <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">Photos</h4>
