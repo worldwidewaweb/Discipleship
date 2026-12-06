@@ -35,6 +35,84 @@ tbody tr:hover {
   box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
 }
 
+/* Full-width Meetup Photo Preview Cards */
+.photo-preview-grid,
+#meetupPhotoPreview {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  width: 100%;
+  margin-top: 12px;
+}
+
+.photo-preview-item,
+.meetup-photo-card {
+  position: relative;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 220px;
+  max-height: 360px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid #cbd5e1;
+  background-color: #f1f5f9;
+}
+
+.photo-preview-item img,
+.meetup-photo-card img,
+.meetup-photo-img {
+  display: block;
+  width: 100%;
+  height: 280px;
+  min-height: 220px;
+  max-height: 360px;
+  object-fit: cover;
+  background-color: #e2e8f0;
+}
+
+.photo-preview-item .meetup-photo-caption,
+.meetup-photo-card .meetup-photo-caption {
+  padding: 8px 12px;
+  font-size: 12px;
+  color: #334155;
+  background-color: #ffffff;
+  border-top: 1px solid #e2e8f0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.photo-preview-item .remove-photo-btn,
+.photo-preview-item .meetup-photo-remove-btn,
+.meetup-photo-card .remove-photo-btn,
+.meetup-photo-card .meetup-photo-remove-btn {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 30px;
+  height: 30px;
+  border-radius: 9999px;
+  background-color: #e11d48;
+  color: #ffffff;
+  border: 2px solid #ffffff;
+  font-size: 18px;
+  line-height: 1;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.28);
+  z-index: 2;
+}
+
+.photo-preview-item .remove-photo-btn:hover,
+.photo-preview-item .meetup-photo-remove-btn:hover,
+.meetup-photo-card .remove-photo-btn:hover,
+.meetup-photo-card .meetup-photo-remove-btn:hover {
+  background-color: #be123c;
+}
+
 @media print {
   nav,
   #disciple-form,
