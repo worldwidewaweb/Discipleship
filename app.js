@@ -1,4 +1,467 @@
-addRow.classList.add("hidden");
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import {
+  initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
+  collection, addDoc, onSnapshot, deleteDoc, doc, updateDoc, setDoc, serverTimestamp, query, orderBy, writeBatch
+} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import {
+  getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+
+// CBC Cavite Discipleship Firebase Config
+const firebaseConfig = {
+  apiKey: "AIzaSyDO-TCxY0FTUtCoFFRw41qhMIIClOCXEgE",
+  authDomain: "cbc-cavite-discipleship.firebaseapp.com",
+  projectId: "cbc-cavite-discipleship",
+  storageBucket: "cbc-cavite-discipleship.firebasestorage.app",
+  messagingSenderId: "603239193095",
+  appId: "1:603239193095:web:4f48bd3e5d3c3d854b28a2",
+  measurementId: "G-XWSJVES3TL"
+};
+
+// ============================================================
+// CENTRAL GOOGLE DRIVE WEBHOOK CONFIG (GOOGLE APPS SCRIPT)
+// ============================================================
+const APPS_SCRIPT_UPLOAD_URL = "https://script.google.com/macros/s/AKfycby0rWnJQ263DHwGQhfzvzPqn8td6GANko-hcmCMJ_akKUYjaBGCEv-voi4XGz1LWD41tg/exec";
+
+// ============================================================
+// VERIFIED BADGE BASE64 ASSET
+// ============================================================
+const VERIFIED_BADGE_SRC = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimHc4AAAACXBIWXMAAAsTAAALEwEAmpwYAAAH4ElEQVR4nO2dd2wcxRfHh84ftB+9w4/eJQidoPPMmSIEAiQsREeAEKIdTUQQShBVBAQBUYwQBt+MTxwdRAlBhCpRQhMEQpMoojqJ7dt5u+dz7ga9PTfK9d19Y99+pe9f1o13P+92b2f2vTeMxYoVK1asWLFixbJAQul5QkFvUnnbBTVm52Pu1kJBt1AwN6gxp6WSyj2IK10UCgyXetiH9ihs0ex4iTRsiQHlUuf9MZUudkj3kGCPeproyJfMGlzBYgQ12WOBODStN6t3rJnZ3EZcwW1Cavef4wkJXyV6zJrhns0UlFBwy79gTQ6E0tq/PfU5m1QaI/nY0AYInisN1ceCOdGeneUSfc5eQulCNWgT32DtIOREz8B6Y58/+OH+tYXSs7iEwXrGwKsq0evsQXvWliix0KwqFCyqC/7fvVwoPVsofZ1QMNDw56V+rytrVmHtLiH1lU3AD8RcwqWsnXVYr/f/8r2dKABKA89427O2lDErcQULqOBPBAFex2Nh7Sau4Fxq+ONBSOuz2HTUkeml63T2weadKr8jVzCD9zlCKDgmqZxT6n1iEdF4OVf6dJGG45PK6UymYT+Rzu2GM+iZavB/119vVmY2S0h9Dz7JcKm/5lL/whUMWQDVBGqc1Eno50p/zyV8LKS+j9kiLuEzckAq8oB8yGwRfivIgajIvYTZIiHhTwuAmCiNt1pmi4TSHjUQEb1zzKKlBNN2V4DSRSuejvAxjRqGIHIia9ai5s8Oz7hbUYMQRG7kHUVowgkLNQhB5GQmvxM1f9bRBwdQgxBUTut9qPkznLqTg1A07lBuwoZXicdRgxBETkp9NDV/lkzrM6hBCCJzqU8jhS+U28UVLG3fAACu6KYinw/4b7IkvEoNQFhirvRbPD20c+jgMdL+ixSpHeqTFrZZahfTXWZ0m9VCgc/7nN0xk4D8RJX1/jTRB/sGBh4jWs65Kaf3xYbalnqknLvUYgZesk/v7b/9oT4hFaxPfMY1XU+7UQTiOyEd3hR8ruAOLvUKalgiYJ/0rGt+cUrmp6GiOeEpN5JVUy713c0EoIcalgjYJz/nmt+ckhnT9wNFc9yTEVwJCrobD4B0txnNTDbTwWe84Jl+mIA/pm+XF82xT4QXBD8PNeNt23AAykHQD1KDEwH47Bc9M+D9G/6YFvcXzRGZkP6/1PewZoU5Pf+ZYz+FfO5LnhnMV4aPyiwuhPT/tddKgcnknB8zFX3ey57JDVeH3/NZIcy0xztYq0pk9aa1Ch5s9MWvegYKleHjX+7/aDhE+Fof1uts3HIA/KtAwVxqoKIBX7KgNvx7PwwP/qhvYUEpoXIbYhoGNVhRh2e9njf5FZVvOcWSMXPfCxc+pmYenh1cnwUpLuHmMG8XVy3MtzzONW/mTaFYGf6KkjE3vxv6Nz+cGjSsySqXBQV7sBfNL98uRorGB9jsODe8nffHqCT825y3Ww9yHR7AVB0WhkbrsQKHP6Zmg3DjO3n/211JOO61LQS3MeurQ4E/GoDZYcFvNgh4S8H7eiXhLWn2G1HB959+rg0Ffmd2+bpcwrIgDvKox6HqzLRQNHX9Jtz9wbD/RFNJ3ogxl78WHXw/ABIGA/8BRnEJNwR5oKkFnnFHKsOrdSXMqwP+ZRHDnxSEm8L4AW68FjekIHR/UqiC3hhnuGQunO+RwPcttRPYJAwlJNwa1sGmGgzCQzXg49LD+a8Qwh8PAtw+ZSZhqTqD0Pt5dfj4u3LOixbAL18FbssLcSgu9Z1RHPDlr+VNvkoQStXX1MxSt2TOfMES+OPW81qCj+nXUS7EpWpcCZX0J5TMac9H8marIWMiA6bvt/Ltvzfqg041GITfdcmc+px98MeDoPQDTcHHImWqVJRUnUH4OVfyMxyoIVe3LjTVfk0oeIjywFM1gvDjUDGa1JIgLOGRhgOAqRRj/dtsC8IPg9GklARhTO1p+s0Yz7gHcwlf2hSEb5ZFlkrSuiV8kUjDgSyg1MRh6iAsWRZuCklw1gVMTcRGhCwodUpnTy71+1QndcErnjk6az98TOXElE4WYlF2irLLlbDVfvqOnhVJHzp8rLKh25WwxvrN6EtW/ZZj+vSg3hGIqekBLFghbXmGhWoWgDAUxgJFRi1sQUYNQhC5Q8Kx1PxZMu10tG0A0k6Smj/WEcygBiHovD81f4blmRaAMBTuzOR2peZfTmG3AIYgMO5PQM1/tHN5mwagZ6KDO5nKxdu0q6aCKgALzarMBrVl5bzULrNFQsGv5EBUtOYK/mC2CFsWt+EV8B2zRU3ugGGmuD9ltggbWeM6uN/CWEL/VK+sFBWqXvzG5OWrfVFL5adRPR1hoYK/iVo6txu2hPf7y6XheL9VfAjFHqJZuBIGsaU+rmthi32c3WPLfZzjYAt+Nh2FmyYIC+CXrc9h7SihYD41fK5gYVtuYYJKZLxtSecQUruJXm8H1s7iEi6lu/frK1i7qytrVmmyFdpAuWjQr1tr5gd9kTVLCdRKqNwu9eahYkYG5txMLgXFLuaYkVB3FY/UI6GljkxVcQVzaoAHzLfH3hWVxsDiOByn1iZCgddwTQd1Zc3qQsHnlbazxWfyRqp6quyquiTezraChIL9J/rU+bur9mKT2GbHG99XeHSLFVw271TuzGCPepqJY7NABT2tgK+wyUQ3V/quoMaMFStWrFixYsWKxVrQX2qqFL5OBWieAAAAAElFTkSuQmCC";
+
+const app = initializeApp(firebaseConfig);
+const db = initializeFirestore(app, {
+  localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })
+});
+const auth = getAuth(app);
+const provider = new GoogleAuthProvider();
+
+// ============================================================
+// KNOWN ALIAS MAPPINGS (AJ IVY & VERIFIED DISCIPLERS ONLY)
+// ============================================================
+const AJ_IVY_ALIASES = new Set([
+  "aj",
+  "aj ivy",
+  "ivy, aj",
+  "allan john",
+  "allan john ivy",
+  "aj ivy (allan john)",
+  "allan john (aj ivy)"
+]);
+
+function isAjIvyLabel(rawValue) {
+  const cleaned = String(rawValue || "").trim().toLowerCase();
+  if (!cleaned) return false;
+  if (cleaned.includes("avante")) return false;
+  if (AJ_IVY_ALIASES.has(cleaned)) return true;
+  if (cleaned.includes("ivy") && (cleaned.includes("aj") || cleaned.includes("allan john"))) {
+    return true;
+  }
+  return false;
+}
+
+function getAliasVariantsForValue(rawValue) {
+  const cleaned = String(rawValue || "").trim().toLowerCase();
+  if (!cleaned) return new Set();
+
+  const variants = new Set([cleaned]);
+  if (isAjIvyLabel(cleaned)) {
+    AJ_IVY_ALIASES.forEach(a => variants.add(a));
+  }
+  return variants;
+}
+
+function getMemberAliasVariants(member, fallbackName = "") {
+  const variants = new Set();
+  const addWithAliases = (val) => {
+    const v = String(val || "").trim().toLowerCase();
+    if (!v) return;
+    getAliasVariantsForValue(v).forEach(x => variants.add(x));
+  };
+
+  if (fallbackName) addWithAliases(fallbackName);
+
+  if (member) {
+    const { first, last, nick } = getParsedNames(member);
+    const full = `${first} ${last}`.trim();
+    const lastFirst = last && first ? `${last}, ${first}`.trim() : "";
+
+    addWithAliases(member.fullName);
+    addWithAliases(full);
+    addWithAliases(lastFirst);
+    addWithAliases(nick);
+    addWithAliases(first);
+    if (nick && full) addWithAliases(`${nick} (${full})`);
+  }
+
+  return variants;
+}
+
+// ============================================================
+// CUSTOM DIALOG BOX HELPERS (ALERT & CONFIRM REPLACEMENT)
+// ============================================================
+function openAppDialog({ title = "Notice", message = "", confirmText = "OK", cancelText = "Cancel", showCancel = false, tone = "amber" }) {
+  return new Promise((resolve) => {
+    const backdrop = document.getElementById("app-dialog-backdrop");
+    const titleEl = document.getElementById("app-dialog-title");
+    const msgEl = document.getElementById("app-dialog-message");
+    const iconEl = document.getElementById("app-dialog-icon");
+    const confirmBtn = document.getElementById("app-dialog-confirm");
+    const cancelBtn = document.getElementById("app-dialog-cancel");
+
+    if (!backdrop) {
+      resolve(showCancel ? window.confirm(message) : (window.alert(message), true));
+      return;
+    }
+
+    titleEl.textContent = title;
+    msgEl.textContent = message;
+    confirmBtn.textContent = confirmText;
+    cancelBtn.textContent = cancelText;
+    cancelBtn.classList.toggle("hidden", !showCancel);
+
+    if (tone === "danger") {
+      iconEl.className = "w-10 h-10 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0 font-bold text-lg";
+      iconEl.textContent = "!";
+      confirmBtn.className = "px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white transition cursor-pointer";
+    } else if (tone === "success") {
+      iconEl.className = "w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0 font-bold text-lg";
+      iconEl.textContent = "✓";
+      confirmBtn.className = "px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition cursor-pointer";
+    } else {
+      iconEl.className = "w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0 font-bold text-lg";
+      iconEl.textContent = "!";
+      confirmBtn.className = "px-4 py-2 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white transition cursor-pointer";
+    }
+
+    backdrop.classList.remove("hidden");
+    confirmBtn.focus();
+
+    const cleanup = (result) => {
+      backdrop.classList.add("hidden");
+      confirmBtn.removeEventListener("click", onConfirm);
+      cancelBtn.removeEventListener("click", onCancel);
+      backdrop.removeEventListener("click", onBackdrop);
+      document.removeEventListener("keydown", onKey);
+      resolve(result);
+    };
+
+    const onConfirm = () => cleanup(true);
+    const onCancel = () => cleanup(false);
+    const onBackdrop = (e) => { if (e.target === backdrop) cleanup(false); };
+    const onKey = (e) => {
+      if (e.key === "Escape") cleanup(false);
+      if (e.key === "Enter") cleanup(true);
+    };
+
+    confirmBtn.addEventListener("click", onConfirm);
+    cancelBtn.addEventListener("click", onCancel);
+    backdrop.addEventListener("click", onBackdrop);
+    document.addEventListener("keydown", onKey);
+  });
+}
+
+const showDialog = (message, title = "Notice", tone = "amber") =>
+  openAppDialog({ title, message, confirmText: "OK", showCancel: false, tone });
+
+const showConfirm = (message, title = "Confirm Action", confirmText = "Confirm", tone = "danger") =>
+  openAppDialog({ title, message, confirmText, cancelText: "Cancel", showCancel: true, tone });
+
+// ============================================================
+// HTML ESCAPING HELPER (XSS PROTECTION) & VERIFIED BADGE
+// ============================================================
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function isDisciplerInvolvement(involvement) {
+  const inv = String(involvement || "").trim().toLowerCase();
+  return inv === "discipler" || inv === "disciple making disciple";
+}
+
+function renderVerifiedBadge(involvement, size = "sm", showLabel = false) {
+  if (!isDisciplerInvolvement(involvement)) return "";
+  const pxSize = size === "md" ? 20 : 16;
+  const textClass = size === "md" ? "text-[11px]" : "text-[10px]";
+  return `
+    <span
+      title="Verified Discipler"
+      class="inline-flex items-center gap-1 font-semibold text-sky-600 shrink-0 align-middle ${textClass}"
+    >
+      <img
+        src="${VERIFIED_BADGE_SRC}"
+        alt="Verified"
+        width="${pxSize}"
+        height="${pxSize}"
+        class="w-4 h-4 ${size === "md" ? "sm:w-5 sm:h-5" : ""} object-contain shrink-0 inline-block"
+      />
+      ${showLabel ? "<span>Verified</span>" : ""}
+    </span>
+  `;
+}
+
+// ============================================================
+// GLOBAL UI POLISH OUTSIDE THE INSTAGRAM PROFILE CARD
+// ============================================================
+function enhanceAppSurfacesPalette() {
+  const dashQuickForm = document.getElementById("dash-meeting-form");
+  if (dashQuickForm && dashQuickForm.dataset.uiPolished !== "true") {
+    dashQuickForm.dataset.uiPolished = "true";
+    const quickCard = dashQuickForm.closest(".bg-white") || dashQuickForm.parentElement;
+    if (quickCard) {
+      quickCard.classList.add(
+        "bg-gradient-to-br",
+        "from-sky-50/55",
+        "via-white",
+        "to-amber-50/55",
+        "border-sky-200/80",
+        "shadow-xs"
+      );
+    }
+  }
+
+  const dashRecentList = document.getElementById("dash-recent-meetings-list");
+  if (dashRecentList && dashRecentList.dataset.uiPolished !== "true") {
+    dashRecentList.dataset.uiPolished = "true";
+    const recentCard = dashRecentList.closest(".bg-white") || dashRecentList.parentElement;
+    if (recentCard) {
+      recentCard.classList.add(
+        "bg-gradient-to-br",
+        "from-white",
+        "via-white",
+        "to-indigo-50/35",
+        "border-slate-200/90",
+        "shadow-xs"
+      );
+    }
+  }
+
+  const mlTableBtn = document.getElementById("ml-view-table");
+  const mlToggleWrap = mlTableBtn?.parentElement;
+  if (mlToggleWrap && mlToggleWrap.dataset.uiPolished !== "true") {
+    mlToggleWrap.dataset.uiPolished = "true";
+    mlToggleWrap.classList.remove("bg-slate-100");
+    mlToggleWrap.classList.add("bg-sky-50/90", "border", "border-sky-200/75");
+  }
+
+  const calEl = document.getElementById("fullcalendar-el");
+  if (calEl && calEl.dataset.uiPolished !== "true") {
+    calEl.dataset.uiPolished = "true";
+    const calCard = calEl.closest(".bg-white") || calEl.parentElement;
+    if (calCard) {
+      calCard.classList.add(
+        "bg-gradient-to-br",
+        "from-sky-50/40",
+        "via-white",
+        "to-amber-50/45",
+        "border-sky-200/75",
+        "shadow-xs"
+      );
+    }
+  }
+}
+
+function enhanceMasterListSectionContrast() {
+  enhanceAppSurfacesPalette();
+  const searchInput = document.getElementById("ml-search-input");
+  const addForm = document.getElementById("member-add-form");
+
+  if (searchInput && searchInput.dataset.contrastEnhanced !== "true") {
+    searchInput.dataset.contrastEnhanced = "true";
+    const filterContainer = searchInput.closest(".bg-white") || searchInput.parentElement?.parentElement;
+    if (filterContainer) {
+      filterContainer.classList.add(
+        "bg-gradient-to-r",
+        "from-sky-50/55",
+        "via-white",
+        "to-indigo-50/45",
+        "border-sky-200/80",
+        "shadow-xs",
+        "relative"
+      );
+      if (!filterContainer.querySelector(".ml-section-tag-search")) {
+        const headerBar = document.createElement("div");
+        headerBar.className = "ml-section-tag-search flex items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-sky-100";
+        headerBar.innerHTML = `
+          <div class="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-sky-900">
+            <svg class="w-3.5 h-3.5 text-sky-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+              <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+            </svg>
+            <span>Search &amp; Filter Master List</span>
+          </div>
+          <span class="text-[11px] font-medium text-sky-700/80">Find existing members</span>
+        `;
+        filterContainer.insertBefore(headerBar, filterContainer.firstChild);
+      }
+    }
+  }
+
+  if (addForm && addForm.dataset.contrastEnhanced !== "true") {
+    addForm.dataset.contrastEnhanced = "true";
+    const addContainer = addForm.closest(".bg-white") || addForm.parentElement;
+    if (addContainer) {
+      addContainer.classList.remove("bg-white", "border-slate-200", "border-slate-200/90");
+      addContainer.classList.add(
+        "bg-gradient-to-br",
+        "from-amber-50/85",
+        "via-white",
+        "to-orange-50/50",
+        "border-amber-300/90",
+        "ring-1",
+        "ring-amber-200/60",
+        "shadow-xs"
+      );
+
+      if (!addContainer.querySelector(".ml-section-tag-add")) {
+        const addHeader = document.createElement("div");
+        addHeader.className = "ml-section-tag-add flex items-center justify-between gap-2 pb-2.5 mb-3 border-b border-amber-200/70";
+        addHeader.innerHTML = `
+          <div class="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-amber-900">
+            <span class="w-4 h-4 rounded-md bg-amber-400 text-slate-950 inline-flex items-center justify-center font-black text-xs">+</span>
+            <span>Register New Member</span>
+          </div>
+          <span class="text-[11px] font-medium text-amber-800/80">Add to database</span>
+        `;
+        addContainer.insertBefore(addHeader, addContainer.firstChild);
+      }
+    }
+  }
+}
+
+// ============================================================
+// DISCIPLERS DIRECTORY (FIRESTORE `disciplers` + VERIFIED MEMBERS)
+// ============================================================
+let savedDisciplerDocs = [];
+
+function normalizeDisciplerDocId(name) {
+  return String(name || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "") || `discipler_${Date.now()}`;
+}
+
+async function saveDisciplerNameToDatabase(rawName) {
+  const cleaned = String(rawName || "").trim();
+  if (!cleaned || cleaned.toLowerCase() === "unassigned") return null;
+  if (!auth.currentUser) return cleaned;
+
+  const canonical = canonicalizeLeaderName(cleaned);
+  const existsAlready = getDisciplerChoices().some(
+    choice => choice.toLowerCase() === canonical.toLowerCase() || choice.toLowerCase() === cleaned.toLowerCase()
+  );
+  if (existsAlready) return canonical;
+
+  const docId = normalizeDisciplerDocId(canonical);
+  try {
+    await setDoc(doc(db, "disciplers", docId), {
+      name: canonical,
+      updatedAt: serverTimestamp()
+    }, { merge: true });
+  } catch (err) {
+    console.warn("Could not save discipler to directory:", err);
+  }
+  return canonical;
+}
+
+function getDisciplerChoices() {
+  const choicesSet = new Set();
+
+  allDisciples.forEach(d => {
+    if (!isDisciplerInvolvement(d.involvement)) return;
+    const { first, last, nick } = getParsedNames(d);
+    const full = `${first} ${last}`.trim();
+    const label = nick ? `${nick} (${full})` : full;
+    if (label) choicesSet.add(canonicalizeLeaderName(label));
+  });
+
+  savedDisciplerDocs.forEach(item => {
+    const n = (item.name || "").trim();
+    if (!n || n.toLowerCase() === "unassigned") return;
+    const matched = findMemberByLookup(null, n);
+    if (matched && isDisciplerInvolvement(matched.involvement)) {
+      choicesSet.add(canonicalizeLeaderName(n));
+    }
+  });
+
+  return Array.from(choicesSet).sort((a, b) => a.localeCompare(b));
+}
+
+function convertDisciplerInputToDropdown(inputEl, { includeUnassigned = false, allowAddNew = true } = {}) {
+  if (!inputEl) return null;
+  if (inputEl.dataset.disciplerDropdownEnhanced === "true") {
+    return inputEl.parentElement.querySelector("select.discipler-choice-select");
+  }
+
+  inputEl.dataset.disciplerDropdownEnhanced = "true";
+  inputEl.classList.add("hidden");
+
+  const wrapper = document.createElement("div");
+  wrapper.className = "space-y-1.5";
+
+  const selectEl = document.createElement("select");
+  selectEl.className = "discipler-choice-select w-full px-3 py-2 border border-slate-300 rounded-xl text-sm bg-white text-slate-900 font-medium focus:outline-none focus:ring-2 focus:ring-amber-400 cursor-pointer";
+
+  const addRow = document.createElement("div");
+  addRow.className = "hidden flex items-center gap-1.5 pt-0.5";
+
+  const newInput = document.createElement("input");
+  newInput.type = "text";
+  newInput.placeholder = "New discipler name...";
+  newInput.className = "flex-1 px-2.5 py-1.5 border border-amber-300 rounded-lg text-xs bg-amber-50/40 text-slate-900 focus:outline-none";
+
+  const addSaveBtn = document.createElement("button");
+  addSaveBtn.type = "button";
+  addSaveBtn.textContent = "Save";
+  addSaveBtn.className = "px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white cursor-pointer";
+
+  const addCancelBtn = document.createElement("button");
+  addCancelBtn.type = "button";
+  addCancelBtn.textContent = "Cancel";
+  addCancelBtn.className = "px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-800 cursor-pointer";
+
+  addRow.append(newInput, addSaveBtn, addCancelBtn);
+  inputEl.parentNode.insertBefore(wrapper, inputEl.nextSibling);
+  wrapper.append(selectEl);
+  if (allowAddNew) wrapper.append(addRow);
+
+  const syncToHiddenInput = () => {
+    inputEl.value = selectEl.value;
+    inputEl.dispatchEvent(new Event("change", { bubbles: true }));
+    inputEl.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+
+  const commitNewDiscipler = async () => {
+    const val = newInput.value.trim();
+    if (!val) return;
+    const savedName = await saveDisciplerNameToDatabase(val);
+    const chosen = savedName || canonicalizeLeaderName(val);
+    addRow.classList.add("hidden");
+    newInput.value = "";
+    refreshAllDisciplerDropdowns(chosen);
+  };
+
+  selectEl.addEventListener("change", () => {
+    if (allowAddNew && selectEl.value === "__ADD_NEW_DISCIPLER__") {
+      selectEl.value = inputEl.value || "";
+      addRow.classList.remove("hidden");
+      newInput.focus();
+      return;
+    }
+    syncToHiddenInput();
+  });
+
+  addSaveBtn.addEventListener("click", commitNewDiscipler);
+  newInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      commitNewDiscipler();
+    } else if (e.key === "Escape") {
+      addRow.classList.add("hidden");
       newInput.value = "";
     }
   });
@@ -15,7 +478,7 @@ addRow.classList.add("hidden");
     if (includeUnassigned) {
       options.push({ value: "Unassigned", label: "Unassigned" });
     } else {
-      options.push({ value: "", label: placeholderLabel });
+      options.push({ value: "", label: "Select Discipler..." });
     }
 
     const seen = new Set(options.map(o => o.value.toLowerCase()));
@@ -54,15 +517,10 @@ addRow.classList.add("hidden");
 }
 
 function initAllDisciplerDropdowns() {
-  ensureDynamicFormElements();
   convertDisciplerInputToDropdown(document.getElementById("add-discipler"), { includeUnassigned: true, allowAddNew: true });
   convertDisciplerInputToDropdown(document.getElementById("edit-discipler"), { includeUnassigned: true, allowAddNew: true });
   convertDisciplerInputToDropdown(document.getElementById("dash-group-discipler-search"), { includeUnassigned: false, allowAddNew: true });
   convertDisciplerInputToDropdown(document.getElementById("ev-group-discipler-search"), { includeUnassigned: false, allowAddNew: true });
-  convertDisciplerInputToDropdown(document.getElementById("dash-mentoring-mentor-search"), { includeUnassigned: false, allowAddNew: false, placeholderLabel: "Select Mentor (Male/Female)..." });
-  convertDisciplerInputToDropdown(document.getElementById("ev-mentoring-mentor-search"), { includeUnassigned: false, allowAddNew: false, placeholderLabel: "Select Mentor (Male/Female)..." });
-  convertDisciplerInputToDropdown(document.getElementById("dash-mass-discipler-search"), { includeUnassigned: false, allowAddNew: true, placeholderLabel: "Select Mass Discipler..." });
-  convertDisciplerInputToDropdown(document.getElementById("ev-mass-discipler-search"), { includeUnassigned: false, allowAddNew: true, placeholderLabel: "Select Mass Discipler..." });
 }
 
 function refreshAllDisciplerDropdowns(preferredValue = undefined) {
@@ -123,16 +581,7 @@ function getFileExtension(file) {
 }
 
 function isBatchMeetingType(meetingType) {
-  return meetingType === "group" || meetingType === "mentoring" || meetingType === "mass";
-}
-
-function formatMassTopicLabel(topic, sessionNumber) {
-  const t = String(topic || "").trim();
-  const s = String(sessionNumber || "").trim();
-  if (t && s) return `${t} - Session ${s}`;
-  if (t) return t;
-  if (s) return `Session ${s}`;
-  return "Mass Discipleship";
+  return meetingType === "group" || meetingType === "mentoring";
 }
 
 async function uploadSingleFileToCentralDrive(file, {
@@ -141,8 +590,6 @@ async function uploadSingleFileToCentralDrive(file, {
   activity,
   disciplerName,
   discipleName = "",
-  topic = "",
-  sessionNumber = "",
   index = 0,
   totalCount = 1
 }) {
@@ -155,21 +602,18 @@ async function uploadSingleFileToCentralDrive(file, {
   const safeDisciple = sanitizeDrivePart(discipleName, "Disciple");
   const isMentoring = meetingType === "mentoring";
   const isGroup = meetingType === "group";
-  const isMass = meetingType === "mass";
+  const safeActivity = sanitizeDrivePart(isMentoring ? "Lesson" : activity, "Meet-up");
   const safeDate = sanitizeDrivePart(dateStr, new Date().toISOString().slice(0, 10));
-  const yearFolder = safeDate.slice(0, 4) || String(new Date().getFullYear());
-  const topicLessonFolder = sanitizeDrivePart(formatMassTopicLabel(topic, sessionNumber), "General Session");
-  const safeActivity = sanitizeDrivePart(isMass ? topicLessonFolder : (isMentoring ? "Lesson" : activity), "Meet-up");
   const ext = getFileExtension(file);
   const countSuffix = totalCount > 1 ? `_${index + 1}` : "";
 
-  const fileName = isMass
-    ? `${safeLeader}_${topicLessonFolder}_${safeDate}${countSuffix}${ext}`
-    : ((isGroup || isMentoring)
-      ? `${safeLeader}_${safeActivity}_${safeDate}${countSuffix}${ext}`
-      : `${safeDisciple}_${safeLeader}_${safeActivity}_${safeDate}${countSuffix}${ext}`);
+  const fileName = (isGroup || isMentoring)
+    ? `${safeLeader}_${safeActivity}_${safeDate}${countSuffix}${ext}`
+    : `${safeDisciple}_${safeLeader}_${safeActivity}_${safeDate}${countSuffix}${ext}`;
 
-  const subFolder = isGroup ? "Group Discipleship" : safeDisciple;
+  const subFolder = isMentoring
+    ? "Mentoring"
+    : (isGroup ? "Group Discipleship" : safeDisciple);
   const monthYearFolder = formatMonthYearFolder(safeDate);
   const base64Data = await fileToBase64(file);
 
@@ -179,12 +623,9 @@ async function uploadSingleFileToCentralDrive(file, {
     body: JSON.stringify({
       idToken,
       meetingType,
-      rootCategory: isMass ? "Mass Discipleship" : (isMentoring ? "Mentoring" : "Discipleship"),
       disciplerFolder: safeLeader,
       subFolder,
       monthYearFolder,
-      yearFolder,
-      topicLessonFolder,
       fileName,
       mimeType: file.type || "image/jpeg",
       base64Data
@@ -231,7 +672,7 @@ let selectedMonthValue = toLocalIsoDate(new Date()).slice(0, 7);
 let selectedWeekStart = "";
 let selectedQuarterKey = "";
 let selectedYearValue = String(new Date().getFullYear());
-let trendTypeFilter = "all"; // "all" | "one-on-one" | "group" | "mentoring" | "mass"
+let trendTypeFilter = "all"; // "all" | "one-on-one" | "group" | "mentoring"
 let trendChartShape = "bar"; // "bar" | "line"
 let donutChartMode = "format"; // "format" | "involvement"
 let masterListViewMode = "table";
@@ -393,6 +834,13 @@ function getNicknameOnlyName(d, fallback = "Unassigned") {
   return nick || first || d.fullName || fallback;
 }
 
+function getAtHandle(d) {
+  if (!d) return "@member";
+  const { first, last, nick } = getParsedNames(d);
+  const raw = (nick || first || last || "member").trim();
+  return `@${raw}`;
+}
+
 function getNicknameLabel(d) {
   if (!d) return "";
   const { first, last, nick } = getParsedNames(d);
@@ -520,9 +968,6 @@ function toLocalIsoDate(dateObj) {
 }
 
 function getSessionActivityLabel(session) {
-  if (session.meetingType === "mass") {
-    return formatMassTopicLabel(session.topic, session.sessionNumber) || session.activity || "Mass Discipleship";
-  }
   if (session.lessonTitle || session.topic || session.lesson) {
     const lessonPart = (session.lessonTitle || session.lesson || "").trim();
     const topicPart = (session.topic || "").trim();
@@ -534,10 +979,13 @@ function getSessionActivityLabel(session) {
   return "Meet-up";
 }
 
+function getMeetingTypeLabelText(meetingType) {
+  if (meetingType === "mentoring") return "Mentoring";
+  if (meetingType === "group") return "Group Discipleship";
+  return "One-on-One";
+}
+
 function getMeetingTypeBadge(meetingType) {
-  if (meetingType === "mass") {
-    return `<span class="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider bg-purple-100 text-purple-900 border border-purple-300 px-2 py-0.5 rounded-full"><span class="w-1.5 h-1.5 rounded-full bg-purple-600"></span>Mass</span>`;
-  }
   if (meetingType === "mentoring") {
     return `<span class="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider bg-indigo-100 text-indigo-900 border border-indigo-300 px-2 py-0.5 rounded-full"><span class="w-1.5 h-1.5 rounded-full bg-indigo-600"></span>Mentoring</span>`;
   }
@@ -550,7 +998,7 @@ function getMeetingTypeBadge(meetingType) {
 function getGroupBatchKey(session) {
   const member = allDisciples.find(d => d.id === session.discipleId);
   const leaderName = (session.mentor || session.disciplerName || member?.discipler || "Unassigned").trim();
-  const prefix = session.meetingType === "mass" ? "mass" : (session.meetingType === "mentoring" ? "mtr" : "grp");
+  const prefix = session.meetingType === "mentoring" ? "mtr" : "grp";
   return session.groupBatchId || `${prefix}_${session.date}_${leaderName}_${getSessionActivityLabel(session)}`;
 }
 
@@ -573,7 +1021,6 @@ function getPhotosForSession(session) {
 }
 
 function normalizeMeetingTypeKey(session) {
-  if (session?.meetingType === "mass") return "mass";
   if (session?.meetingType === "mentoring") return "mentoring";
   if (session?.meetingType === "group") return "group";
   return "one-on-one";
@@ -583,17 +1030,15 @@ function summarizeMeetingFormats(meetings) {
   let oneOnOne = 0;
   let group = 0;
   let mentoring = 0;
-  let mass = 0;
 
   (meetings || []).forEach(s => {
     const kind = normalizeMeetingTypeKey(s);
-    if (kind === "mass") mass += 1;
-    else if (kind === "mentoring") mentoring += 1;
+    if (kind === "mentoring") mentoring += 1;
     else if (kind === "group") group += 1;
     else oneOnOne += 1;
   });
 
-  return { oneOnOne, group, mentoring, mass };
+  return { oneOnOne, group, mentoring };
 }
 
 function filterMeetingsByType(meetings, typeFilter = trendTypeFilter) {
@@ -637,7 +1082,7 @@ function formatDeltaBadge(currentVal, prevVal, { suffix = "", isPercent = false 
   return `<span class="text-[11px] font-semibold text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded">0${suffix} (0%) vs prev</span>`;
 }
 
-function renderThreeTypePills({ oneOnOne = 0, group = 0, mentoring = 0, mass = 0 }, compact = false) {
+function renderThreeTypePills({ oneOnOne = 0, group = 0, mentoring = 0 }, compact = false) {
   const padClass = compact ? "px-1.5 py-0.5 text-[10px]" : "px-2 py-0.5 text-[11px]";
   return `
     <span class="inline-flex flex-wrap items-center gap-1 align-middle">
@@ -650,15 +1095,12 @@ function renderThreeTypePills({ oneOnOne = 0, group = 0, mentoring = 0, mass = 0
       <span class="inline-flex items-center gap-1 font-semibold rounded-md bg-indigo-50 text-indigo-800 border border-indigo-200/80 ${padClass}">
         <span class="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>${mentoring} Mentoring
       </span>
-      <span class="inline-flex items-center gap-1 font-semibold rounded-md bg-purple-50 text-purple-800 border border-purple-200/80 ${padClass}">
-        <span class="w-1.5 h-1.5 rounded-full bg-purple-600"></span>${mass} Mass
-      </span>
     </span>
   `;
 }
 
 function renderThreeTypeVisualPanel(formatCounts, periodLabel, extras = {}) {
-  const total = Math.max(0, formatCounts.oneOnOne + formatCounts.group + formatCounts.mentoring + (formatCounts.mass || 0));
+  const total = Math.max(0, formatCounts.oneOnOne + formatCounts.group + formatCounts.mentoring);
   const pct = (val) => (total > 0 ? Math.round((val / total) * 100) : 0);
 
   const items = [
@@ -688,15 +1130,6 @@ function renderThreeTypeVisualPanel(formatCounts, periodLabel, extras = {}) {
       dotClass: "bg-indigo-500",
       barClass: "bg-indigo-600",
       numClass: "text-indigo-900"
-    },
-    {
-      label: "Mass Discipleship",
-      count: formatCounts.mass || 0,
-      percent: pct(formatCounts.mass || 0),
-      cardClass: "bg-purple-50/75 border-purple-200/85",
-      dotClass: "bg-purple-600",
-      barClass: "bg-purple-600",
-      numClass: "text-purple-900"
     }
   ];
 
@@ -724,10 +1157,9 @@ function renderThreeTypeVisualPanel(formatCounts, periodLabel, extras = {}) {
         <div class="bg-sky-500 h-full transition-all duration-300" style="width: ${pct(formatCounts.oneOnOne)}%" title="One-on-One: ${formatCounts.oneOnOne}"></div>
         <div class="bg-amber-500 h-full transition-all duration-300" style="width: ${pct(formatCounts.group)}%" title="Group Discipleship: ${formatCounts.group}"></div>
         <div class="bg-indigo-600 h-full transition-all duration-300" style="width: ${pct(formatCounts.mentoring)}%" title="Mentoring: ${formatCounts.mentoring}"></div>
-        <div class="bg-purple-600 h-full transition-all duration-300" style="width: ${pct(formatCounts.mass || 0)}%" title="Mass Discipleship: ${formatCounts.mass || 0}"></div>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
         ${items.map(it => `
           <div class="rounded-xl border p-3.5 ${it.cardClass}">
             <div class="flex items-center justify-between gap-2">
@@ -869,24 +1301,22 @@ function setupDiscipleAutocomplete({ searchInputId, hiddenIdInputId, disciplerIn
 }
 
 // ============================================================
-// GROUP, SAME-GENDER MENTORING & MASS DISCIPLESHIP WORKFLOW
+// GROUP DISCIPLESHIP & MENTORING: LEADER PICKER & CHECKLIST
 // ============================================================
 function setupBatchLeaderWorkflow({
   searchInputId,
   hiddenValueId,
   suggestionsBoxId,
   checklistBoxId,
-  discipleSearchInputId = null,
   countSpanId,
   selectAllBtnId,
   clearAllBtnId,
-  mode = "group" // "group" | "mentoring" | "mass"
+  mode = "group"
 }) {
   const searchInput = document.getElementById(searchInputId);
   const hiddenValue = document.getElementById(hiddenValueId);
   const suggestionsBox = document.getElementById(suggestionsBoxId);
   const checklistBox = document.getElementById(checklistBoxId);
-  const discipleSearchInput = discipleSearchInputId ? document.getElementById(discipleSearchInputId) : null;
   const countSpan = document.getElementById(countSpanId);
   const selectAllBtn = document.getElementById(selectAllBtnId);
   const clearAllBtn = document.getElementById(clearAllBtnId);
@@ -904,22 +1334,16 @@ function setupBatchLeaderWorkflow({
   }
 
   const isMentoring = mode === "mentoring";
-  const isMass = mode === "mass";
   const memberPlural = isMentoring ? "mentees" : "disciples";
-  const leaderNoun = isMentoring ? "mentor" : (isMass ? "mass discipler" : "discipler");
-  const selectedIdsState = new Set();
+  const leaderNoun = isMentoring ? "mentor" : "discipler";
 
   function updateSelectedCount() {
-    if (countSpan) countSpan.textContent = `(${selectedIdsState.size} selected)`;
+    const checked = checklistBox.querySelectorAll("input[type='checkbox']:checked").length;
+    if (countSpan) countSpan.textContent = `(${checked} selected)`;
   }
 
   function renderChecklistForLeader(leaderName, preselectedIds = null) {
-    if (Array.isArray(preselectedIds)) {
-      selectedIdsState.clear();
-      preselectedIds.forEach(id => selectedIdsState.add(id));
-    }
-
-    if (!isMass && !leaderName) {
+    if (!isMentoring && !leaderName) {
       checklistBox.innerHTML = `<p class="text-xs text-slate-400 py-3 text-center">Select a ${leaderNoun} above to load ${memberPlural}.</p>`;
       if (selectAllBtn) selectAllBtn.classList.add("hidden");
       if (clearAllBtn) clearAllBtn.classList.add("hidden");
@@ -928,65 +1352,25 @@ function setupBatchLeaderWorkflow({
     }
 
     const leaderVariants = getAliasVariantsForValue(leaderName);
-    const leaderMember = leaderName ? findMemberByLookup(null, leaderName) : null;
-    const mentorGender = normalizeGenderValue(leaderMember?.gender);
+    const candidates = isMentoring
+      ? allDisciples.filter(d => {
+          if (leaderVariants.size === 0) return true;
+          const mVariants = getMemberAliasVariants(d);
+          return !Array.from(mVariants).some(v => leaderVariants.has(v));
+        })
+      : allDisciples.filter(d => {
+          const dVariants = getAliasVariantsForValue(d.discipler);
+          return Array.from(dVariants).some(v => leaderVariants.has(v));
+        });
 
-    if (isMentoring && !mentorGender) {
-      checklistBox.innerHTML = `<p class="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg py-3 px-2 text-center">Selected mentor (${escapeHtml(leaderName)}) does not have Male/Female set in the Master List yet.</p>`;
-      if (selectAllBtn) selectAllBtn.classList.add("hidden");
-      if (clearAllBtn) clearAllBtn.classList.add("hidden");
-      updateSelectedCount();
-      return;
-    }
+    const sortedCandidates = [...candidates].sort((a, b) => {
+      const nickA = (a.nickname || a.firstName || "").toLowerCase();
+      const nickB = (b.nickname || b.firstName || "").toLowerCase();
+      return nickA.localeCompare(nickB);
+    });
 
-    let candidates = [];
-    if (isMentoring) {
-      candidates = allDisciples.filter(d => {
-        if (leaderMember && d.id === leaderMember.id) return false;
-        const mVariants = getMemberAliasVariants(d);
-        if (Array.from(mVariants).some(v => leaderVariants.has(v))) return false;
-        const memberGender = normalizeGenderValue(d.gender);
-        if (memberGender !== mentorGender) return false;
-        const inv = (d.involvement || "Disciple").toLowerCase();
-        const isDiscipleRole = inv === "disciple" || inv === "kids disciple";
-        return isDiscipleRole || selectedIdsState.has(d.id);
-      });
-    } else if (isMass) {
-      candidates = allDisciples.filter(d => {
-        if (leaderMember && d.id === leaderMember.id) return false;
-        return true;
-      });
-    } else {
-      candidates = allDisciples.filter(d => {
-        const dVariants = getAliasVariantsForValue(d.discipler);
-        return Array.from(dVariants).some(v => leaderVariants.has(v));
-      });
-    }
-
-    const filterTerm = (discipleSearchInput?.value || "").trim().toLowerCase();
-    const visibleCandidates = candidates
-      .filter(m => {
-        if (!filterTerm) return true;
-        const { first, last, nick } = getParsedNames(m);
-        return (
-          nick.toLowerCase().includes(filterTerm) ||
-          first.toLowerCase().includes(filterTerm) ||
-          last.toLowerCase().includes(filterTerm) ||
-          (m.fullName || "").toLowerCase().includes(filterTerm) ||
-          (m.discipler || "").toLowerCase().includes(filterTerm)
-        );
-      })
-      .sort((a, b) => {
-        const nickA = (a.nickname || a.firstName || "").toLowerCase();
-        const nickB = (b.nickname || b.firstName || "").toLowerCase();
-        return nickA.localeCompare(nickB);
-      });
-
-    if (candidates.length === 0) {
-      const emptyMsg = isMentoring
-        ? `No ${mentorGender} disciples found in the Master List.`
-        : `No ${memberPlural} available${leaderName ? ` for ${escapeHtml(leaderName)}` : ""}.`;
-      checklistBox.innerHTML = `<p class="text-xs text-slate-400 py-3 text-center">${emptyMsg}</p>`;
+    if (sortedCandidates.length === 0) {
+      checklistBox.innerHTML = `<p class="text-xs text-slate-400 py-3 text-center">No ${memberPlural} available${leaderName ? ` for ${escapeHtml(leaderName)}` : ""}.</p>`;
       if (selectAllBtn) selectAllBtn.classList.add("hidden");
       if (clearAllBtn) clearAllBtn.classList.add("hidden");
       updateSelectedCount();
@@ -996,22 +1380,18 @@ function setupBatchLeaderWorkflow({
     if (selectAllBtn) selectAllBtn.classList.remove("hidden");
     if (clearAllBtn) clearAllBtn.classList.remove("hidden");
 
-    if (visibleCandidates.length === 0) {
-      checklistBox.innerHTML = `<p class="text-xs text-slate-400 py-3 text-center">No matching ${memberPlural} for "${escapeHtml(filterTerm)}".</p>`;
-      updateSelectedCount();
-      return;
-    }
+    const currentChecked = preselectedIds
+      ? new Set(preselectedIds)
+      : new Set(Array.from(checklistBox.querySelectorAll("input[type='checkbox']:checked")).map(cb => cb.value));
 
-    checklistBox.innerHTML = visibleCandidates.map(m => {
+    checklistBox.innerHTML = sortedCandidates.map(m => {
       const { first, last, nick } = getParsedNames(m);
       const displayNick = escapeHtml(nick || first);
       const fullName = escapeHtml(`${first} ${last}`.trim());
       const badgeText = isMentoring
-        ? escapeHtml(`${mentorGender} · ${m.discipler || "Unassigned"}`)
-        : (isMass
-          ? escapeHtml(m.discipler ? `Discipler: ${m.discipler}` : (m.involvement || "Disciple"))
-          : escapeHtml(m.involvement || "Disciple"));
-      const isChecked = selectedIdsState.has(m.id) ? "checked" : "";
+        ? escapeHtml(m.discipler ? `Discipler: ${m.discipler}` : (m.involvement || "Member"))
+        : escapeHtml(m.involvement || "Disciple");
+      const isChecked = currentChecked.has(m.id) ? "checked" : "";
       return `
         <label class="checklist-row flex items-center justify-between gap-2.5 p-2 rounded-lg border border-slate-200/80 bg-white/80 cursor-pointer select-none">
           <div class="flex items-center gap-2.5 min-w-0">
@@ -1042,42 +1422,22 @@ function setupBatchLeaderWorkflow({
   const syncHandler = () => {
     const current = searchInput.value.trim();
     hiddenValue.value = current;
-    selectedIdsState.clear();
     renderChecklistForLeader(current);
   };
 
   searchInput.addEventListener("change", syncHandler);
   searchInput.addEventListener("input", syncHandler);
 
-  if (discipleSearchInput) {
-    discipleSearchInput.addEventListener("input", () => {
-      renderChecklistForLeader((hiddenValue.value || searchInput.value).trim());
-    });
-  }
-
-  checklistBox.addEventListener("change", (e) => {
-    const cb = e.target.closest("input[type='checkbox']");
-    if (!cb) return;
-    if (cb.checked) selectedIdsState.add(cb.value);
-    else selectedIdsState.delete(cb.value);
-    updateSelectedCount();
-  });
-
+  checklistBox.addEventListener("change", updateSelectedCount);
   if (selectAllBtn) {
     selectAllBtn.addEventListener("click", () => {
-      checklistBox.querySelectorAll("input[type='checkbox']").forEach(cb => {
-        cb.checked = true;
-        selectedIdsState.add(cb.value);
-      });
+      checklistBox.querySelectorAll("input[type='checkbox']").forEach(cb => { cb.checked = true; });
       updateSelectedCount();
     });
   }
   if (clearAllBtn) {
     clearAllBtn.addEventListener("click", () => {
-      checklistBox.querySelectorAll("input[type='checkbox']").forEach(cb => {
-        cb.checked = false;
-        selectedIdsState.delete(cb.value);
-      });
+      checklistBox.querySelectorAll("input[type='checkbox']").forEach(cb => { cb.checked = false; });
       updateSelectedCount();
     });
   }
@@ -1090,10 +1450,10 @@ function setupBatchLeaderWorkflow({
       selectLeader(disciplerName, attendeeIds);
     },
     getSelectedIds() {
-      return Array.from(selectedIdsState);
+      return Array.from(checklistBox.querySelectorAll("input[type='checkbox']:checked")).map(cb => cb.value);
     },
     getSelectedDiscipleIds() {
-      return Array.from(selectedIdsState);
+      return Array.from(checklistBox.querySelectorAll("input[type='checkbox']:checked")).map(cb => cb.value);
     },
     getLeaderName() {
       return (hiddenValue.value || searchInput.value).trim();
@@ -1104,8 +1464,6 @@ function setupBatchLeaderWorkflow({
     reset() {
       hiddenValue.value = "";
       searchInput.value = "";
-      selectedIdsState.clear();
-      if (discipleSearchInput) discipleSearchInput.value = "";
       const sel = searchInput.parentElement?.querySelector("select.discipler-choice-select");
       if (sel && typeof sel._syncFromInput === "function") sel._syncFromInput("");
       renderChecklistForLeader("", []);
@@ -1113,9 +1471,7 @@ function setupBatchLeaderWorkflow({
   };
 }
 
-// Initialize Dynamic Elements & Pickers
-ensureDynamicFormElements();
-
+// Initialize Pickers
 const dashDisciplePicker = setupDiscipleAutocomplete({
   searchInputId: "dash-disciple-search",
   hiddenIdInputId: "dash-meeting-disciple",
@@ -1139,23 +1495,10 @@ const dashMentoringPicker = setupBatchLeaderWorkflow({
   hiddenValueId: "dash-mentoring-mentor-value",
   suggestionsBoxId: "dash-mentoring-mentor-suggestions",
   checklistBoxId: "dash-mentoring-checklist",
-  discipleSearchInputId: "dash-mentoring-disciple-search",
   countSpanId: "dash-mentoring-selected-count",
   selectAllBtnId: "dash-mentoring-select-all",
   clearAllBtnId: "dash-mentoring-clear-all",
   mode: "mentoring"
-});
-
-const dashMassPicker = setupBatchLeaderWorkflow({
-  searchInputId: "dash-mass-discipler-search",
-  hiddenValueId: "dash-mass-discipler-value",
-  suggestionsBoxId: "dash-mass-discipler-suggestions",
-  checklistBoxId: "dash-mass-checklist",
-  discipleSearchInputId: "dash-mass-disciple-search",
-  countSpanId: "dash-mass-selected-count",
-  selectAllBtnId: "dash-mass-select-all",
-  clearAllBtnId: "dash-mass-clear-all",
-  mode: "mass"
 });
 
 const modalDisciplePicker = setupDiscipleAutocomplete({
@@ -1181,23 +1524,10 @@ const modalMentoringPicker = setupBatchLeaderWorkflow({
   hiddenValueId: "ev-mentoring-mentor-value",
   suggestionsBoxId: "ev-mentoring-mentor-suggestions",
   checklistBoxId: "ev-mentoring-checklist",
-  discipleSearchInputId: "ev-mentoring-disciple-search",
   countSpanId: "ev-mentoring-selected-count",
   selectAllBtnId: "ev-mentoring-select-all",
   clearAllBtnId: "ev-mentoring-clear-all",
   mode: "mentoring"
-});
-
-const modalMassPicker = setupBatchLeaderWorkflow({
-  searchInputId: "ev-mass-discipler-search",
-  hiddenValueId: "ev-mass-discipler-value",
-  suggestionsBoxId: "ev-mass-discipler-suggestions",
-  checklistBoxId: "ev-mass-checklist",
-  discipleSearchInputId: "ev-mass-disciple-search",
-  countSpanId: "ev-mass-selected-count",
-  selectAllBtnId: "ev-mass-select-all",
-  clearAllBtnId: "ev-mass-clear-all",
-  mode: "mass"
 });
 
 // ============================================================
@@ -1208,25 +1538,19 @@ function setDashMeetingType(type) {
   const isOneOnOne = type === "one-on-one";
   const isGroup = type === "group";
   const isMentoring = type === "mentoring";
-  const isMass = type === "mass";
 
   document.getElementById("dash-one-on-one-section").classList.toggle("hidden", !isOneOnOne);
   document.getElementById("dash-group-section").classList.toggle("hidden", !isGroup);
   const mentoringSec = document.getElementById("dash-mentoring-section");
   if (mentoringSec) mentoringSec.classList.toggle("hidden", !isMentoring);
-  const massSec = document.getElementById("dash-mass-section");
-  if (massSec) massSec.classList.toggle("hidden", !isMass);
 
   if (isMentoring) {
     dashMentoringPicker.setLeaderAndAttendees(dashMentoringPicker.getLeaderName(), dashMentoringPicker.getSelectedIds());
   }
-  if (isMass) {
-    dashMassPicker.setLeaderAndAttendees(dashMassPicker.getLeaderName(), dashMassPicker.getSelectedIds());
-  }
 
   const activityWrapper = document.getElementById("dash-activity-wrapper");
-  if (activityWrapper) activityWrapper.classList.toggle("hidden", isMentoring || isMass);
-  if (isMentoring || isMass) setDashActivity("Lesson");
+  if (activityWrapper) activityWrapper.classList.toggle("hidden", isMentoring);
+  if (isMentoring) setDashActivity("Lesson");
 
   document.querySelectorAll(".dash-type-btn").forEach(btn => {
     const active = btn.dataset.dashType === type;
@@ -1237,11 +1561,9 @@ function setDashMeetingType(type) {
 
   const submitLabel = document.querySelector("#dash-submit-btn span");
   if (submitLabel) {
-    submitLabel.textContent = isMass
-      ? "Save Mass Discipleship"
-      : (isMentoring
-        ? "Save Mentoring Lesson"
-        : (isGroup ? "Save Group Discipleship Meeting" : "Save One-on-One Meeting"));
+    submitLabel.textContent = isMentoring
+      ? "Save Mentoring Lesson"
+      : (isGroup ? "Save Group Discipleship Meeting" : "Save One-on-One Meeting");
   }
 }
 
@@ -1268,25 +1590,19 @@ function setModalMeetingType(type) {
   const isOneOnOne = type === "one-on-one";
   const isGroup = type === "group";
   const isMentoring = type === "mentoring";
-  const isMass = type === "mass";
 
   document.getElementById("ev-one-on-one-section").classList.toggle("hidden", !isOneOnOne);
   document.getElementById("ev-group-section").classList.toggle("hidden", !isGroup);
   const mentoringSec = document.getElementById("ev-mentoring-section");
   if (mentoringSec) mentoringSec.classList.toggle("hidden", !isMentoring);
-  const massSec = document.getElementById("ev-mass-section");
-  if (massSec) massSec.classList.toggle("hidden", !isMass);
 
   if (isMentoring) {
     modalMentoringPicker.setLeaderAndAttendees(modalMentoringPicker.getLeaderName(), modalMentoringPicker.getSelectedIds());
   }
-  if (isMass) {
-    modalMassPicker.setLeaderAndAttendees(modalMassPicker.getLeaderName(), modalMassPicker.getSelectedIds());
-  }
 
   const activityWrapper = document.getElementById("ev-activity-wrapper");
-  if (activityWrapper) activityWrapper.classList.toggle("hidden", isMentoring || isMass);
-  if (isMentoring || isMass) setModalActivity("Lesson");
+  if (activityWrapper) activityWrapper.classList.toggle("hidden", isMentoring);
+  if (isMentoring) setModalActivity("Lesson");
 
   document.querySelectorAll(".ev-type-btn").forEach(btn => {
     const active = btn.dataset.evType === type;
@@ -1298,7 +1614,7 @@ function setModalMeetingType(type) {
   const isEditing = Boolean(document.getElementById("ev-id").value || document.getElementById("ev-group-batch-id").value);
   document.getElementById("ev-submit-btn").textContent = isEditing
     ? "Save Changes"
-    : (isMass ? "Save Mass Discipleship" : (isMentoring ? "Save Mentoring Lesson" : (isGroup ? "Save Group Meeting" : "Save Event")));
+    : (isMentoring ? "Save Mentoring Lesson" : (isGroup ? "Save Group Meeting" : "Save Event"));
 }
 
 document.querySelectorAll(".ev-type-btn").forEach(btn => {
@@ -1329,9 +1645,6 @@ function startRealtimeSync() {
     refreshAllDisciplerDropdowns();
     if (document.getElementById("dash-meeting-type")?.value === "mentoring") {
       dashMentoringPicker.setLeaderAndAttendees(dashMentoringPicker.getLeaderName(), dashMentoringPicker.getSelectedIds());
-    }
-    if (document.getElementById("dash-meeting-type")?.value === "mass") {
-      dashMassPicker.setLeaderAndAttendees(dashMassPicker.getLeaderName(), dashMassPicker.getSelectedIds());
     }
     renderCurrentView();
   });
@@ -1366,9 +1679,7 @@ document.getElementById("dash-meeting-form").addEventListener("submit", async (e
 
   const meetingType = document.getElementById("dash-meeting-type").value;
   const date = document.getElementById("dash-meeting-date").value;
-  const activity = (meetingType === "mentoring" || meetingType === "mass")
-    ? "Lesson"
-    : document.getElementById("dash-meeting-activity").value;
+  const activity = meetingType === "mentoring" ? "Lesson" : document.getElementById("dash-meeting-activity").value;
   const monthKey = (date || "").slice(0, 7);
 
   try {
@@ -1390,17 +1701,11 @@ document.getElementById("dash-meeting-form").addEventListener("submit", async (e
       dashDisciplePicker.setById("");
     } else if (meetingType === "mentoring") {
       const mentor = dashMentoringPicker.getLeaderName();
-      if (!mentor) return showDialog("Please select a mentor.", "Missing Mentor");
-
-      const mentorMember = findMemberByLookup(null, mentor);
-      const mentorGender = normalizeGenderValue(mentorMember?.gender);
-      if (!mentorGender) {
-        return showDialog("Please set Male or Female for this mentor in the Master List first.", "Gender Required");
-      }
+      if (!mentor) return showDialog("Please enter or select a mentor name.", "Missing Mentor");
 
       const mentees = dashMentoringPicker.getSelectedIds();
       if (mentees.length === 0) {
-        return showDialog("Please check at least one same-gender disciple who attended the mentoring lesson.", "No Disciples Checked");
+        return showDialog("Please check at least one mentee who attended the mentoring lesson.", "No Mentees Checked");
       }
 
       const batch = writeBatch(db);
@@ -1411,7 +1716,6 @@ document.getElementById("dash-meeting-form").addEventListener("submit", async (e
         batch.set(ref, {
           discipleId: menteeId,
           mentor,
-          mentorGender,
           mentees,
           attendeeIds: mentees,
           attendeeCount: mentees.length,
@@ -1427,47 +1731,6 @@ document.getElementById("dash-meeting-form").addEventListener("submit", async (e
 
       await batch.commit();
       dashMentoringPicker.reset();
-    } else if (meetingType === "mass") {
-      const massDiscipler = dashMassPicker.getLeaderName();
-      if (!massDiscipler) return showDialog("Please select a Mass Discipler.", "Missing Mass Discipler");
-      await saveDisciplerNameToDatabase(massDiscipler);
-
-      const topic = (document.getElementById("dash-mass-topic")?.value || "").trim();
-      const sessionNumber = (document.getElementById("dash-mass-session-num")?.value || "").trim();
-      if (!topic) return showDialog("Please enter the Mass Discipleship Topic.", "Missing Topic");
-      if (!sessionNumber) return showDialog("Please enter the Session Number.", "Missing Session Number");
-
-      const selectedIds = dashMassPicker.getSelectedIds();
-      if (selectedIds.length === 0) {
-        return showDialog("Please check at least one disciple who attended the Mass Discipleship.", "No Disciples Checked");
-      }
-
-      const batch = writeBatch(db);
-      const groupBatchId = `mass_${Date.now()}`;
-      const formattedLabel = formatMassTopicLabel(topic, sessionNumber);
-
-      selectedIds.forEach(discipleId => {
-        const ref = doc(collection(db, "sessions"));
-        batch.set(ref, {
-          discipleId,
-          attendeeIds: selectedIds,
-          attendeeCount: selectedIds.length,
-          disciplerName: massDiscipler,
-          meetingType: "mass",
-          groupBatchId,
-          topic,
-          sessionNumber,
-          date,
-          monthKey,
-          activity: formattedLabel,
-          createdAt: serverTimestamp()
-        });
-      });
-
-      await batch.commit();
-      dashMassPicker.reset();
-      if (document.getElementById("dash-mass-topic")) document.getElementById("dash-mass-topic").value = "";
-      if (document.getElementById("dash-mass-session-num")) document.getElementById("dash-mass-session-num").value = "";
     } else {
       const disciplerName = dashGroupPicker.getDisciplerName();
       if (!disciplerName) return showDialog("Please select a discipler from the choices.", "Missing Discipler");
@@ -1517,13 +1780,11 @@ document.getElementById("dash-recent-meetings-list").addEventListener("click", (
   if (photos.length === 0) return;
 
   const photo = photos[0];
-  const captionPrefix = session.meetingType === "mass"
-    ? `Mass Discipleship — ${session.disciplerName || "Mass Discipler"}`
-    : (session.meetingType === "mentoring"
-      ? `Mentoring — ${session.mentor || session.disciplerName || "Mentor"}`
-      : (session.meetingType === "group"
-        ? `Group — ${session.disciplerName || "Discipler"}`
-        : formatDisplayName(allDisciples.find(d => d.id === session.discipleId)).primary));
+  const captionPrefix = session.meetingType === "mentoring"
+    ? `Mentoring — ${session.mentor || session.disciplerName || "Mentor"}`
+    : (session.meetingType === "group"
+      ? `Group — ${session.disciplerName || "Discipler"}`
+      : formatDisplayName(allDisciples.find(d => d.id === session.discipleId)).primary);
 
   openPhotoLightbox({
     src: `https://drive.google.com/thumbnail?id=${photo.id}&sz=w2000`,
@@ -1642,13 +1903,12 @@ function renderDashboard() {
   recentEl.innerHTML = recent.map(item => {
     if (isBatchMeetingType(item.type)) {
       const isMentoring = item.type === "mentoring";
-      const isMass = item.type === "mass";
       const attendeeNames = item.sessions
         .map(s => formatDisplayName(allDisciples.find(d => d.id === s.discipleId)).primary)
         .sort((a, b) => a.localeCompare(b));
       const photoCount = item.photos.length;
       const refSessionId = escapeHtml(item.sessions[0]?.id || "");
-      const leaderRoleLabel = isMass ? "Mass Discipler" : (isMentoring ? "Mentor" : "Discipler");
+      const leaderRoleLabel = isMentoring ? "Mentor" : "Discipler";
       const memberPlural = attendeeNames.length === 1
         ? (isMentoring ? "mentee" : "disciple")
         : (isMentoring ? "mentees" : "disciples");
@@ -2214,14 +2474,12 @@ function buildSnapshotFromRange(rangeInfo, periodKey = analyticsPeriod) {
       reachedIds: new Set(),
       oneOnOne: 0,
       group: 0,
-      mentoring: 0,
-      mass: 0
+      mentoring: 0
     };
     current.count += 1;
     if (s.discipleId) current.reachedIds.add(s.discipleId);
     const kind = normalizeMeetingTypeKey(s);
-    if (kind === "mass") current.mass += 1;
-    else if (kind === "mentoring") current.mentoring += 1;
+    if (kind === "mentoring") current.mentoring += 1;
     else if (kind === "group") current.group += 1;
     else current.oneOnOne += 1;
     disciplerMap.set(key, current);
@@ -2258,13 +2516,11 @@ function buildSnapshotFromRange(rangeInfo, periodKey = analyticsPeriod) {
       prevRank: prevInfo ? prevInfo.rank : null,
       oneOnOne: 0,
       group: 0,
-      mentoring: 0,
-      mass: 0
+      mentoring: 0
     };
     current.count += 1;
     const kind = normalizeMeetingTypeKey(s);
-    if (kind === "mass") current.mass += 1;
-    else if (kind === "mentoring") current.mentoring += 1;
+    if (kind === "mentoring") current.mentoring += 1;
     else if (kind === "group") current.group += 1;
     else current.oneOnOne += 1;
     discipleMap.set(s.discipleId, current);
@@ -2596,9 +2852,9 @@ function renderAnalytics() {
       avgDisplay = (periodMeetings.length / months).toFixed(1);
       avgSub = `Per month (${divisorDays}/${daysInRange}d)`;
     } else {
-      const weeks = Math.max(1, divisorDays / 7);
-      avgDisplay = (periodMeetings.length / weeks).toFixed(1);
-      avgSub = "Meetings per active week";
+      const activeMonths = Math.max(1, new Set(periodMeetings.map(s => (s.date || "").slice(0, 7)).filter(Boolean)).size);
+      avgDisplay = (periodMeetings.length / activeMonths).toFixed(1);
+      avgSub = `Across ${activeMonths} active mo`;
     }
     avgEl.textContent = avgDisplay;
     avgSubEl.textContent = avgSub;
@@ -2607,1397 +2863,1377 @@ function renderAnalytics() {
   const ratioEl = document.getElementById("ana-ratio-value");
   const ratioSubEl = document.getElementById("ana-ratio-sub");
   if (ratioEl && ratioSubEl) {
-    const disciplersCount = allDisciples.filter(d => isDisciplerInvolvement(d.involvement)).length;
-    const disciplesOnlyCount = allDisciples.filter(d => {
-      const inv = (d.involvement || "Disciple").toLowerCase();
-      return inv === "disciple" || inv === "kids disciple";
-    }).length;
+    const disciplerRoleCount = allDisciples.filter(d => isDisciplerInvolvement(d.involvement)).length;
+    const distinctLeadersInPeriod = new Set(
+      periodMeetings.map(s => resolveVerifiedDisciplerForSession(s)?.name).filter(Boolean)
+    ).size;
+    const ratioLeaderBase = disciplerRoleCount > 0 ? disciplerRoleCount : Math.max(1, distinctLeadersInPeriod);
+    const discipleToLeaderRatio = totalDisciples > 0 ? (totalDisciples / ratioLeaderBase).toFixed(1) : "0.0";
 
-    if (disciplersCount > 0) {
-      const perDiscipler = (disciplesOnlyCount / disciplersCount).toFixed(1);
-      ratioEl.textContent = `1 : ${perDiscipler}`;
-      ratioSubEl.textContent = `${disciplersCount} Disciplers : ${disciplesOnlyCount} Disciples`;
-    } else {
-      ratioEl.textContent = `0 : ${disciplesOnlyCount}`;
-      ratioSubEl.textContent = `0 Disciplers : ${disciplesOnlyCount} Disciples`;
-    }
+    ratioEl.textContent = `1 : ${discipleToLeaderRatio}`;
+    ratioSubEl.textContent = `${disciplerRoleCount} verified leaders · ${uniqueSessionsCount} unique sessions`;
   }
 
-  const topDiscList = document.getElementById("top-disciplers-list");
-  const honDiscWrap = document.getElementById("honorable-disciplers-wrap");
-  const honDiscList = document.getElementById("honorable-disciplers-list");
+  const anaKpis = [
+    { el: totalDiscEl, tint: "from-sky-50/75 via-white to-white border-sky-200/80" },
+    { el: document.getElementById("ana-period-count"), tint: "from-amber-50/80 via-white to-white border-amber-200/80" },
+    { el: document.getElementById("ana-active-rate"), tint: "from-emerald-50/75 via-white to-white border-emerald-200/80" },
+    { el: avgEl, tint: "from-indigo-50/70 via-white to-white border-indigo-200/80" },
+    { el: ratioEl, tint: "from-sky-50/60 via-white to-indigo-50/40 border-sky-200/80" }
+  ];
+  anaKpis.forEach(({ el, tint }) => {
+    const card = el?.closest(".bg-white");
+    if (card && card.dataset.anaKpiPolished !== "true") {
+      card.dataset.anaKpiPolished = "true";
+      card.classList.remove("bg-white", "border-slate-200", "border-slate-200/90");
+      card.classList.add("bg-gradient-to-br", "shadow-2xs", ...tint.split(" "));
+    }
+  });
 
-  topDiscList.innerHTML = topDisciplers.length
+  const topDiscListEl = document.getElementById("top-disciplers-list");
+  const honDiscWrapEl = document.getElementById("honorable-disciplers-wrap");
+  const honDiscListEl = document.getElementById("honorable-disciplers-list");
+
+  topDiscListEl.innerHTML = topDisciplers.length
     ? renderLeaderListHTML(topDisciplers, 0, "discipler")
-    : `<p class="px-5 py-6 text-xs text-slate-400">No verified discipler activity in this timeframe.</p>`;
+    : `<p class="text-xs text-slate-400 p-6 text-center">No verified discipler meetings logged in this timeframe.</p>`;
 
-  if (honDiscWrap && honDiscList) {
-    if (honorableDisciplers.length > 0) {
-      honDiscWrap.classList.remove("hidden");
-      honDiscList.innerHTML = renderLeaderListHTML(honorableDisciplers, 10, "discipler");
-    } else {
-      honDiscWrap.classList.add("hidden");
-      honDiscList.innerHTML = "";
-    }
+  if (honorableDisciplers.length > 0 && honDiscWrapEl && honDiscListEl) {
+    honDiscWrapEl.classList.remove("hidden");
+    honDiscListEl.innerHTML = renderLeaderListHTML(honorableDisciplers, 10, "discipler");
+  } else if (honDiscWrapEl) {
+    honDiscWrapEl.classList.add("hidden");
   }
 
-  const topMenteeList = document.getElementById("top-disciples-list");
-  const honMenteeWrap = document.getElementById("honorable-disciples-wrap");
-  const honMenteeList = document.getElementById("honorable-disciples-list");
+  const topDisListEl = document.getElementById("top-disciples-list");
+  const honDisWrapEl = document.getElementById("honorable-disciples-wrap");
+  const honDisListEl = document.getElementById("honorable-disciples-list");
 
-  topMenteeList.innerHTML = topDisciples.length
+  topDisListEl.innerHTML = topDisciples.length
     ? renderLeaderListHTML(topDisciples, 0, "disciple")
-    : `<p class="px-5 py-6 text-xs text-slate-400">No disciple activity in this timeframe.</p>`;
+    : `<p class="text-xs text-slate-400 p-6 text-center">No meetings logged in this timeframe.</p>`;
 
-  if (honMenteeWrap && honMenteeList) {
-    if (honorableDisciples.length > 0) {
-      honMenteeWrap.classList.remove("hidden");
-      honMenteeList.innerHTML = renderLeaderListHTML(honorableDisciples, 10, "disciple");
-    } else {
-      honMenteeWrap.classList.add("hidden");
-      honMenteeList.innerHTML = "";
-    }
+  if (honorableDisciples.length > 0 && honDisWrapEl && honDisListEl) {
+    honDisWrapEl.classList.remove("hidden");
+    honDisListEl.innerHTML = renderLeaderListHTML(honorableDisciples, 10, "disciple");
+  } else if (honDisWrapEl) {
+    honDisWrapEl.classList.add("hidden");
   }
 
-  renderAnalyticsCharts(snap);
+  renderCharts();
 }
 
-function buildTrendBuckets(snap) {
+// ============================================================
+// TREND CHART CONTROLS (TYPE FILTER [ALL / 1-ON-1 / GROUP / MENTORING] + BAR/LINE SHAPE)
+// ============================================================
+function ensureChartModeSwitcher() {
+  const trendCanvas = document.getElementById("meetings-trend-chart");
+  if (!trendCanvas) return null;
+  const chartCard = trendCanvas.closest(".bg-white") || trendCanvas.parentElement?.parentElement;
+  if (!chartCard) return null;
+
+  let switcher = chartCard.querySelector("#trend-chart-mode-bar");
+  if (!switcher) {
+    switcher = document.createElement("div");
+    switcher.id = "trend-chart-mode-bar";
+    switcher.className = "flex flex-wrap items-center justify-between gap-2 mb-3";
+    switcher.innerHTML = `
+      <div class="inline-flex flex-wrap p-1 rounded-xl bg-slate-100 border border-slate-200/80 gap-1">
+        <button type="button" data-type-filter="all" class="trend-type-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white text-slate-900 shadow-2xs cursor-pointer">All Types</button>
+        <button type="button" data-type-filter="one-on-one" class="trend-type-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-600 hover:text-slate-900 cursor-pointer">One-on-One</button>
+        <button type="button" data-type-filter="group" class="trend-type-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-600 hover:text-slate-900 cursor-pointer">Group</button>
+        <button type="button" data-type-filter="mentoring" class="trend-type-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-600 hover:text-slate-900 cursor-pointer">Mentoring</button>
+      </div>
+      <div class="inline-flex p-1 rounded-xl bg-slate-100 border border-slate-200/80 gap-1">
+        <button type="button" data-chart-shape="bar" class="trend-shape-btn px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white text-slate-900 shadow-2xs cursor-pointer">Bar</button>
+        <button type="button" data-chart-shape="line" class="trend-shape-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-600 hover:text-slate-900 cursor-pointer">Line Graph</button>
+      </div>
+    `;
+    const canvasWrap = trendCanvas.parentElement;
+    chartCard.insertBefore(switcher, canvasWrap);
+
+    switcher.querySelectorAll(".trend-type-filter-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        trendTypeFilter = btn.dataset.typeFilter;
+        syncChartControlButtons(switcher);
+        renderCharts();
+      });
+    });
+
+    switcher.querySelectorAll(".trend-shape-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        trendChartShape = btn.dataset.chartShape;
+        syncChartControlButtons(switcher);
+        renderCharts();
+      });
+    });
+  }
+
+  syncChartControlButtons(switcher);
+  return switcher;
+}
+
+function syncChartControlButtons(switcher) {
+  if (!switcher) return;
+  switcher.querySelectorAll(".trend-type-filter-btn").forEach(b => {
+    b.className = b.dataset.typeFilter === trendTypeFilter
+      ? "trend-type-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white text-slate-900 shadow-2xs cursor-pointer"
+      : "trend-type-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-600 hover:text-slate-900 cursor-pointer";
+  });
+  switcher.querySelectorAll(".trend-shape-btn").forEach(b => {
+    b.className = b.dataset.chartShape === trendChartShape
+      ? "trend-shape-btn px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white text-slate-900 shadow-2xs cursor-pointer"
+      : "trend-shape-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-600 hover:text-slate-900 cursor-pointer";
+  });
+}
+
+function ensureDonutModeSwitcher() {
+  const donutCanvas = document.getElementById("involvement-donut-chart");
+  if (!donutCanvas) return null;
+  const donutCard = donutCanvas.closest(".bg-white") || donutCanvas.parentElement?.parentElement;
+  if (!donutCard) return null;
+
+  let switcher = donutCard.querySelector("#donut-mode-bar");
+  if (!switcher) {
+    switcher = document.createElement("div");
+    switcher.id = "donut-mode-bar";
+    switcher.className = "flex items-center justify-center mb-2";
+    switcher.innerHTML = `
+      <div class="inline-flex p-1 rounded-xl bg-slate-100 border border-slate-200/80 gap-1">
+        <button type="button" data-donut-mode="format" class="donut-mode-btn px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white text-slate-900 shadow-2xs cursor-pointer">Format Share</button>
+        <button type="button" data-donut-mode="involvement" class="donut-mode-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-600 hover:text-slate-900 cursor-pointer">Involvement</button>
+      </div>
+    `;
+    const canvasWrap = donutCanvas.parentElement;
+    donutCard.insertBefore(switcher, canvasWrap);
+
+    switcher.querySelectorAll(".donut-mode-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        donutChartMode = btn.dataset.donutMode;
+        syncDonutButtons(switcher);
+        renderCharts();
+      });
+    });
+  }
+
+  syncDonutButtons(switcher);
+  return switcher;
+}
+
+function syncDonutButtons(switcher) {
+  if (!switcher) return;
+  switcher.querySelectorAll(".donut-mode-btn").forEach(b => {
+    b.className = b.dataset.donutMode === donutChartMode
+      ? "donut-mode-btn px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white text-slate-900 shadow-2xs cursor-pointer"
+      : "donut-mode-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-600 hover:text-slate-900 cursor-pointer";
+  });
+}
+
+function buildHistoricalBuckets(period) {
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const todayStr = toLocalIsoDate(today);
+  const currentMonthKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`;
+  const currentMonday = getMondayOfDate(today);
+  const currentWeekKey = toLocalIsoDate(currentMonday);
+  const currentTotalMonths = today.getFullYear() * 12 + today.getMonth();
+  const currentQIndex = today.getFullYear() * 4 + Math.floor(today.getMonth() / 3);
+  const currentYear = today.getFullYear();
 
-  if (analyticsPeriod === "all") {
-    const labels = [];
-    const counts = [];
-    const oneOnOneCounts = [];
-    const groupCounts = [];
-    const mentoringCounts = [];
-    const massCounts = [];
-    const highlightFlags = [];
+  const buckets = [];
 
-    for (let i = 11; i >= 0; i--) {
-      const d = new Date(today.getFullYear(), today.getMonth() - i, 1);
-      const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-      labels.push(d.toLocaleDateString("en-US", { month: "short", year: "2-digit" }));
-      const bucketMeetings = allSessions.filter(s => (s.date || "").startsWith(ym));
-      const f = summarizeMeetingFormats(bucketMeetings);
-      counts.push(filterMeetingsByType(bucketMeetings).length);
-      oneOnOneCounts.push(f.oneOnOne);
-      groupCounts.push(f.group);
-      mentoringCounts.push(f.mentoring);
-      massCounts.push(f.mass);
-      highlightFlags.push(i === 0);
+  if (period === "weekly") {
+    const selectedMonday = selectedWeekStart
+      ? (() => {
+          const [y, m, d] = selectedWeekStart.split("-").map(Number);
+          return new Date(y, m - 1, d);
+        })()
+      : currentMonday;
+
+    const totalWindow = 9;
+    const idealEnd = new Date(selectedMonday);
+    idealEnd.setDate(selectedMonday.getDate() + 4 * 7);
+    const endMonday = idealEnd > currentMonday ? new Date(currentMonday) : idealEnd;
+    const startMonday = new Date(endMonday);
+    startMonday.setDate(endMonday.getDate() - (totalWindow - 1) * 7);
+
+    for (let i = 0; i < totalWindow; i++) {
+      const start = new Date(startMonday);
+      start.setDate(startMonday.getDate() + i * 7);
+      const end = new Date(start);
+      end.setDate(start.getDate() + 6);
+      const startStr = toLocalIsoDate(start);
+      const endStr = toLocalIsoDate(end);
+      const matching = allSessions.filter(s => s.date && s.date >= startStr && s.date <= endStr);
+      const breakdown = summarizeMeetingFormats(matching);
+      const filteredCount = filterMeetingsByType(matching, trendTypeFilter).length;
+      const shortLabel = start.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+      buckets.push({
+        label: shortLabel,
+        count: matching.length,
+        filteredCount,
+        breakdown,
+        isSelected: startStr === toLocalIsoDate(selectedMonday),
+        isCurrent: startStr === currentWeekKey
+      });
     }
+
+    const selectedWeekLabel = selectedMonday.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
     return {
-      labels,
-      counts,
-      oneOnOneCounts,
-      groupCounts,
-      mentoringCounts,
-      massCounts,
-      highlightFlags,
-      title: "Discipleship History (Last 12 Months)",
-      subtitle: "Cumulative monthly meeting volume across all time"
+      title: `Weekly Discipleship Trend — Selected: Week of ${selectedWeekLabel}`,
+      subtitle: "Comparing adjacent recorded weeks (up to current week)",
+      buckets
     };
   }
 
-  if (analyticsPeriod === "weekly") {
-    const [y, m, d] = snap.startStr.split("-").map(Number);
-    const start = new Date(y, m - 1, d);
-    const labels = [];
-    const counts = [];
-    const oneOnOneCounts = [];
-    const groupCounts = [];
-    const mentoringCounts = [];
-    const massCounts = [];
-    const highlightFlags = [];
+  if (period === "all") {
+    const dated = allSessions.filter(s => Boolean(s.date));
+    const earliestYm = dated.map(s => s.date.slice(0, 7)).sort()[0] || currentMonthKey;
+    const [eY, eM] = earliestYm.split("-").map(Number);
+    const startTotalMonths = (eY || today.getFullYear()) * 12 + ((eM || (today.getMonth() + 1)) - 1);
 
-    for (let i = 0; i < 7; i++) {
-      const day = new Date(start);
-      day.setDate(start.getDate() + i);
-      const iso = toLocalIsoDate(day);
-      labels.push(day.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }));
-      const bucketMeetings = allSessions.filter(s => s.date === iso);
-      const f = summarizeMeetingFormats(bucketMeetings);
-      counts.push(filterMeetingsByType(bucketMeetings).length);
-      oneOnOneCounts.push(f.oneOnOne);
-      groupCounts.push(f.group);
-      mentoringCounts.push(f.mentoring);
-      massCounts.push(f.mass);
-      highlightFlags.push(iso === todayStr);
+    for (let mTotal = startTotalMonths; mTotal <= currentTotalMonths; mTotal++) {
+      const year = Math.floor(mTotal / 12);
+      const monthIdx = ((mTotal % 12) + 12) % 12;
+      const ym = `${year}-${String(monthIdx + 1).padStart(2, "0")}`;
+      const matching = dated.filter(s => s.date.startsWith(ym));
+      const breakdown = summarizeMeetingFormats(matching);
+      const filteredCount = filterMeetingsByType(matching, trendTypeFilter).length;
+      const monthName = new Date(year, monthIdx, 1).toLocaleDateString("en-US", { month: "short", year: "2-digit" });
+      buckets.push({
+        label: monthName,
+        count: matching.length,
+        filteredCount,
+        breakdown,
+        isSelected: false,
+        isCurrent: ym === currentMonthKey
+      });
     }
+
     return {
-      labels,
-      counts,
-      oneOnOneCounts,
-      groupCounts,
-      mentoringCounts,
-      massCounts,
-      highlightFlags,
-      title: `Daily Discipleship Breakdown (${snap.label})`,
-      subtitle: "Monday through Sunday activity for the selected week"
+      title: "Full Monthly Discipleship History (All Recorded Months)",
+      subtitle: `Spanning from ${earliestYm} through ${currentMonthKey}`,
+      buckets
     };
   }
 
-  if (analyticsPeriod === "monthly") {
-    const [y, m] = (selectedMonthValue || todayStr.slice(0, 7)).split("-").map(Number);
-    const labels = [];
-    const counts = [];
-    const oneOnOneCounts = [];
-    const groupCounts = [];
-    const mentoringCounts = [];
-    const massCounts = [];
-    const highlightFlags = [];
+  if (period === "monthly") {
+    const [selYStr, selMStr] = (selectedMonthValue || currentMonthKey).split("-");
+    const selYear = Number(selYStr) || today.getFullYear();
+    const selMonthIdx = (Number(selMStr) || (today.getMonth() + 1)) - 1;
+    const selTotalMonths = Math.min(selYear * 12 + selMonthIdx, currentTotalMonths);
+    const selMonthKey = `${Math.floor(selTotalMonths / 12)}-${String((((selTotalMonths % 12) + 12) % 12) + 1).padStart(2, "0")}`;
 
-    for (let offset = -3; offset <= 3; offset++) {
-      const d = new Date(y, m - 1 + offset, 1);
-      const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-      labels.push(d.toLocaleDateString("en-US", { month: "short", year: "numeric" }));
-      const bucketMeetings = allSessions.filter(s => (s.date || "").startsWith(ym));
-      const f = summarizeMeetingFormats(bucketMeetings);
-      counts.push(filterMeetingsByType(bucketMeetings).length);
-      oneOnOneCounts.push(f.oneOnOne);
-      groupCounts.push(f.group);
-      mentoringCounts.push(f.mentoring);
-      massCounts.push(f.mass);
-      highlightFlags.push(offset === 0);
+    // Center around selected month (4 behind, up to 4 forward), capped at currentTotalMonths so no future empty months appear
+    const windowSize = 9;
+    const endTotalMonths = Math.min(currentTotalMonths, selTotalMonths + 4);
+    const startTotalMonths = endTotalMonths - (windowSize - 1);
+
+    for (let mTotal = startTotalMonths; mTotal <= endTotalMonths; mTotal++) {
+      const year = Math.floor(mTotal / 12);
+      const monthIdx = ((mTotal % 12) + 12) % 12;
+      const ym = `${year}-${String(monthIdx + 1).padStart(2, "0")}`;
+      const matching = allSessions.filter(s => (s.date || "").startsWith(ym));
+      const breakdown = summarizeMeetingFormats(matching);
+      const filteredCount = filterMeetingsByType(matching, trendTypeFilter).length;
+      const monthName = new Date(year, monthIdx, 1).toLocaleDateString("en-US", { month: "short", year: "2-digit" });
+      buckets.push({
+        label: monthName,
+        count: matching.length,
+        filteredCount,
+        breakdown,
+        isSelected: ym === selMonthKey,
+        isCurrent: ym === currentMonthKey
+      });
     }
+
+    const selectedMonthLabel = new Date(selYear, selMonthIdx, 1).toLocaleDateString("en-US", { month: "long", year: "numeric" });
     return {
-      labels,
-      counts,
-      oneOnOneCounts,
-      groupCounts,
-      mentoringCounts,
-      massCounts,
-      highlightFlags,
-      title: `Discipleship History (${snap.label} Centered)`,
-      subtitle: "3 prior months, selected month in gold, and 3 following months"
+      title: `Monthly Discipleship Trend — Selected: ${selectedMonthLabel}`,
+      subtitle: `Comparing adjacent months around ${selectedMonthLabel} (up to current month)`,
+      buckets
     };
   }
 
-  if (analyticsPeriod === "quarterly") {
+  if (period === "quarterly") {
     const [yPart, qPart] = (selectedQuarterKey || `${today.getFullYear()}-Q${Math.floor(today.getMonth() / 3) + 1}`).split("-Q");
-    const y = Number(yPart) || today.getFullYear();
-    const qIdx = (Number(qPart) || 1) - 1;
-    const startMonth = qIdx * 3;
-    const labels = [];
-    const counts = [];
-    const oneOnOneCounts = [];
-    const groupCounts = [];
-    const mentoringCounts = [];
-    const massCounts = [];
-    const highlightFlags = [];
+    const selYear = Number(yPart) || today.getFullYear();
+    const selQ = Math.max(0, Math.min(3, (Number(qPart) || 1) - 1));
+    const selTotalQ = Math.min(selYear * 4 + selQ, currentQIndex);
+    const selKey = `${Math.floor(selTotalQ / 4)}-Q${(((selTotalQ % 4) + 4) % 4) + 1}`;
+    const curKey = `${today.getFullYear()}-Q${Math.floor(today.getMonth() / 3) + 1}`;
 
-    for (let mOffset = 0; mOffset < 3; mOffset++) {
-      const d = new Date(y, startMonth + mOffset, 1);
-      const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-      labels.push(d.toLocaleDateString("en-US", { month: "long", year: "numeric" }));
-      const bucketMeetings = allSessions.filter(s => (s.date || "").startsWith(ym));
-      const f = summarizeMeetingFormats(bucketMeetings);
-      counts.push(filterMeetingsByType(bucketMeetings).length);
-      oneOnOneCounts.push(f.oneOnOne);
-      groupCounts.push(f.group);
-      mentoringCounts.push(f.mentoring);
-      massCounts.push(f.mass);
-      highlightFlags.push(ym === todayStr.slice(0, 7));
+    const windowSize = 6;
+    const endTotalQ = Math.min(currentQIndex, selTotalQ + 2);
+    const startTotalQ = endTotalQ - (windowSize - 1);
+
+    for (let totalQ = startTotalQ; totalQ <= endTotalQ; totalQ++) {
+      const year = Math.floor(totalQ / 4);
+      const qIdx = ((totalQ % 4) + 4) % 4;
+      const startMonth = qIdx * 3;
+      const startStr = toLocalIsoDate(new Date(year, startMonth, 1));
+      const endStr = toLocalIsoDate(new Date(year, startMonth + 3, 0));
+      const matching = allSessions.filter(s => s.date && s.date >= startStr && s.date <= endStr);
+      const breakdown = summarizeMeetingFormats(matching);
+      const filteredCount = filterMeetingsByType(matching, trendTypeFilter).length;
+      const key = `${year}-Q${qIdx + 1}`;
+      buckets.push({
+        label: `Q${qIdx + 1} ${year}`,
+        count: matching.length,
+        filteredCount,
+        breakdown,
+        isSelected: key === selKey,
+        isCurrent: key === curKey
+      });
     }
+
     return {
-      labels,
-      counts,
-      oneOnOneCounts,
-      groupCounts,
-      mentoringCounts,
-      massCounts,
-      highlightFlags,
-      title: `${snap.label} — Monthly Progression`,
-      subtitle: "Breakdown across the 3 months in the selected quarter"
+      title: `Quarterly Discipleship Trend — Selected: ${formatQuarterFullLabel(selQ + 1, selYear)}`,
+      subtitle: "Comparing adjacent quarters (up to current quarter)",
+      buckets
     };
   }
 
-  const y = Number(selectedYearValue) || today.getFullYear();
-  const labels = [];
-  const counts = [];
-  const oneOnOneCounts = [];
-  const groupCounts = [];
-  const mentoringCounts = [];
-  const massCounts = [];
-  const highlightFlags = [];
+  const selYear = Math.min(Number(selectedYearValue) || currentYear, currentYear);
+  const windowSize = 5;
+  const endYear = Math.min(currentYear, selYear + 2);
+  const startYear = endYear - (windowSize - 1);
 
-  for (let m = 0; m < 12; m++) {
-    const d = new Date(y, m, 1);
-    const ym = `${y}-${String(m + 1).padStart(2, "0")}`;
-    labels.push(d.toLocaleDateString("en-US", { month: "short" }));
-    const bucketMeetings = allSessions.filter(s => (s.date || "").startsWith(ym));
-    const f = summarizeMeetingFormats(bucketMeetings);
-    counts.push(filterMeetingsByType(bucketMeetings).length);
-    oneOnOneCounts.push(f.oneOnOne);
-    groupCounts.push(f.group);
-    mentoringCounts.push(f.mentoring);
-    massCounts.push(f.mass);
-    highlightFlags.push(ym === todayStr.slice(0, 7));
+  for (let year = startYear; year <= endYear; year++) {
+    const matching = allSessions.filter(s => (s.date || "").startsWith(`${year}-`));
+    const breakdown = summarizeMeetingFormats(matching);
+    const filteredCount = filterMeetingsByType(matching, trendTypeFilter).length;
+    buckets.push({
+      label: String(year),
+      count: matching.length,
+      filteredCount,
+      breakdown,
+      isSelected: year === selYear,
+      isCurrent: year === currentYear
+    });
   }
+
   return {
-    labels,
-    counts,
-    oneOnOneCounts,
-    groupCounts,
-    mentoringCounts,
-    massCounts,
-    highlightFlags,
-    title: `Year ${y} — Monthly Discipleship Overview`,
-    subtitle: "January through December activity for the selected year"
+    title: `Yearly Discipleship Trend — Selected: Year ${selYear}`,
+    subtitle: "Comparing adjacent years (up to current year)",
+    buckets
   };
 }
 
-function ensureChartFilterControls() {
-  const trendCanvas = document.getElementById("meetings-trend-chart");
-  if (trendCanvas) {
-    const card = trendCanvas.closest(".bg-white") || trendCanvas.parentElement?.parentElement;
-    if (card && !card.querySelector("#trend-chart-controls")) {
-      const bar = document.createElement("div");
-      bar.id = "trend-chart-controls";
-      bar.className = "flex flex-wrap items-center justify-between gap-2 mb-3";
-      bar.innerHTML = `
-        <div class="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-slate-100">
-          <button type="button" data-trend-filter="all" class="trend-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white text-slate-900 shadow-2xs cursor-pointer">All</button>
-          <button type="button" data-trend-filter="one-on-one" class="trend-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-600 hover:text-slate-900 cursor-pointer">1-on-1</button>
-          <button type="button" data-trend-filter="group" class="trend-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-600 hover:text-slate-900 cursor-pointer">Group</button>
-          <button type="button" data-trend-filter="mentoring" class="trend-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-600 hover:text-slate-900 cursor-pointer">Mentoring</button>
-          <button type="button" data-trend-filter="mass" class="trend-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-600 hover:text-slate-900 cursor-pointer">Mass</button>
-        </div>
-        <div class="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100">
-          <button type="button" data-trend-shape="bar" class="trend-shape-btn px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white text-slate-900 shadow-2xs cursor-pointer">Bar</button>
-          <button type="button" data-trend-shape="line" class="trend-shape-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-600 hover:text-slate-900 cursor-pointer">Line</button>
-        </div>
-      `;
-      const chartWrap = trendCanvas.parentElement;
-      card.insertBefore(bar, chartWrap);
-
-      bar.querySelectorAll(".trend-filter-btn").forEach(btn => {
-        btn.addEventListener("click", () => {
-          trendTypeFilter = btn.dataset.trendFilter;
-          renderAnalyticsCharts(getAnalyticsSnapshot());
-        });
-      });
-
-      bar.querySelectorAll(".trend-shape-btn").forEach(btn => {
-        btn.addEventListener("click", () => {
-          trendChartShape = btn.dataset.trendShape;
-          renderAnalyticsCharts(getAnalyticsSnapshot());
-        });
-      });
-    }
-
-    document.querySelectorAll(".trend-filter-btn").forEach(btn => {
-      const active = btn.dataset.trendFilter === trendTypeFilter;
-      btn.className = active
-        ? "trend-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white text-slate-900 shadow-2xs cursor-pointer"
-        : "trend-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-600 hover:text-slate-900 cursor-pointer";
-    });
-
-    document.querySelectorAll(".trend-shape-btn").forEach(btn => {
-      const active = btn.dataset.trendShape === trendChartShape;
-      btn.className = active
-        ? "trend-shape-btn px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white text-slate-900 shadow-2xs cursor-pointer"
-        : "trend-shape-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-600 hover:text-slate-900 cursor-pointer";
-    });
-  }
-
-  const donutCanvas = document.getElementById("involvement-donut-chart");
-  if (donutCanvas) {
-    const card = donutCanvas.closest(".bg-white") || donutCanvas.parentElement?.parentElement;
-    if (card && !card.querySelector("#donut-mode-controls")) {
-      const bar = document.createElement("div");
-      bar.id = "donut-mode-controls";
-      bar.className = "flex items-center justify-between gap-2 mb-3";
-      bar.innerHTML = `
-        <span id="donut-card-caption" class="text-[11px] font-medium text-slate-500">Period Format Split</span>
-        <div class="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100">
-          <button type="button" data-donut-mode="format" class="donut-mode-btn px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white text-slate-900 shadow-2xs cursor-pointer">Format Mix</button>
-          <button type="button" data-donut-mode="involvement" class="donut-mode-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-600 hover:text-slate-900 cursor-pointer">Master Roles</button>
-        </div>
-      `;
-      const chartWrap = donutCanvas.parentElement;
-      card.insertBefore(bar, chartWrap);
-
-      bar.querySelectorAll(".donut-mode-btn").forEach(btn => {
-        btn.addEventListener("click", () => {
-          donutChartMode = btn.dataset.donutMode;
-          renderAnalyticsCharts(getAnalyticsSnapshot());
-        });
-      });
-    }
-
-    document.querySelectorAll(".donut-mode-btn").forEach(btn => {
-      const active = btn.dataset.donutMode === donutChartMode;
-      btn.className = active
-        ? "donut-mode-btn px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white text-slate-900 shadow-2xs cursor-pointer"
-        : "donut-mode-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-600 hover:text-slate-900 cursor-pointer";
-    });
-
-    const captionEl = document.getElementById("donut-card-caption");
-    if (captionEl) {
-      captionEl.textContent = donutChartMode === "format" ? "1-on-1 vs Group vs Mentoring vs Mass" : "Masterlist Roles Breakdown";
-    }
-  }
-}
-
-function renderAnalyticsCharts(snap) {
-  if (typeof Chart === "undefined") return;
-  ensureChartFilterControls();
-
-  const {
-    labels,
-    counts,
-    oneOnOneCounts,
-    groupCounts,
-    mentoringCounts,
-    massCounts,
-    highlightFlags,
-    title,
-    subtitle
-  } = buildTrendBuckets(snap);
-
-  const titleEl = document.getElementById("trend-chart-title");
-  const subtitleEl = document.getElementById("trend-chart-subtitle");
-  if (titleEl) titleEl.textContent = title;
-  if (subtitleEl) subtitleEl.textContent = subtitle;
-
-  const trendCtx = document.getElementById("meetings-trend-chart");
-  if (trendCtx) {
-    if (trendChart) trendChart.destroy();
-
-    let datasets = [];
-    if (trendTypeFilter === "all") {
-      if (trendChartShape === "line") {
-        datasets = [
-          {
-            label: "Total Meetings",
-            data: counts,
-            borderColor: "#0f172a",
-            backgroundColor: "rgba(15, 23, 42, 0.12)",
-            borderWidth: 2.5,
-            tension: 0.3,
-            fill: true,
-            pointRadius: 4,
-            pointBackgroundColor: highlightFlags.map(h => (h ? "#f59e0b" : "#0f172a"))
-          }
-        ];
-      } else {
-        datasets = [
-          {
-            label: "1-on-1",
-            data: oneOnOneCounts,
-            backgroundColor: "#0ea5e9",
-            borderRadius: 4,
-            maxBarThickness: 34
-          },
-          {
-            label: "Group",
-            data: groupCounts,
-            backgroundColor: "#f59e0b",
-            borderRadius: 4,
-            maxBarThickness: 34
-          },
-          {
-            label: "Mentoring",
-            data: mentoringCounts,
-            backgroundColor: "#6366f1",
-            borderRadius: 4,
-            maxBarThickness: 34
-          },
-          {
-            label: "Mass",
-            data: massCounts,
-            backgroundColor: "#9333ea",
-            borderRadius: 4,
-            maxBarThickness: 34
-          }
-        ];
-      }
-    } else {
-      const seriesStyle = trendTypeFilter === "mass"
-        ? { label: "Mass Discipleship", color: "#9333ea", soft: "rgba(147, 51, 234, 0.14)" }
-        : (trendTypeFilter === "mentoring"
-          ? { label: "Mentoring", color: "#6366f1", soft: "rgba(99, 102, 241, 0.14)" }
-          : (trendTypeFilter === "group"
-            ? { label: "Group Discipleship", color: "#f59e0b", soft: "rgba(245, 158, 11, 0.16)" }
-            : { label: "One-on-One", color: "#0ea5e9", soft: "rgba(14, 165, 233, 0.14)" }));
-
-      datasets = [
-        {
-          label: seriesStyle.label,
-          data: counts,
-          backgroundColor: trendChartShape === "line" ? seriesStyle.soft : seriesStyle.color,
-          borderColor: seriesStyle.color,
-          borderWidth: trendChartShape === "line" ? 2.5 : 0,
-          borderRadius: 8,
-          maxBarThickness: 36,
-          tension: 0.3,
-          fill: trendChartShape === "line",
-          pointRadius: 4
-        }
-      ];
-    }
-
-    const isStacked = trendTypeFilter === "all" && trendChartShape === "bar";
-
-    trendChart = new Chart(trendCtx, {
-      type: trendChartShape,
-      data: { labels, datasets },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        interaction: { mode: "index", intersect: false },
-        plugins: {
-          legend: {
-            display: isStacked,
-            position: "bottom",
-            labels: { boxWidth: 10, padding: 12, font: { size: 11, weight: "600" } }
-          }
-        },
-        scales: {
-          x: { stacked: isStacked, grid: { display: false }, ticks: { font: { size: 11 } } },
-          y: { stacked: isStacked, beginAtZero: true, ticks: { stepSize: 1, font: { size: 11 } }, grid: { color: "#f1f5f9" } }
-        }
-      }
-    });
-  }
-
-  const donutCtx = document.getElementById("involvement-donut-chart");
-  if (donutCtx) {
-    if (donutChart) donutChart.destroy();
-
-    if (donutChartMode === "format") {
-      const f = snap.formatCounts || { oneOnOne: 0, group: 0, mentoring: 0, mass: 0 };
-      const hasAny = f.oneOnOne + f.group + f.mentoring + (f.mass || 0) > 0;
-      donutChart = new Chart(donutCtx, {
-        type: "doughnut",
-        data: {
-          labels: hasAny
-            ? ["One-on-One", "Group Discipleship", "Mentoring", "Mass Discipleship"]
-            : ["No Meetings Yet"],
-          datasets: [{
-            data: hasAny ? [f.oneOnOne, f.group, f.mentoring, f.mass || 0] : [1],
-            backgroundColor: hasAny ? ["#0ea5e9", "#f59e0b", "#6366f1", "#9333ea"] : ["#e2e8f0"],
-            borderWidth: 2,
-            borderColor: "#ffffff"
-          }]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          cutout: "66%",
-          plugins: {
-            legend: { position: "bottom", labels: { boxWidth: 10, padding: 12, font: { size: 11, weight: "600" } } }
-          }
-        }
-      });
-    } else {
-      const invCounts = {
-        "Disciple Making Disciple": 0,
-        "Discipler": 0,
-        "Disciple": 0,
-        "Kids Disciple": 0
-      };
-      allDisciples.forEach(d => {
-        const key = d.involvement || "Disciple";
-        invCounts[key] = (invCounts[key] || 0) + 1;
-      });
-
-      donutChart = new Chart(donutCtx, {
-        type: "doughnut",
-        data: {
-          labels: Object.keys(invCounts),
-          datasets: [{
-            data: Object.values(invCounts),
-            backgroundColor: ["#0f172a", "#0284c7", "#10b981", "#f59e0b"],
-            borderWidth: 2,
-            borderColor: "#ffffff"
-          }]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          cutout: "66%",
-          plugins: {
-            legend: { position: "bottom", labels: { boxWidth: 10, padding: 12, font: { size: 11, weight: "600" } } }
-          }
-        }
-      });
-    }
-  }
-}
-
 // ============================================================
-// ANALYTICS ROW CLICK -> PERSON OVERVIEW MODAL
+// OVERVIEW MODAL FOR CLICKED TOP 10 / HONORABLE MENTION PERSON
 // ============================================================
 const personOverviewModal = document.getElementById("person-overview-modal");
+const closePersonOverviewBtn = document.getElementById("close-person-overview-btn");
 
-function getDiscipleRoleHistory(member, fallbackName) {
-  const targetVariants = getMemberAliasVariants(member, fallbackName);
-  return allSessions
-    .filter(s => {
-      if (!s.date) return false;
-      if (member && (
-        s.discipleId === member.id ||
-        (Array.isArray(s.mentees) && s.mentees.includes(member.id)) ||
-        (Array.isArray(s.attendeeIds) && s.attendeeIds.includes(member.id))
-      )) {
-        return true;
-      }
-      if (!member && targetVariants.size > 0) {
-        const m = allDisciples.find(d => d.id === s.discipleId);
-        const mVariants = getMemberAliasVariants(m);
-        return Array.from(targetVariants).some(v => mVariants.has(v));
-      }
-      return false;
-    })
-    .sort((a, b) => (b.date || "").localeCompare(a.date || ""));
-}
+function openPersonOverview({ kind, memberId, lookupName }) {
+  if (!personOverviewModal) return;
 
-function getDisciplerRoleHistory(member, fallbackName) {
-  const targetVariants = getMemberAliasVariants(member, fallbackName);
-  if (targetVariants.size === 0) return [];
-
-  return allSessions
-    .filter(s => {
-      if (!s.date) return false;
-      if (member && s.discipleId === member.id) return false;
-      const m = allDisciples.find(d => d.id === s.discipleId);
-      const leaderRaw = (s.mentor || s.disciplerName || m?.discipler || "").trim();
-      return doesLeaderMatchMember(leaderRaw, member, fallbackName);
-    })
-    .sort((a, b) => (b.date || "").localeCompare(a.date || ""));
-}
-
-function renderOverviewMeetingCards(meetings, perspective) {
-  if (!meetings || meetings.length === 0) {
-    return `<p class="text-xs text-slate-400 bg-slate-50 border border-slate-200/80 rounded-xl px-4 py-3 text-center">No meetings recorded in this role.</p>`;
-  }
-
-  return meetings.map(s => {
-    const activity = escapeHtml(getSessionActivityLabel(s));
-    const dateStr = formatReadableDate(s.date);
-    const discipleMember = allDisciples.find(d => d.id === s.discipleId);
-    const discipleDisplay = escapeHtml(formatDisplayName(discipleMember).primary);
-    const leaderDisplay = escapeHtml(resolveLeaderForSession(s, discipleMember));
-    const photos = getPhotosForSession(s);
-
-    const counterpartHtml = perspective === "discipler"
-      ? `<p class="text-[11px] text-slate-500 mt-1">Disciple / Mentee: <strong class="text-slate-700">${discipleDisplay}</strong></p>`
-      : `<p class="text-[11px] text-slate-500 mt-1">Discipler / Mentor: <strong class="text-slate-700">${leaderDisplay}</strong></p>`;
-
-    return `
-      <div class="p-3 rounded-xl border border-slate-200 bg-white flex items-center justify-between gap-3">
-        <div class="min-w-0">
-          <div class="flex flex-wrap items-center gap-1.5">
-            ${getMeetingTypeBadge(s.meetingType)}
-            <span class="text-xs font-bold text-slate-900 truncate">${activity}</span>
-            ${photos.length > 0 ? `<span class="text-[10px] font-semibold bg-sky-50 text-sky-700 border border-sky-200 px-1.5 py-0.5 rounded">${photos.length} photo${photos.length > 1 ? "s" : ""}</span>` : ""}
-          </div>
-          ${counterpartHtml}
-        </div>
-        <span class="text-xs font-semibold text-slate-500 shrink-0">${dateStr}</span>
-      </div>
-    `;
-  }).join("");
-}
-
-function openPersonOverviewModal({ kind, memberId, name }) {
   const { startStr, endStr, label } = getSelectedRangeAndMeetings();
-  const member = findMemberByLookup(memberId, name);
-  const displayName = member ? formatDisplayName(member).primary : (name || "Unknown");
-  const fullName = member ? getFullLegalName(member) : (name || "Unknown");
+  const matchedMember = findMemberByLookup(memberId, lookupName);
 
-  document.getElementById("overview-person-name").textContent = displayName;
-  const badgeEl = document.getElementById("overview-person-badge");
-  badgeEl.textContent = member?.involvement || (kind === "discipler" ? "Discipler" : "Disciple");
-  badgeEl.className = "px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-300";
+  const displayName = matchedMember
+    ? formatDisplayName(matchedMember).primary
+    : (lookupName || "Member");
 
-  const asDiscipleAll = getDiscipleRoleHistory(member, name);
-  const asDisciplerAll = getDisciplerRoleHistory(member, name);
+  const asDiscipleSessions = matchedMember
+    ? getDiscipleMeetings(matchedMember.id).sort((a, b) => (b.date || "").localeCompare(a.date || ""))
+    : [];
 
-  const combinedMap = new Map();
-  [...asDiscipleAll, ...asDisciplerAll].forEach(s => {
-    combinedMap.set(s.id || `${s.date}_${s.discipleId}_${s.activity}`, s);
-  });
-  const combinedAll = Array.from(combinedMap.values());
-  const periodMeetings = combinedAll.filter(s => s.date >= startStr && s.date <= endStr);
+  const asDisciplerSessions = allSessions
+    .filter(s => doesLeaderMatchMember(resolveLeaderForSession(s), matchedMember, lookupName || displayName))
+    .sort((a, b) => (b.date || "").localeCompare(a.date || ""));
 
-  document.getElementById("overview-person-meta").textContent = member
-    ? `Full Name: ${fullName} · Timeframe: ${label}`
-    : `Timeframe: ${label}`;
+  const uniqueAllMap = new Map();
+  [...asDiscipleSessions, ...asDisciplerSessions].forEach(s => uniqueAllMap.set(s.id, s));
+  const uniqueAllSessions = Array.from(uniqueAllMap.values());
 
-  document.getElementById("overview-period-meetings").textContent = periodMeetings.length;
-  document.getElementById("overview-alltime-meetings").textContent = combinedAll.length;
+  const inPeriodSessions = uniqueAllSessions.filter(s =>
+    (!startStr && !endStr) || ((s.date || "") >= startStr && (s.date || "") <= endStr)
+  );
 
-  const statusTextEl = document.getElementById("overview-status-text");
-  if (member) {
-    const act = getComputedActivity(member);
-    statusTextEl.textContent = act.effectiveStatus;
-    statusTextEl.className = `text-sm font-extrabold mt-1.5 ${
-      act.effectiveStatus === "Active"
-        ? "text-emerald-700"
-        : act.effectiveStatus === "Inactive"
-          ? "text-amber-700"
-          : act.effectiveStatus === "For Evaluation"
-            ? "text-rose-700"
-            : "text-slate-600"
-    }`;
-  } else {
-    statusTextEl.textContent = "Leader";
-    statusTextEl.className = "text-sm font-extrabold text-slate-700 mt-1.5";
-  }
+  const assignedDisciplerName = (matchedMember?.discipler || "").trim();
+  const assignedDisciplerMember = assignedDisciplerName ? findMemberByLookup(null, assignedDisciplerName) : null;
+  const formattedDiscipler = assignedDisciplerMember
+    ? formatDisplayName(assignedDisciplerMember).primary
+    : (assignedDisciplerName ? canonicalizeLeaderName(assignedDisciplerName) : "Unassigned");
 
-  document.getElementById("overview-rel-name").textContent = displayName;
-  const assignedDiscipler = member?.discipler ? canonicalizeLeaderName(member.discipler) : "Unassigned";
-  document.getElementById("overview-rel-discipler").textContent = assignedDiscipler;
-
-  const activityToDisciplerEl = document.getElementById("overview-rel-activity-to-discipler");
-  if (member && assignedDiscipler !== "Unassigned") {
-    const act = getComputedActivity(member);
-    const lastMeet = getEffectiveLastMeeting(member);
-    const lastMeetText = lastMeet ? ` (Last meet: ${formatReadableDate(lastMeet)})` : " (No meetings yet)";
-    activityToDisciplerEl.textContent = `${act.effectiveStatus}${lastMeetText}`;
-  } else if (member) {
-    activityToDisciplerEl.textContent = "No assigned discipler";
-  } else {
-    activityToDisciplerEl.textContent = "—";
-  }
-
-  const handledDisciples = allDisciples.filter(d => {
-    if (member && d.id === member.id) return false;
-    return doesLeaderMatchMember(d.discipler, member, name);
+  const sessionsWithDiscipler = asDiscipleSessions.filter(s => {
+    if (!assignedDisciplerName || assignedDisciplerName.toLowerCase() === "unassigned") return true;
+    return doesLeaderMatchMember(resolveLeaderForSession(s), assignedDisciplerMember, assignedDisciplerName);
   });
 
+  const latestWithDiscipler = sessionsWithDiscipler[0] || asDiscipleSessions[0] || null;
+  const activityToDisciplerText = latestWithDiscipler
+    ? `${getSessionActivityLabel(latestWithDiscipler)} on ${formatReadableDate(latestWithDiscipler.date)} (${sessionsWithDiscipler.length} total)`
+    : "No recorded activity yet";
+
+  const disciplesSet = new Set();
+  allDisciples.forEach(d => {
+    if (doesLeaderMatchMember(d.discipler, matchedMember, lookupName || displayName)) {
+      disciplesSet.add(formatDisplayName(d).primary);
+    }
+  });
+  asDisciplerSessions.forEach(s => {
+    if (!s.discipleId) return;
+    const dMember = allDisciples.find(d => d.id === s.discipleId);
+    if (dMember && dMember.id !== matchedMember?.id) {
+      disciplesSet.add(formatDisplayName(dMember).primary);
+    }
+  });
+  const disciplesListText = disciplesSet.size > 0
+    ? Array.from(disciplesSet).sort((a, b) => a.localeCompare(b)).join(", ")
+    : "None assigned";
+
+  const roleText = matchedMember?.involvement || (kind === "discipler" ? "Discipler / Mentor" : "Disciple");
+  const nameEl = document.getElementById("overview-person-name");
+  if (nameEl) {
+    nameEl.innerHTML = `${escapeHtml(displayName)} ${isDisciplerInvolvement(roleText) ? renderVerifiedBadge(roleText, "md", false) : ""}`;
+  }
+  document.getElementById("overview-person-badge").textContent = roleText;
+  document.getElementById("overview-person-meta").textContent = `Timeframe: ${label}`;
+
+  document.getElementById("overview-period-meetings").textContent = inPeriodSessions.length;
+  document.getElementById("overview-alltime-meetings").textContent = uniqueAllSessions.length;
+
+  const statusInfo = matchedMember
+    ? getComputedActivity(matchedMember)
+    : { effectiveStatus: uniqueAllSessions.length > 0 ? "Active" : "No Data" };
+  document.getElementById("overview-status-text").textContent = statusInfo.effectiveStatus;
+
+  const relNameEl = document.getElementById("overview-rel-name");
+  const relDisciplerEl = document.getElementById("overview-rel-discipler");
+  const relActivityEl = document.getElementById("overview-rel-activity-to-discipler");
   const relDisciplesEl = document.getElementById("overview-rel-disciples");
-  if (handledDisciples.length > 0) {
-    relDisciplesEl.textContent = handledDisciples
-      .map(d => formatDisplayName(d).primary)
-      .sort((a, b) => a.localeCompare(b))
-      .join(", ");
-  } else {
-    relDisciplesEl.textContent = "None assigned yet";
+
+  if (relNameEl) relNameEl.textContent = displayName;
+  if (relDisciplerEl) relDisciplerEl.textContent = formattedDiscipler;
+  if (relActivityEl) relActivityEl.textContent = activityToDisciplerText;
+  if (relDisciplesEl) relDisciplesEl.textContent = disciplesListText;
+
+  const asDiscipleEl = document.getElementById("overview-history-as-disciple");
+  if (asDiscipleEl) {
+    asDiscipleEl.innerHTML = asDiscipleSessions.length
+      ? asDiscipleSessions.map(s => {
+          const inRange = (!startStr && !endStr) || ((s.date || "") >= startStr && (s.date || "") <= endStr);
+          const leaderRaw = resolveLeaderForSession(s);
+          const leaderMember = findMemberByLookup(null, leaderRaw);
+          const leaderDisplay = leaderMember ? formatDisplayName(leaderMember).primary : leaderRaw;
+          return `
+            <div class="p-3 rounded-xl border ${inRange ? "border-amber-200 bg-amber-50/40" : "border-slate-200 bg-white"} flex items-center justify-between gap-3">
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="text-xs font-bold text-slate-900">${escapeHtml(getSessionActivityLabel(s))}</span>
+                  ${getMeetingTypeBadge(s.meetingType)}
+                  ${inRange ? `<span class="text-[10px] font-bold text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded">In Period</span>` : ""}
+                </div>
+                <p class="text-[11px] text-slate-500 mt-0.5">Led by: <strong class="text-slate-700">${escapeHtml(leaderDisplay)}</strong></p>
+              </div>
+              <span class="text-xs font-semibold text-slate-700 shrink-0">${formatReadableDate(s.date)}</span>
+            </div>
+          `;
+        }).join("")
+      : `<p class="text-xs text-slate-400 text-center py-3 bg-slate-50 rounded-xl border border-dashed border-slate-200">No meeting records as a disciple.</p>`;
   }
 
-  document.getElementById("overview-history-as-disciple").innerHTML = renderOverviewMeetingCards(asDiscipleAll, "disciple");
-  document.getElementById("overview-history-as-discipler").innerHTML = renderOverviewMeetingCards(asDisciplerAll, "discipler");
+  const asDisciplerEl = document.getElementById("overview-history-as-discipler");
+  if (asDisciplerEl) {
+    asDisciplerEl.innerHTML = asDisciplerSessions.length
+      ? asDisciplerSessions.map(s => {
+          const inRange = (!startStr && !endStr) || ((s.date || "") >= startStr && (s.date || "") <= endStr);
+          const discipleMember = allDisciples.find(d => d.id === s.discipleId);
+          const discipleDisplay = formatDisplayName(discipleMember).primary;
+          return `
+            <div class="p-3 rounded-xl border ${inRange ? "border-amber-200 bg-amber-50/40" : "border-slate-200 bg-white"} flex items-center justify-between gap-3">
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="text-xs font-bold text-slate-900">${escapeHtml(getSessionActivityLabel(s))}</span>
+                  ${getMeetingTypeBadge(s.meetingType)}
+                  ${inRange ? `<span class="text-[10px] font-bold text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded">In Period</span>` : ""}
+                </div>
+                <p class="text-[11px] text-slate-500 mt-0.5">Disciple / Mentee: <strong class="text-slate-700">${escapeHtml(discipleDisplay)}</strong></p>
+              </div>
+              <span class="text-xs font-semibold text-slate-700 shrink-0">${formatReadableDate(s.date)}</span>
+            </div>
+          `;
+        }).join("")
+      : `<p class="text-xs text-slate-400 text-center py-3 bg-slate-50 rounded-xl border border-dashed border-slate-200">No meeting records as a discipler or DMD.</p>`;
+  }
 
   personOverviewModal.classList.remove("hidden");
 }
 
-function handleOverviewListClick(e) {
-  const btn = e.target.closest("[data-overview-kind]");
-  if (!btn) return;
-  openPersonOverviewModal({
-    kind: btn.dataset.overviewKind,
-    memberId: btn.dataset.overviewMemberId,
-    name: btn.dataset.overviewName
+function closePersonOverview() {
+  if (personOverviewModal) personOverviewModal.classList.add("hidden");
+}
+
+if (closePersonOverviewBtn) closePersonOverviewBtn.addEventListener("click", closePersonOverview);
+if (personOverviewModal) {
+  personOverviewModal.addEventListener("click", (e) => {
+    if (e.target === personOverviewModal) closePersonOverview();
   });
 }
 
-document.getElementById("top-disciplers-list")?.addEventListener("click", handleOverviewListClick);
-document.getElementById("honorable-disciplers-list")?.addEventListener("click", handleOverviewListClick);
-document.getElementById("top-disciples-list")?.addEventListener("click", handleOverviewListClick);
-document.getElementById("honorable-disciples-list")?.addEventListener("click", handleOverviewListClick);
-document.getElementById("close-person-overview-btn")?.addEventListener("click", () => {
-  personOverviewModal.classList.add("hidden");
-});
-personOverviewModal?.addEventListener("click", (e) => {
-  if (e.target === personOverviewModal) personOverviewModal.classList.add("hidden");
-});
-
-// ============================================================
-// EXECUTIVE PDF, CSV & JSON ANALYTICS EXPORTS + CLOSING PDFS
-// ============================================================
-function createPdfLayoutHelpers(docPdf, reportHeaderTitle) {
-  const pageWidth = docPdf.internal.pageSize.getWidth();
-  const pageHeight = docPdf.internal.pageSize.getHeight();
-  const marginX = 14;
-  const contentWidth = pageWidth - marginX * 2;
-  const generatedStamp = new Date().toLocaleDateString("en-US", {
-    month: "long",
-    day: "numeric",
-    year: "numeric"
+document.getElementById("view-analytics").addEventListener("click", (e) => {
+  const rowBtn = e.target.closest("[data-overview-kind]");
+  if (!rowBtn) return;
+  openPersonOverview({
+    kind: rowBtn.dataset.overviewKind,
+    memberId: rowBtn.dataset.overviewMemberId,
+    lookupName: rowBtn.dataset.overviewName
   });
+});
 
-  const drawHeaderBanner = (titleText, subText) => {
-    docPdf.setFillColor(15, 23, 42);
-    docPdf.rect(0, 0, pageWidth, 30, "F");
-    docPdf.setFillColor(245, 158, 11);
-    docPdf.rect(0, 30, pageWidth, 1.5, "F");
+function renderCharts() {
+  ensureChartModeSwitcher();
+  ensureDonutModeSwitcher();
 
-    docPdf.setTextColor(255, 255, 255);
-    docPdf.setFont("helvetica", "bold");
-    docPdf.setFontSize(14.5);
-    docPdf.text(titleText, marginX, 13.5);
+  const history = buildHistoricalBuckets(analyticsPeriod);
+  const titleEl = document.getElementById("trend-chart-title");
+  const subtitleEl = document.getElementById("trend-chart-subtitle");
+  if (titleEl) titleEl.textContent = history.title;
+  if (subtitleEl) subtitleEl.textContent = history.subtitle;
 
-    docPdf.setFont("helvetica", "normal");
-    docPdf.setFontSize(8.5);
-    docPdf.setTextColor(203, 213, 225);
-    docPdf.text(subText, marginX, 22);
-    return 40;
-  };
+  const labels = history.buckets.map(b => b.label);
+  const trendCtx = document.getElementById("meetings-trend-chart");
+  if (trendChart) trendChart.destroy();
 
-  const drawSectionHeading = (title, yPos) => {
-    let nextY = yPos;
-    if (nextY > pageHeight - 36) {
-      docPdf.addPage();
-      nextY = 20;
-    }
-    docPdf.setFillColor(245, 158, 11);
-    docPdf.rect(marginX, nextY - 3.6, 2.5, 4.8, "F");
-    docPdf.setFont("helvetica", "bold");
-    docPdf.setFontSize(10.5);
-    docPdf.setTextColor(15, 23, 42);
-    docPdf.text(title, marginX + 5.5, nextY);
-    return nextY + 4.5;
-  };
+  const isLine = trendChartShape === "line";
 
-  const drawKpiRow = (cards, yPos) => {
-    const gap = 3.5;
-    const cardW = (contentWidth - gap * (cards.length - 1)) / cards.length;
-    const cardH = 22;
+  if (trendTypeFilter === "all") {
+    const typeDefs = [
+      { key: "oneOnOne", label: "One-on-One", color: "#0284c7", hover: "#0369a1" },
+      { key: "group", label: "Group", color: "#f59e0b", hover: "#d97706" },
+      { key: "mentoring", label: "Mentoring", color: "#4f46e5", hover: "#4338ca" }
+    ];
 
-    cards.forEach((card, i) => {
-      const x = marginX + i * (cardW + gap);
-      docPdf.setFillColor(248, 250, 252);
-      docPdf.setDrawColor(226, 232, 240);
-      docPdf.roundedRect(x, yPos, cardW, cardH, 2.2, 2.2, "FD");
-
-      docPdf.setFont("helvetica", "bold");
-      docPdf.setFontSize(6.8);
-      docPdf.setTextColor(100, 116, 139);
-      docPdf.text(card.label.toUpperCase(), x + 3.2, yPos + 5.8);
-
-      docPdf.setFont("helvetica", "bold");
-      docPdf.setFontSize(13);
-      docPdf.setTextColor(15, 23, 42);
-      docPdf.text(String(card.value), x + 3.2, yPos + 13.5);
-
-      docPdf.setFont("helvetica", "normal");
-      docPdf.setFontSize(6.6);
-      docPdf.setTextColor(71, 85, 105);
-      const subText = docPdf.splitTextToSize(String(card.sub || ""), cardW - 6.4)[0] || "";
-      docPdf.text(subText, x + 3.2, yPos + 19);
-    });
-
-    return yPos + cardH + 8;
-  };
-
-  const renderSnapshotSection = (snapObj, startY, sectionPrefix = "") => {
-    let cursorY = startY;
-    const fCounts = snapObj.formatCounts || { oneOnOne: 0, group: 0, mentoring: 0, mass: 0 };
-    const totalMeetings = snapObj.periodMeetings.length;
-    const totalMembers = allDisciples.length;
-    const activeMembers = allDisciples.filter(d => getComputedActivity(d).effectiveStatus === "Active").length;
-    const inactiveMembers = allDisciples.filter(d => getComputedActivity(d).effectiveStatus === "Inactive").length;
-    const evalMembers = allDisciples.filter(d => getComputedActivity(d).effectiveStatus === "For Evaluation").length;
-    const noDataMembers = allDisciples.filter(d => getComputedActivity(d).effectiveStatus === "No Data").length;
-    const activePct = totalMembers > 0 ? Math.round((activeMembers / totalMembers) * 100) : 0;
-
-    cursorY = drawSectionHeading(`${sectionPrefix}Executive Summary — ${snapObj.label}`, cursorY);
-
-    cursorY = drawKpiRow([
-      {
-        label: "Total Members",
-        value: totalMembers,
-        sub: `${snapObj.uniqueReachedCount} reached in period`
+    trendChart = new Chart(trendCtx, {
+      type: isLine ? "line" : "bar",
+      data: {
+        labels,
+        datasets: typeDefs.map(td => ({
+          label: td.label,
+          data: history.buckets.map(b => b.breakdown[td.key] || 0),
+          backgroundColor: isLine ? "rgba(2, 132, 199, 0.12)" : td.color,
+          borderColor: td.color,
+          hoverBackgroundColor: td.hover,
+          borderWidth: isLine ? 2.5 : 0,
+          tension: 0.3,
+          fill: false,
+          pointRadius: isLine ? history.buckets.map(b => (b.isSelected ? 7 : 4)) : 0,
+          pointHoverRadius: 7,
+          borderRadius: isLine ? 0 : 4,
+          maxBarThickness: 42
+        }))
       },
-      {
-        label: "Period Attendances",
-        value: totalMeetings,
-        sub: `${snapObj.uniqueSessionsCount} gatherings`
-      },
-      {
-        label: "Active Roster Rate",
-        value: `${activePct}%`,
-        sub: `${activeMembers} Active · ${inactiveMembers} Inact`
-      },
-      {
-        label: "Reach Retention",
-        value: `${snapObj.newReachedCount} / ${snapObj.returningReachedCount}`,
-        sub: "New vs Returning"
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { position: "bottom", labels: { boxWidth: 11, font: { size: 11 } } },
+          tooltip: {
+            callbacks: {
+              afterFooter: (items) => {
+                const idx = items[0]?.dataIndex;
+                const b = typeof idx === "number" ? history.buckets[idx] : null;
+                if (!b) return [];
+                const marker = b.isSelected ? " ★ Selected Period" : "";
+                return [`Total in Bucket: ${b.count}${marker}`];
+              }
+            }
+          }
+        },
+        scales: {
+          y: { stacked: !isLine, beginAtZero: true, ticks: { precision: 0 } },
+          x: { stacked: !isLine, grid: { display: false } }
+        }
       }
-    ], cursorY);
-
-    cursorY = drawSectionHeading(`${sectionPrefix}Discipleship Format & Roster Distribution`, cursorY);
-
-    const pctStr = (v) => (totalMeetings > 0 ? `${Math.round((v / totalMeetings) * 100)}%` : "0%");
-    docPdf.autoTable({
-      startY: cursorY,
-      head: [["Format Category", "Attendance Logs", "Share", "Roster Status Breakdown", "Count"]],
-      body: [
-        ["One-on-One Discipleship", String(fCounts.oneOnOne), pctStr(fCounts.oneOnOne), "Active (< 3 mos)", String(activeMembers)],
-        ["Group Discipleship", String(fCounts.group), pctStr(fCounts.group), "Inactive (3–11 mos)", String(inactiveMembers)],
-        ["Same-Gender Mentoring", String(fCounts.mentoring), pctStr(fCounts.mentoring), "For Evaluation (12+ mos)", String(evalMembers)],
-        ["Mass Discipleship", String(fCounts.mass || 0), pctStr(fCounts.mass || 0), "No Data (0 meetings)", String(noDataMembers)]
-      ],
-      styles: { fontSize: 8.2, cellPadding: 2.8, textColor: [30, 41, 59] },
-      headStyles: { fillColor: [15, 23, 42], textColor: [255, 255, 255], fontStyle: "bold" },
-      alternateRowStyles: { fillColor: [248, 250, 252] },
-      margin: { left: marginX, right: marginX }
     });
-    cursorY = docPdf.lastAutoTable.finalY + 8;
+  } else {
+    const singleMeta = {
+      "one-on-one": { name: "One-on-One", color: "#0284c7", selectedColor: "#0f172a" },
+      "group": { name: "Group", color: "#f59e0b", selectedColor: "#0f172a" },
+      "mentoring": { name: "Mentoring", color: "#4f46e5", selectedColor: "#0f172a" }
+    }[trendTypeFilter] || { name: "Meetings", color: "#0284c7", selectedColor: "#0f172a" };
 
-    cursorY = drawSectionHeading(`${sectionPrefix}Most Active Disciplers / Mentors (${snapObj.label})`, cursorY);
+    const seriesValues = history.buckets.map(b => b.filteredCount);
 
-    const combinedDisciplers = [...(snapObj.topDisciplers || []), ...(snapObj.honorableDisciplers || [])];
-    const disciplerRows = combinedDisciplers.map((d, i) => [
-      `#${i + 1}`,
-      d.nickname || d.name,
-      d.involvement || "Discipler",
-      String(d.oneOnOne || 0),
-      String(d.group || 0),
-      String(d.mentoring || 0),
-      String(d.mass || 0),
-      String(d.uniqueReachedCount || 0),
-      String(d.count)
-    ]);
-
-    docPdf.autoTable({
-      startY: cursorY,
-      head: [["Rank", "Discipler / Mentor", "Role", "1-on-1", "Group", "Mentoring", "Mass", "Reached", "Total"]],
-      body: disciplerRows.length ? disciplerRows : [["—", "No verified discipler activity recorded in this period.", "—", "0", "0", "0", "0", "0", "0"]],
-      styles: { fontSize: 7.8, cellPadding: 2.5, textColor: [30, 41, 59] },
-      headStyles: { fillColor: [15, 23, 42], textColor: [255, 255, 255], fontStyle: "bold" },
-      alternateRowStyles: { fillColor: [248, 250, 252] },
-      margin: { left: marginX, right: marginX }
+    trendChart = new Chart(trendCtx, {
+      type: isLine ? "line" : "bar",
+      data: {
+        labels,
+        datasets: [{
+          label: singleMeta.name,
+          data: seriesValues,
+          backgroundColor: isLine
+            ? singleMeta.color
+            : history.buckets.map(b => (b.isSelected ? singleMeta.selectedColor : singleMeta.color)),
+          borderColor: singleMeta.color,
+          borderWidth: isLine ? 3 : 0,
+          tension: 0.3,
+          fill: false,
+          pointRadius: history.buckets.map(b => (b.isSelected ? 7 : 4)),
+          pointBackgroundColor: history.buckets.map(b => (b.isSelected ? "#0f172a" : singleMeta.color)),
+          borderRadius: isLine ? 0 : 6,
+          maxBarThickness: 42
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { position: "bottom", labels: { boxWidth: 11, font: { size: 11 } } },
+          tooltip: {
+            callbacks: {
+              afterLabel: (ctx) => {
+                const b = history.buckets[ctx.dataIndex];
+                if (!b) return "";
+                return `All Types Total: ${b.count}${b.isSelected ? " (Selected)" : ""}`;
+              }
+            }
+          }
+        },
+        scales: {
+          y: { beginAtZero: true, ticks: { precision: 0 } },
+          x: { grid: { display: false } }
+        }
+      }
     });
-    cursorY = docPdf.lastAutoTable.finalY + 8;
-
-    cursorY = drawSectionHeading(`${sectionPrefix}Most Active Disciples / Mentees (${snapObj.label})`, cursorY);
-
-    const combinedDisciples = [...(snapObj.topDisciples || []), ...(snapObj.honorableDisciples || [])];
-    const discipleRows = combinedDisciples.map((d, i) => [
-      `#${i + 1}`,
-      d.nickname || d.name,
-      d.discipler || "Unassigned",
-      String(d.oneOnOne || 0),
-      String(d.group || 0),
-      String(d.mentoring || 0),
-      String(d.mass || 0),
-      String(d.count)
-    ]);
-
-    docPdf.autoTable({
-      startY: cursorY,
-      head: [["Rank", "Disciple / Mentee", "Assigned Discipler", "1-on-1", "Group", "Mentoring", "Mass", "Total"]],
-      body: discipleRows.length ? discipleRows : [["—", "No disciple activity recorded in this period.", "—", "0", "0", "0", "0", "0"]],
-      styles: { fontSize: 7.8, cellPadding: 2.5, textColor: [30, 41, 59] },
-      headStyles: { fillColor: [15, 23, 42], textColor: [255, 255, 255], fontStyle: "bold" },
-      alternateRowStyles: { fillColor: [248, 250, 252] },
-      margin: { left: marginX, right: marginX }
-    });
-    cursorY = docPdf.lastAutoTable.finalY + 8;
-
-    cursorY = drawSectionHeading(`${sectionPrefix}Discipleship Meeting Log (${snapObj.label})`, cursorY);
-
-    const sessionRows = [...snapObj.periodMeetings]
-      .sort((a, b) => (b.date || "").localeCompare(a.date || ""))
-      .map(s => {
-        const member = allDisciples.find(d => d.id === s.discipleId);
-        const typeLabel = s.meetingType === "mass"
-          ? "Mass"
-          : (s.meetingType === "mentoring" ? "Mentoring" : (s.meetingType === "group" ? "Group" : "1-on-1"));
-        return [
-          formatReadableDate(s.date),
-          typeLabel,
-          getNicknameOnlyName(member, "Unknown"),
-          resolveLeaderForSession(s, member),
-          getSessionActivityLabel(s)
-        ];
-      });
-
-    docPdf.autoTable({
-      startY: cursorY,
-      head: [["Date", "Format", "Disciple / Mentee", "Discipler / Mentor", "Activity / Topic"]],
-      body: sessionRows.length ? sessionRows : [["—", "—", "No meetings logged during this period.", "—", "—"]],
-      styles: { fontSize: 7.6, cellPadding: 2.3, textColor: [30, 41, 59] },
-      headStyles: { fillColor: [30, 41, 59], textColor: [255, 255, 255], fontStyle: "bold" },
-      alternateRowStyles: { fillColor: [248, 250, 252] },
-      margin: { left: marginX, right: marginX }
-    });
-
-    return docPdf.lastAutoTable.finalY + 10;
-  };
-
-  const applyPageFooters = () => {
-    const totalPages = docPdf.getNumberOfPages();
-    for (let p = 1; p <= totalPages; p++) {
-      docPdf.setPage(p);
-      docPdf.setDrawColor(226, 232, 240);
-      docPdf.line(marginX, pageHeight - 11, pageWidth - marginX, pageHeight - 11);
-      docPdf.setFont("helvetica", "normal");
-      docPdf.setFontSize(7.2);
-      docPdf.setTextColor(100, 116, 139);
-      docPdf.text(`CBC Family Cavite — ${reportHeaderTitle} · Generated ${generatedStamp}`, marginX, pageHeight - 6.5);
-      docPdf.text(`Page ${p} of ${totalPages}`, pageWidth - marginX, pageHeight - 6.5, { align: "right" });
-    }
-  };
-
-  return { marginX, drawHeaderBanner, drawSectionHeading, renderSnapshotSection, applyPageFooters };
-}
-
-function generateClosingPdfReport(reportKind) {
-  if (!window.jspdf || !window.jspdf.jsPDF) {
-    return showDialog("PDF library is still loading. Please try again in a moment.", "Library Loading");
   }
 
+  const { periodMeetings, formatCounts } = getAnalyticsSnapshot();
+  const donutCtx = document.getElementById("involvement-donut-chart");
+  if (donutChart) donutChart.destroy();
+
+  if (trendTypeFilter !== "all" || donutChartMode === "format") {
+    let pieLabels = ["One-on-One", "Group", "Mentoring"];
+    let pieValues = [formatCounts.oneOnOne, formatCounts.group, formatCounts.mentoring];
+    let pieColors = ["#0284c7", "#f59e0b", "#4f46e5"];
+    let pieTitle = "Format Share (1-on-1 / Group / Mentoring)";
+
+    if (trendTypeFilter === "one-on-one") {
+      const otherSum = formatCounts.group + formatCounts.mentoring;
+      pieLabels = ["One-on-One Share", "Group + Mentoring"];
+      pieValues = [formatCounts.oneOnOne, otherSum];
+      pieColors = ["#0284c7", "#cbd5e1"];
+      pieTitle = "One-on-One Share vs. Other Formats";
+    } else if (trendTypeFilter === "group") {
+      const otherSum = formatCounts.oneOnOne + formatCounts.mentoring;
+      pieLabels = ["Group Share", "1-on-1 + Mentoring"];
+      pieValues = [formatCounts.group, otherSum];
+      pieColors = ["#f59e0b", "#cbd5e1"];
+      pieTitle = "Group Share vs. Other Formats";
+    } else if (trendTypeFilter === "mentoring") {
+      const otherSum = formatCounts.oneOnOne + formatCounts.group;
+      pieLabels = ["Mentoring Share", "1-on-1 + Group"];
+      pieValues = [formatCounts.mentoring, otherSum];
+      pieColors = ["#4f46e5", "#cbd5e1"];
+      pieTitle = "Mentoring Share vs. Other Formats";
+    }
+
+    donutChart = new Chart(donutCtx, {
+      type: "pie",
+      data: {
+        labels: pieLabels,
+        datasets: [{
+          data: pieValues,
+          backgroundColor: pieColors,
+          borderWidth: 2,
+          borderColor: "#ffffff"
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { position: "bottom", labels: { boxWidth: 11, font: { size: 11 } } },
+          title: { display: true, text: pieTitle, font: { size: 11 } },
+          tooltip: {
+            callbacks: {
+              label: (ctx) => {
+                const totalSum = pieValues.reduce((acc, n) => acc + n, 0);
+                const val = Number(ctx.parsed || 0);
+                const pct = totalSum > 0 ? Math.round((val / totalSum) * 100) : 0;
+                return `${ctx.label}: ${val} (${pct}%)`;
+              }
+            }
+          }
+        }
+      }
+    });
+  } else {
+    const reachedMemberIds = new Set(periodMeetings.map(s => s.discipleId).filter(Boolean));
+    const poolForDonut = analyticsPeriod === "all"
+      ? allDisciples
+      : allDisciples.filter(d => reachedMemberIds.has(d.id));
+
+    const roles = ["Disciple Making Disciple", "Discipler", "Disciple", "Kids Disciple"];
+    const roleCounts = roles.map(r => poolForDonut.filter(d => (d.involvement || "Disciple") === r).length);
+
+    donutChart = new Chart(donutCtx, {
+      type: "pie",
+      data: {
+        labels: roles,
+        datasets: [{
+          data: roleCounts,
+          backgroundColor: ["#7c3aed", "#4f46e5", "#0284c7", "#f59e0b"],
+          borderWidth: 2,
+          borderColor: "#ffffff"
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { position: "bottom", labels: { boxWidth: 11, font: { size: 11 } } },
+          title: {
+            display: true,
+            text: analyticsPeriod === "all" ? "Involvement Share (Masterlist)" : `Involvement Share (${poolForDonut.length} Reached)`,
+            font: { size: 11 }
+          }
+        }
+      }
+    });
+  }
+}
+
+function getLogoDataUrl(maxSize = 512) {
+  const img = document.getElementById("church-logo-img");
+  if (!img || !img.complete || img.naturalWidth === 0) return null;
+  try {
+    const w = img.naturalWidth;
+    const h = img.naturalHeight;
+    const scale = maxSize ? Math.min(1, maxSize / Math.max(w, h)) : 1;
+    const outW = Math.max(1, Math.round(w * scale));
+    const outH = Math.max(1, Math.round(h * scale));
+
+    const canvas = document.createElement("canvas");
+    canvas.width = outW;
+    canvas.height = outH;
+    const ctx = canvas.getContext("2d");
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(img, 0, 0, outW, outH);
+
+    return canvas.toDataURL("image/png");
+  } catch {
+    return null;
+  }
+}
+
+function getCompressedChartDataUrl(sourceCanvas, maxWidth = 1400, quality = 0.88) {
+  if (!sourceCanvas || sourceCanvas.width === 0 || sourceCanvas.height === 0) return null;
+  const scale = sourceCanvas.width > maxWidth ? maxWidth / sourceCanvas.width : 1;
+  const targetW = Math.round(sourceCanvas.width * scale);
+  const targetH = Math.round(sourceCanvas.height * scale);
+
+  const offscreen = document.createElement("canvas");
+  offscreen.width = targetW;
+  offscreen.height = targetH;
+  const ctx = offscreen.getContext("2d");
+
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, targetW, targetH);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(sourceCanvas, 0, 0, targetW, targetH);
+
+  return offscreen.toDataURL("image/jpeg", quality);
+}
+
+function buildMeetingSummaryOverviewRows(allDisciplerSummaries) {
+  const rows = (allDisciplerSummaries || [])
+    .slice()
+    .sort((a, b) =>
+      (b.count || 0) - (a.count || 0) ||
+      (a.nickname || a.name).localeCompare(b.nickname || b.name)
+    )
+    .map(item => [
+      item.nickname || item.name,
+      String(item.oneOnOne || 0),
+      String(item.group || 0),
+      String(item.mentoring || 0),
+      String(item.uniqueReachedCount ?? 0),
+      String(item.count || 0)
+    ]);
+
+  return rows.length > 0
+    ? rows
+    : [["No verified discipler meetings recorded", "0", "0", "0", "0", "0"]];
+}
+
+function buildSectionRowsByType(meetings, targetType) {
+  const allMeetingsList = meetings || [];
+  const filtered = allMeetingsList
+    .filter(s => (s.meetingType || "one-on-one") === targetType);
+
+  if (filtered.length === 0) return [];
+
+  if (targetType === "one-on-one") {
+    return filtered
+      .map(s => {
+        const leaderRaw = resolveLeaderForSession(s);
+        const leaderMember = findMemberByLookup(null, leaderRaw);
+        const leaderNickname = leaderMember ? getNicknameOnlyName(leaderMember, leaderRaw) : leaderRaw;
+
+        const discipleMember = allDisciples.find(d => d.id === s.discipleId);
+        const discipleFullName = getFullLegalName(discipleMember);
+
+        return {
+          date: s.date || "",
+          row: [
+            formatReadableDate(s.date),
+            leaderNickname,
+            discipleFullName
+          ]
+        };
+      })
+      .sort((a, b) =>
+        a.date.localeCompare(b.date) ||
+        a.row[1].localeCompare(b.row[1]) ||
+        a.row[2].localeCompare(b.row[2])
+      )
+      .map(item => item.row);
+  }
+
+  const batchMap = new Map();
+  filtered.forEach(s => {
+    const leaderRaw = resolveLeaderForSession(s);
+    const leaderMember = findMemberByLookup(null, leaderRaw);
+    const leaderName = leaderMember
+      ? (targetType === "mentoring" ? formatDisplayName(leaderMember).primary : getNicknameOnlyName(leaderMember, leaderRaw))
+      : leaderRaw;
+
+    const batchKey = getGroupBatchKey(s);
+    const attendeeMember = allDisciples.find(d => d.id === s.discipleId);
+    const attendeeFullName = getFullLegalName(attendeeMember);
+
+    if (!batchMap.has(batchKey)) {
+      batchMap.set(batchKey, {
+        date: s.date || "",
+        leaderName,
+        attendees: new Set()
+      });
+    }
+
+    const entry = batchMap.get(batchKey);
+    if (attendeeFullName && attendeeFullName !== "Unknown Member") {
+      entry.attendees.add(attendeeFullName);
+    }
+  });
+
+  return Array.from(batchMap.values())
+    .sort((a, b) =>
+      a.date.localeCompare(b.date) ||
+      a.leaderName.localeCompare(b.leaderName)
+    )
+    .map(item => {
+      const sortedAttendees = Array.from(item.attendees)
+        .sort((a, b) => a.localeCompare(b))
+        .join(", ");
+
+      return [
+        formatReadableDate(item.date),
+        item.leaderName,
+        sortedAttendees || "—"
+      ];
+    });
+}
+
+function writeSnapshotBodyToPdf(docPdf, snap, { includeChart = true, includeDetailSections = true, fileTag = "" } = {}) {
+  const {
+    label,
+    prevLabel,
+    formatCounts,
+    periodMeetings,
+    prevMeetings,
+    uniqueSessionsCount,
+    newReachedCount,
+    returningReachedCount,
+    photoSessionsCount,
+    unverifiedSessionCount,
+    allDisciplerSummaries
+  } = snap;
+
+  const pageWidth = docPdf.internal.pageSize.getWidth();
+  const pageHeight = docPdf.internal.pageSize.getHeight();
+  const margin = 14;
+  const generatedDate = new Date().toLocaleDateString("en-PH", {
+    year: "numeric", month: "long", day: "numeric"
+  });
+
+  docPdf.setFillColor(15, 23, 42);
+  docPdf.rect(0, 0, pageWidth, 36, "F");
+  docPdf.setFillColor(245, 184, 26);
+  docPdf.rect(0, 35, pageWidth, 1.5, "F");
+
+  const logoData = getLogoDataUrl(400);
+  const logoSize = 22;
+  const textStartX = logoData ? margin + logoSize + 4 : margin;
+  if (logoData) docPdf.addImage(logoData, "PNG", margin, 7, logoSize, logoSize);
+
+  docPdf.setTextColor(255, 255, 255);
+  docPdf.setFont("helvetica", "bold");
+  docPdf.setFontSize(14.5);
+  docPdf.text("Community Baptist Church Family — Cavite", textStartX, 13.5);
+
+  docPdf.setFont("helvetica", "bold");
+  docPdf.setFontSize(10.5);
+  docPdf.setTextColor(251, 191, 36);
+  docPdf.text("Discipleship Ministry", textStartX, 20.5);
+
+  docPdf.setFont("helvetica", "normal");
+  docPdf.setFontSize(8.8);
+  docPdf.setTextColor(203, 213, 225);
+  docPdf.text(`${fileTag ? `${fileTag} — ` : ""}${label}`, textStartX, 27.5);
+
+  const activeCount = allDisciples.filter(d => getComputedActivity(d).effectiveStatus === "Active").length;
+  const activeRate = allDisciples.length ? Math.round((activeCount / allDisciples.length) * 100) : 0;
+  const uniqueReached = new Set(periodMeetings.map(s => s.discipleId)).size;
+  const diffMeetings = periodMeetings.length - prevMeetings.length;
+  const diffSign = diffMeetings >= 0 ? "+" : "";
+
+  const kpis = [
+    { title: "TOTAL MASTERLIST", value: String(allDisciples.length), sub: `${activeCount} Active (${activeRate}%)` },
+    {
+      title: "PERIOD MEETINGS",
+      value: String(periodMeetings.length),
+      sub: snap.period !== "all"
+        ? `${diffSign}${diffMeetings} vs ${prevLabel} · ${uniqueSessionsCount} sess.`
+        : `${uniqueSessionsCount} unique gatherings`
+    },
+    {
+      title: "FORMAT MIX",
+      value: `${formatCounts.oneOnOne}/${formatCounts.group}/${formatCounts.mentoring}`,
+      sub: "1-on-1 / Group / Mentoring"
+    },
+    {
+      title: "UNIQUE REACHED",
+      value: String(uniqueReached),
+      sub: `${newReachedCount} new · ${returningReachedCount} ret. · ${photoSessionsCount} w/ photo`
+    }
+  ];
+
+  const cardGap = 4;
+  const cardWidth = (pageWidth - margin * 2 - cardGap * 3) / 4;
+  let yPos = 44;
+
+  kpis.forEach((kpi, i) => {
+    const x = margin + i * (cardWidth + cardGap);
+    docPdf.setFillColor(248, 250, 252);
+    docPdf.setDrawColor(226, 232, 240);
+    docPdf.roundedRect(x, yPos, cardWidth, 22, 2, 2, "FD");
+
+    docPdf.setFont("helvetica", "bold");
+    docPdf.setFontSize(7);
+    docPdf.setTextColor(100, 116, 139);
+    docPdf.text(kpi.title, x + 3, yPos + 6);
+
+    docPdf.setFontSize(13);
+    docPdf.setTextColor(15, 23, 42);
+    docPdf.text(kpi.value, x + 3, yPos + 14);
+
+    docPdf.setFont("helvetica", "normal");
+    docPdf.setFontSize(6.5);
+    docPdf.setTextColor(100, 116, 139);
+    docPdf.text(kpi.sub, x + 3, yPos + 19.5);
+  });
+
+  yPos += 29;
+
+  if (includeChart) {
+    const historyMeta = buildHistoricalBuckets(analyticsPeriod);
+    docPdf.setFont("helvetica", "bold");
+    docPdf.setFontSize(11);
+    docPdf.setTextColor(15, 23, 42);
+    docPdf.text(historyMeta.title, margin, yPos);
+    yPos += 3;
+
+    const trendCanvas = document.getElementById("meetings-trend-chart");
+    const trendImg = getCompressedChartDataUrl(trendCanvas, 1400, 0.88);
+    if (trendImg) {
+      const fullChartWidth = pageWidth - margin * 2;
+      docPdf.setDrawColor(226, 232, 240);
+      docPdf.roundedRect(margin, yPos, fullChartWidth, 54, 2, 2, "S");
+      docPdf.addImage(trendImg, "JPEG", margin + 2, yPos + 2, fullChartWidth - 4, 50);
+      yPos += 62;
+    }
+  }
+
+  docPdf.setFont("helvetica", "bold");
+  docPdf.setFontSize(11);
+  docPdf.setTextColor(15, 23, 42);
+  docPdf.text(
+    `Meeting Summary Overview (${label})${unverifiedSessionCount > 0 ? ` — ${unverifiedSessionCount} unassigned/non-verified log(s)` : ""}`,
+    margin,
+    yPos
+  );
+
+  docPdf.autoTable({
+    startY: yPos + 3,
+    margin: { left: margin, right: margin },
+    head: [["Verified Discipler", "1-on-1", "Group", "Mentoring", "Reached", "Total"]],
+    body: buildMeetingSummaryOverviewRows(allDisciplerSummaries),
+    theme: "striped",
+    headStyles: { fillColor: [15, 23, 42], textColor: 255, fontSize: 8.2, fontStyle: "bold" },
+    bodyStyles: { fontSize: 8, textColor: [30, 41, 59] },
+    columnStyles: {
+      0: { cellWidth: "auto" },
+      1: { cellWidth: 16, halign: "right" },
+      2: { cellWidth: 16, halign: "right" },
+      3: { cellWidth: 20, halign: "right" },
+      4: { cellWidth: 18, halign: "right" },
+      5: { cellWidth: 18, halign: "right" }
+    }
+  });
+
+  if (includeDetailSections) {
+    const sections = [
+      {
+        type: "one-on-one",
+        heading: `One-on-One Discipleship (${label})`,
+        emptyMessage: "No one-on-one recorded",
+        leaderHeader: "Discipler",
+        attendeeHeader: "Disciple",
+        headerColor: [2, 132, 199]
+      },
+      {
+        type: "group",
+        heading: `Group Discipleship (${label})`,
+        emptyMessage: "No group discipleship recorded",
+        leaderHeader: "Discipler",
+        attendeeHeader: "Disciples",
+        headerColor: [180, 83, 9]
+      },
+      {
+        type: "mentoring",
+        heading: `Mentoring (${label})`,
+        emptyMessage: "No mentoring recorded",
+        leaderHeader: "Mentor",
+        attendeeHeader: "Mentees",
+        headerColor: [67, 56, 202]
+      }
+    ];
+
+    sections.forEach(sec => {
+      const nextY = docPdf.lastAutoTable.finalY + 8;
+      if (nextY > pageHeight - 36) {
+        docPdf.addPage();
+      }
+      const startSectionY = docPdf.lastAutoTable.finalY + 8 > pageHeight - 36 ? 18 : docPdf.lastAutoTable.finalY + 8;
+
+      docPdf.setFont("helvetica", "bold");
+      docPdf.setFontSize(11);
+      docPdf.setTextColor(15, 23, 42);
+      docPdf.text(sec.heading, margin, startSectionY);
+
+      const rows = buildSectionRowsByType(periodMeetings, sec.type);
+      docPdf.autoTable({
+        startY: startSectionY + 3,
+        margin: { left: margin, right: margin },
+        head: [["Date", sec.leaderHeader, sec.attendeeHeader]],
+        body: rows.length > 0
+          ? rows
+          : [[sec.emptyMessage, "—", "—"]],
+        theme: "grid",
+        headStyles: { fillColor: sec.headerColor, textColor: 255, fontSize: 8.2, fontStyle: "bold" },
+        bodyStyles: { fontSize: 8, textColor: [51, 65, 85] },
+        columnStyles: {
+          0: { cellWidth: 38 },
+          1: { cellWidth: 42 },
+          2: { cellWidth: "auto" }
+        }
+      });
+    });
+  }
+
+  return { margin, pageWidth, pageHeight, generatedDate };
+}
+
+function appendSignOffBlock(docPdf, { margin, pageHeight, generatedDate, label }) {
+  let signY = (docPdf.lastAutoTable?.finalY || 120) + 10;
+  if (signY > pageHeight - 46) {
+    docPdf.addPage();
+    signY = 22;
+  }
+
+  docPdf.setFont("helvetica", "italic");
+  docPdf.setFontSize(9);
+  docPdf.setTextColor(51, 65, 85);
+  docPdf.text(`This file is the official and final data for the ${label}.`, margin, signY);
+
+  signY += 5.5;
+  docPdf.setFont("helvetica", "normal");
+  docPdf.setFontSize(8.5);
+  docPdf.setTextColor(100, 116, 139);
+  docPdf.text(`Date Generated: ${generatedDate}`, margin, signY);
+
+  signY += 14;
+  docPdf.setDrawColor(148, 163, 184);
+  docPdf.line(margin, signY, margin + 68, signY);
+
+  signY += 5;
+  docPdf.setFont("helvetica", "bold");
+  docPdf.setFontSize(10);
+  docPdf.setTextColor(15, 23, 42);
+  docPdf.text("Jareb Uriel F. Lipata", margin, signY);
+
+  signY += 4.5;
+  docPdf.setFont("helvetica", "normal");
+  docPdf.setFontSize(9);
+  docPdf.setTextColor(100, 116, 139);
+  docPdf.text("Discipleship Director", margin, signY);
+}
+
+function finalizePageFooters(docPdf, { margin, pageWidth, pageHeight }) {
+  const totalPages = docPdf.internal.getNumberOfPages();
+  for (let p = 1; p <= totalPages; p++) {
+    docPdf.setPage(p);
+    docPdf.setFont("helvetica", "normal");
+    docPdf.setFontSize(8);
+    docPdf.setTextColor(148, 163, 184);
+    docPdf.text("CBC Family Cavite Discipleship Monitoring System — Confidential Ministry Report", margin, pageHeight - 8);
+    docPdf.text(`Page ${p} of ${totalPages}`, pageWidth - margin - 18, pageHeight - 8);
+  }
+}
+
+function generateClosingPdfReport(reportKind = "current") {
   populatePeriodPickers();
-  const now = new Date();
   const { jsPDF } = window.jspdf;
-  const docPdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+  const docPdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4", compress: true });
 
   if (reportKind === "month-end") {
-    const ym = selectedMonthValue || toLocalIsoDate(now).slice(0, 7);
-    const rangeInfo = getRangeForSpec("monthly", ym);
-    const snap = buildSnapshotFromRange(rangeInfo, "monthly");
-    const helpers = createPdfLayoutHelpers(docPdf, `Month-End Closing Report (${snap.label})`);
-    let cursorY = helpers.drawHeaderBanner(
-      "CBC Family Cavite — Month-End Closing Report",
-      `Period: ${snap.label} (${snap.startStr} to ${snap.endStr}) · Official Ministry Record`
-    );
-    helpers.renderSnapshotSection(snap, cursorY);
-    helpers.applyPageFooters();
-    docPdf.save(`CBC_Cavite_Month_End_Report_${ym}.pdf`);
+    const ym = selectedMonthValue || toLocalIsoDate(new Date()).slice(0, 7);
+    const snap = buildSnapshotFromRange(getRangeForSpec("monthly", ym), "monthly");
+    const layout = writeSnapshotBodyToPdf(docPdf, snap, {
+      includeChart: true,
+      includeDetailSections: true,
+      fileTag: "Month End Closing Report"
+    });
+    appendSignOffBlock(docPdf, { ...layout, label: snap.label });
+    finalizePageFooters(docPdf, layout);
+    docPdf.save(`CBC_Family_Cavite_Month_End_${ym}.pdf`);
     return;
   }
 
   if (reportKind === "quarter-end") {
-    const qKey = selectedQuarterKey || `${now.getFullYear()}-Q${Math.floor(now.getMonth() / 3) + 1}`;
-    const [yPart, qPart] = qKey.split("-Q");
-    const yearNum = Number(yPart) || now.getFullYear();
-    const qNum = Math.max(1, Math.min(4, Number(qPart) || 1));
-    const qRange = getRangeForSpec("quarterly", qKey);
-    const qSnap = buildSnapshotFromRange(qRange, "quarterly");
+    const qKey = selectedQuarterKey || `${new Date().getFullYear()}-Q${Math.floor(new Date().getMonth() / 3) + 1}`;
+    const snap = buildSnapshotFromRange(getRangeForSpec("quarterly", qKey), "quarterly");
+    const layout = writeSnapshotBodyToPdf(docPdf, snap, {
+      includeChart: true,
+      includeDetailSections: true,
+      fileTag: "Quarter End Closing Report"
+    });
+    appendSignOffBlock(docPdf, { ...layout, label: snap.label });
+    finalizePageFooters(docPdf, layout);
+    docPdf.save(`CBC_Family_Cavite_Quarter_End_${qKey}.pdf`);
+    return;
+  }
 
-    const helpers = createPdfLayoutHelpers(docPdf, `Quarter-End Closing Report (${qSnap.label})`);
-    let cursorY = helpers.drawHeaderBanner(
-      "CBC Family Cavite — Quarter-End Closing Report",
-      `Period: ${qSnap.label} (${qSnap.startStr} to ${qSnap.endStr}) · Includes Monthly Breakdown`
-    );
+  if (reportKind === "year-end") {
+    const yearNum = Number(selectedYearValue) || new Date().getFullYear();
+    const yearSnap = buildSnapshotFromRange(getRangeForSpec("yearly", String(yearNum)), "yearly");
+    const layout = writeSnapshotBodyToPdf(docPdf, yearSnap, {
+      includeChart: true,
+      includeDetailSections: false,
+      fileTag: "Year-End Closing Report"
+    });
 
-    cursorY = helpers.renderSnapshotSection(qSnap, cursorY, "Quarter Overview · ");
+    const qRows = [1, 2, 3, 4].map(qNum => {
+      const qKey = `${yearNum}-Q${qNum}`;
+      const qSnap = buildSnapshotFromRange(getRangeForSpec("quarterly", qKey), "quarterly");
+      return [
+        formatQuarterFullLabel(qNum, yearNum),
+        String(qSnap.formatCounts.oneOnOne),
+        String(qSnap.formatCounts.group),
+        String(qSnap.formatCounts.mentoring),
+        String(qSnap.uniqueSessionsCount),
+        String(qSnap.uniqueReachedCount),
+        String(qSnap.periodMeetings.length)
+      ];
+    });
 
-    docPdf.addPage();
-    cursorY = helpers.drawHeaderBanner(
-      `CBC Family Cavite — ${qSnap.label} Monthly Reports`,
-      `Month-by-Month Breakdown for ${qSnap.label}`
-    );
+    let secY = (docPdf.lastAutoTable?.finalY || 110) + 8;
+    if (secY > layout.pageHeight - 40) {
+      docPdf.addPage();
+      secY = 18;
+    }
+    docPdf.setFont("helvetica", "bold");
+    docPdf.setFontSize(11);
+    docPdf.setTextColor(15, 23, 42);
+    docPdf.text(`Included Quarter-End Breakdown (${yearNum})`, layout.margin, secY);
 
-    const startMonthIdx = (qNum - 1) * 3;
-    const monthSummaryRows = [];
-    for (let mOffset = 0; mOffset < 3; mOffset++) {
-      const mDate = new Date(yearNum, startMonthIdx + mOffset, 1);
-      const ym = `${mDate.getFullYear()}-${String(mDate.getMonth() + 1).padStart(2, "0")}`;
+    docPdf.autoTable({
+      startY: secY + 3,
+      margin: { left: layout.margin, right: layout.margin },
+      head: [["Quarter", "1-on-1", "Group", "Mentoring", "Sessions", "Reached", "Total"]],
+      body: qRows,
+      theme: "grid",
+      headStyles: { fillColor: [67, 56, 202], textColor: 255, fontSize: 8, fontStyle: "bold" },
+      bodyStyles: { fontSize: 8, textColor: [30, 41, 59] },
+      columnStyles: {
+        0: { cellWidth: "auto" },
+        1: { cellWidth: 14, halign: "right" },
+        2: { cellWidth: 14, halign: "right" },
+        3: { cellWidth: 18, halign: "right" },
+        4: { cellWidth: 16, halign: "right" },
+        5: { cellWidth: 16, halign: "right" },
+        6: { cellWidth: 16, halign: "right" }
+      }
+    });
+
+    const mRows = [];
+    for (let mIdx = 0; mIdx < 12; mIdx++) {
+      const ym = `${yearNum}-${String(mIdx + 1).padStart(2, "0")}`;
       const mSnap = buildSnapshotFromRange(getRangeForSpec("monthly", ym), "monthly");
-      monthSummaryRows.push([
-        mSnap.label,
-        String(mSnap.uniqueSessionsCount),
+      const mLabel = new Date(yearNum, mIdx, 1).toLocaleDateString("en-US", { month: "long", year: "numeric" });
+      mRows.push([
+        mLabel,
         String(mSnap.formatCounts.oneOnOne),
         String(mSnap.formatCounts.group),
         String(mSnap.formatCounts.mentoring),
-        String(mSnap.formatCounts.mass || 0),
+        String(mSnap.uniqueSessionsCount),
         String(mSnap.uniqueReachedCount),
         String(mSnap.periodMeetings.length)
       ]);
     }
 
-    cursorY = helpers.drawSectionHeading(`${qSnap.label} — Month-by-Month Comparison`, cursorY);
-    docPdf.autoTable({
-      startY: cursorY,
-      head: [["Month", "Gatherings", "1-on-1", "Group", "Mentoring", "Mass", "Unique Reached", "Total Attendances"]],
-      body: monthSummaryRows,
-      styles: { fontSize: 8.2, cellPadding: 2.8, textColor: [30, 41, 59] },
-      headStyles: { fillColor: [15, 23, 42], textColor: [255, 255, 255], fontStyle: "bold" },
-      alternateRowStyles: { fillColor: [248, 250, 252] },
-      margin: { left: helpers.marginX, right: helpers.marginX }
-    });
-    cursorY = docPdf.lastAutoTable.finalY + 8;
-
-    for (let mOffset = 0; mOffset < 3; mOffset++) {
-      const mDate = new Date(yearNum, startMonthIdx + mOffset, 1);
-      const ym = `${mDate.getFullYear()}-${String(mDate.getMonth() + 1).padStart(2, "0")}`;
-      const mSnap = buildSnapshotFromRange(getRangeForSpec("monthly", ym), "monthly");
+    secY = (docPdf.lastAutoTable?.finalY || 150) + 8;
+    if (secY > layout.pageHeight - 40) {
       docPdf.addPage();
-      const mHeaderY = helpers.drawHeaderBanner(
-        `CBC Family Cavite — Monthly Report: ${mSnap.label}`,
-        `Part of ${qSnap.label} Closing Package (${mSnap.startStr} to ${mSnap.endStr})`
-      );
-      helpers.renderSnapshotSection(mSnap, mHeaderY);
+      secY = 18;
     }
+    docPdf.setFont("helvetica", "bold");
+    docPdf.setFontSize(11);
+    docPdf.setTextColor(15, 23, 42);
+    docPdf.text(`Included Month-End Breakdown (${yearNum})`, layout.margin, secY);
 
-    helpers.applyPageFooters();
-    docPdf.save(`CBC_Cavite_Quarter_End_Report_${qKey}.pdf`);
+    docPdf.autoTable({
+      startY: secY + 3,
+      margin: { left: layout.margin, right: layout.margin },
+      head: [["Month", "1-on-1", "Group", "Mentoring", "Sessions", "Reached", "Total"]],
+      body: mRows,
+      theme: "striped",
+      headStyles: { fillColor: [2, 132, 199], textColor: 255, fontSize: 8, fontStyle: "bold" },
+      bodyStyles: { fontSize: 8, textColor: [30, 41, 59] },
+      columnStyles: {
+        0: { cellWidth: "auto" },
+        1: { cellWidth: 14, halign: "right" },
+        2: { cellWidth: 14, halign: "right" },
+        3: { cellWidth: 18, halign: "right" },
+        4: { cellWidth: 16, halign: "right" },
+        5: { cellWidth: 16, halign: "right" },
+        6: { cellWidth: 16, halign: "right" }
+      }
+    });
+
+    appendSignOffBlock(docPdf, {
+      ...layout,
+      label: `${yearSnap.label} (Including All Quarter-End & Month-End Reports)`
+    });
+    finalizePageFooters(docPdf, layout);
+    docPdf.save(`CBC_Family_Cavite_Year_End_${yearNum}_with_Quarters_and_Months.pdf`);
     return;
   }
 
-  // YEAR-END CLOSING REPORT (Includes Annual Summary + All 4 Quarters + All 12 Months)
-  const yearNum = Number(selectedYearValue) || now.getFullYear();
-  const yRange = getRangeForSpec("yearly", String(yearNum));
-  const ySnap = buildSnapshotFromRange(yRange, "yearly");
-
-  const helpers = createPdfLayoutHelpers(docPdf, `Year-End Closing Report (${yearNum})`);
-  let cursorY = helpers.drawHeaderBanner(
-    `CBC Family Cavite — ${yearNum} Year-End Closing Report`,
-    `Full Annual Summary + Quarter-by-Quarter & Month-by-Month Reports (${yearNum}-01-01 to ${yearNum}-12-31)`
-  );
-
-  cursorY = helpers.renderSnapshotSection(ySnap, cursorY, "Annual Overview · ");
-
-  // Quarterly Rollup Table
-  docPdf.addPage();
-  cursorY = helpers.drawHeaderBanner(
-    `CBC Family Cavite — ${yearNum} Quarter-by-Quarter Summary`,
-    `Comparison of Q1, Q2, Q3, and Q4 for Year ${yearNum}`
-  );
-
-  const quarterSnaps = [];
-  const quarterSummaryRows = [];
-  for (let q = 1; q <= 4; q++) {
-    const qKey = `${yearNum}-Q${q}`;
-    const qSnap = buildSnapshotFromRange(getRangeForSpec("quarterly", qKey), "quarterly");
-    quarterSnaps.push(qSnap);
-    quarterSummaryRows.push([
-      qSnap.label,
-      String(qSnap.uniqueSessionsCount),
-      String(qSnap.formatCounts.oneOnOne),
-      String(qSnap.formatCounts.group),
-      String(qSnap.formatCounts.mentoring),
-      String(qSnap.formatCounts.mass || 0),
-      String(qSnap.uniqueReachedCount),
-      String(qSnap.periodMeetings.length)
-    ]);
-  }
-
-  cursorY = helpers.drawSectionHeading(`Year ${yearNum} — Quarterly Performance Matrix`, cursorY);
-  docPdf.autoTable({
-    startY: cursorY,
-    head: [["Quarter", "Gatherings", "1-on-1", "Group", "Mentoring", "Mass", "Unique Reached", "Total Attendances"]],
-    body: quarterSummaryRows,
-    styles: { fontSize: 8.2, cellPadding: 2.8, textColor: [30, 41, 59] },
-    headStyles: { fillColor: [15, 23, 42], textColor: [255, 255, 255], fontStyle: "bold" },
-    alternateRowStyles: { fillColor: [248, 250, 252] },
-    margin: { left: helpers.marginX, right: helpers.marginX }
+  const snap = getAnalyticsSnapshot();
+  const layout = writeSnapshotBodyToPdf(docPdf, snap, {
+    includeChart: true,
+    includeDetailSections: true,
+    fileTag: "Discipleship Analytics & Monitoring Report"
   });
-  cursorY = docPdf.lastAutoTable.finalY + 8;
-
-  // Monthly Rollup Table for all 12 Months
-  const monthSnaps = [];
-  const monthSummaryRows = [];
-  for (let m = 1; m <= 12; m++) {
-    const ym = `${yearNum}-${String(m).padStart(2, "0")}`;
-    const mSnap = buildSnapshotFromRange(getRangeForSpec("monthly", ym), "monthly");
-    monthSnaps.push(mSnap);
-    monthSummaryRows.push([
-      mSnap.label,
-      String(mSnap.uniqueSessionsCount),
-      String(mSnap.formatCounts.oneOnOne),
-      String(mSnap.formatCounts.group),
-      String(mSnap.formatCounts.mentoring),
-      String(mSnap.formatCounts.mass || 0),
-      String(mSnap.uniqueReachedCount),
-      String(mSnap.periodMeetings.length)
-    ]);
-  }
-
-  cursorY = helpers.drawSectionHeading(`Year ${yearNum} — Month-by-Month Performance Matrix`, cursorY);
-  docPdf.autoTable({
-    startY: cursorY,
-    head: [["Month", "Gatherings", "1-on-1", "Group", "Mentoring", "Mass", "Unique Reached", "Total Attendances"]],
-    body: monthSummaryRows,
-    styles: { fontSize: 7.8, cellPadding: 2.4, textColor: [30, 41, 59] },
-    headStyles: { fillColor: [30, 41, 59], textColor: [255, 255, 255], fontStyle: "bold" },
-    alternateRowStyles: { fillColor: [248, 250, 252] },
-    margin: { left: helpers.marginX, right: helpers.marginX }
-  });
-
-  // Detailed Quarter Reports (Q1 - Q4)
-  quarterSnaps.forEach(qSnap => {
-    docPdf.addPage();
-    const qHeaderY = helpers.drawHeaderBanner(
-      `CBC Family Cavite — Quarterly Report: ${qSnap.label}`,
-      `Year ${yearNum} Year-End Package (${qSnap.startStr} to ${qSnap.endStr})`
-    );
-    helpers.renderSnapshotSection(qSnap, qHeaderY);
-  });
-
-  // Detailed Monthly Reports (January - December)
-  monthSnaps.forEach(mSnap => {
-    docPdf.addPage();
-    const mHeaderY = helpers.drawHeaderBanner(
-      `CBC Family Cavite — Monthly Report: ${mSnap.label}`,
-      `Year ${yearNum} Year-End Package (${mSnap.startStr} to ${mSnap.endStr})`
-    );
-    helpers.renderSnapshotSection(mSnap, mHeaderY);
-  });
-
-  helpers.applyPageFooters();
-  docPdf.save(`CBC_Cavite_Year_End_Full_Report_${yearNum}.pdf`);
+  appendSignOffBlock(docPdf, { ...layout, label: snap.label });
+  finalizePageFooters(docPdf, layout);
+  docPdf.save(`CBC_Family_Cavite_Report_${analyticsPeriod}_${new Date().toISOString().slice(0, 10)}.pdf`);
 }
 
 document.getElementById("export-analytics-pdf").addEventListener("click", () => {
-  if (!window.jspdf || !window.jspdf.jsPDF) {
-    return showDialog("PDF library is still loading. Please try again in a moment.", "Library Loading");
-  }
-
-  const snap = getAnalyticsSnapshot();
-  const { jsPDF } = window.jspdf;
-  const docPdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-  const helpers = createPdfLayoutHelpers(docPdf, `Discipleship Analytics (${snap.label})`);
-
-  const cursorY = helpers.drawHeaderBanner(
-    "CBC Family Cavite — Discipleship Analytics Report",
-    `Period: ${snap.label} · ${snap.paceLabel}`
-  );
-  helpers.renderSnapshotSection(snap, cursorY);
-  helpers.applyPageFooters();
-  docPdf.save(`CBC_Cavite_Discipleship_Report_${snap.label.replace(/[^a-zA-Z0-9]+/g, "_")}.pdf`);
+  if (analyticsPeriod === "monthly") generateClosingPdfReport("month-end");
+  else if (analyticsPeriod === "quarterly") generateClosingPdfReport("quarter-end");
+  else if (analyticsPeriod === "yearly") generateClosingPdfReport("year-end");
+  else generateClosingPdfReport("current");
 });
 
 document.getElementById("export-analytics-csv").addEventListener("click", () => {
-  const { label, periodMeetings } = getAnalyticsSnapshot();
-  const rows = [
-    ["Report Period", label],
-    ["Date", "Format", "Disciple Nickname", "Disciple Full Name", "Discipler / Mentor", "Activity / Topic", "Photos Count"],
-    ...periodMeetings.map(s => {
-      const m = allDisciples.find(d => d.id === s.discipleId);
-      const typeLabel = s.meetingType === "mass"
-        ? "Mass"
-        : (s.meetingType === "mentoring" ? "Mentoring" : (s.meetingType === "group" ? "Group" : "1-on-1"));
-      return [
-        s.date,
-        typeLabel,
-        getNicknameOnlyName(m, "Unknown"),
-        getFullLegalName(m),
-        resolveLeaderForSession(s, m),
-        getSessionActivityLabel(s),
-        getPhotosForSession(s).length
-      ];
-    })
-  ];
-  const csvContent = "data:text/csv;charset=utf-8," + rows.map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
-  const link = document.createElement("a");
-  link.setAttribute("href", encodeURI(csvContent));
-  link.setAttribute("download", `CBC_Cavite_Discipleship_${label.replace(/[^a-zA-Z0-9]+/g, "_")}.csv`);
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
+  const snap = getAnalyticsSnapshot();
+  const {
+    label,
+    prevLabel,
+    formatCounts,
+    periodMeetings,
+    prevMeetings,
+    uniqueSessionsCount,
+    newReachedCount,
+    returningReachedCount,
+    photoSessionsCount,
+    unverifiedSessionCount,
+    allDisciplerSummaries,
+    topDisciples
+  } = snap;
+
+  let csv = `CBC Family Cavite Discipleship Analytics (${label})\n`;
+  csv += `Attendances,${periodMeetings.length},Previous (${prevLabel}),${prevMeetings.length},Delta,${periodMeetings.length - prevMeetings.length}\n`;
+  csv += `Unique Gatherings,${uniqueSessionsCount},1-on-1,${formatCounts.oneOnOne},Group,${formatCounts.group},Mentoring,${formatCounts.mentoring}\n`;
+  csv += `New Reached,${newReachedCount},Returning Reached,${returningReachedCount},With Photos,${photoSessionsCount},Unassigned/Non-Verified Logs,${unverifiedSessionCount}\n\n`;
+
+  csv += "ALL VERIFIED DISCIPLERS / MENTORS IN PERIOD\nDiscipler / Mentor,1-on-1,Group,Mentoring,Unique Reached,Total Attendances,Previous Period,Delta\n";
+  allDisciplerSummaries.forEach((d) => {
+    const delta = d.count - (d.prevCount || 0);
+    csv += `"${d.name.replace(/"/g, '""')}",${d.oneOnOne || 0},${d.group || 0},${d.mentoring || 0},${d.uniqueReachedCount ?? 0},${d.count},${d.prevCount || 0},${delta}\n`;
+  });
+
+  csv += "\nTOP DISCIPLES / MENTEES IN PERIOD\nDisciple / Mentee,Discipler,1-on-1,Group,Mentoring,Total Attendances,Previous Period,Delta\n";
+  topDisciples.forEach((d) => {
+    const delta = d.count - (d.prevCount || 0);
+    csv += `"${d.name.replace(/"/g, '""')}","${d.discipler.replace(/"/g, '""')}",${d.oneOnOne || 0},${d.group || 0},${d.mentoring || 0},${d.count},${d.prevCount || 0},${delta}\n`;
+  });
+
+  downloadFile(csv, `CBC_Family_Cavite_Analytics_${analyticsPeriod}.csv`, "text/csv");
 });
 
 document.getElementById("export-analytics-json").addEventListener("click", () => {
-  const snap = getAnalyticsSnapshot();
-  const payload = {
-    church: "CBC Family Cavite",
-    generatedAt: new Date().toISOString(),
-    period: snap.label,
-    summary: {
-      totalMembers: allDisciples.length,
-      periodMeetingsCount: snap.periodMeetings.length,
-      uniqueGatheringsCount: snap.uniqueSessionsCount,
-      uniqueReachedCount: snap.uniqueReachedCount,
-      newReachedCount: snap.newReachedCount,
-      returningReachedCount: snap.returningReachedCount,
-      formatBreakdown: snap.formatCounts,
-      topDisciplers: snap.topDisciplers,
-      honorableDisciplers: snap.honorableDisciplers,
-      topDisciples: snap.topDisciples,
-      honorableDisciples: snap.honorableDisciples
-    },
-    meetings: snap.periodMeetings
+  const snapshot = getAnalyticsSnapshot();
+  const serializable = {
+    ...snapshot,
+    allDisciplerSummaries: snapshot.allDisciplerSummaries.map(({ reachedIds, ...rest }) => rest)
   };
-  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+  downloadFile(JSON.stringify(serializable, null, 2), `CBC_Family_Cavite_Analytics_${analyticsPeriod}.json`, "application/json");
+});
+
+function downloadFile(content, filename, mimeType) {
+  const blob = new Blob([content], { type: mimeType });
   const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `CBC_Cavite_Discipleship_${snap.label.replace(/[^a-zA-Z0-9]+/g, "_")}.json`;
-  link.click();
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
   URL.revokeObjectURL(url);
-});
+}
 
 // ============================================================
-// 3. MASTER LIST VIEW
+// 3. MASTER LIST (CLEAN READ-ONLY + CENTERED INSTAGRAM POP-OUT)
 // ============================================================
-const mlSearchInput = document.getElementById("ml-search-input");
-const mlFilterInvolvement = document.getElementById("ml-filter-involvement");
-const mlFilterActivity = document.getElementById("ml-filter-activity");
-const mlViewTableBtn = document.getElementById("ml-view-table");
-const mlViewCardsBtn = document.getElementById("ml-view-cards");
-
-mlSearchInput.addEventListener("input", renderMasterList);
-mlFilterInvolvement.addEventListener("change", renderMasterList);
-mlFilterActivity.addEventListener("change", renderMasterList);
-
-mlViewTableBtn.addEventListener("click", () => {
+document.getElementById("ml-view-table").addEventListener("click", () => {
   masterListViewMode = "table";
-  mlViewTableBtn.className = "px-3 py-1.5 rounded-md text-xs font-semibold bg-white text-slate-900 shadow-2xs inline-flex items-center gap-1.5 transition cursor-pointer";
-  mlViewCardsBtn.className = "px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 inline-flex items-center gap-1.5 transition cursor-pointer";
+  document.getElementById("ml-table-container").classList.remove("hidden");
+  document.getElementById("ml-cards-container").classList.add("hidden");
+  document.getElementById("ml-view-table").className = "px-3 py-1.5 rounded-md text-xs font-semibold bg-white text-slate-900 shadow-2xs inline-flex items-center gap-1.5 transition cursor-pointer";
+  document.getElementById("ml-view-cards").className = "px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 inline-flex items-center gap-1.5 transition cursor-pointer";
   renderMasterList();
 });
 
-mlViewCardsBtn.addEventListener("click", () => {
+document.getElementById("ml-view-cards").addEventListener("click", () => {
   masterListViewMode = "cards";
-  mlViewCardsBtn.className = "px-3 py-1.5 rounded-md text-xs font-semibold bg-white text-slate-900 shadow-2xs inline-flex items-center gap-1.5 transition cursor-pointer";
-  mlViewTableBtn.className = "px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 inline-flex items-center gap-1.5 transition cursor-pointer";
+  document.getElementById("ml-cards-container").classList.remove("hidden");
+  document.getElementById("ml-table-container").classList.add("hidden");
+  document.getElementById("ml-view-cards").className = "px-3 py-1.5 rounded-md text-xs font-semibold bg-white text-slate-900 shadow-2xs inline-flex items-center gap-1.5 transition cursor-pointer";
+  document.getElementById("ml-view-table").className = "px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 inline-flex items-center gap-1.5 transition cursor-pointer";
   renderMasterList();
 });
 
-function getFilteredMasterList() {
-  const q = mlSearchInput.value.trim().toLowerCase();
-  const invFilter = mlFilterInvolvement.value;
-  const actFilter = mlFilterActivity.value;
-
-  return allDisciples.filter(d => {
-    const { first, last, nick } = getParsedNames(d);
-    const matchesSearch = !q ||
-      first.toLowerCase().includes(q) ||
-      last.toLowerCase().includes(q) ||
-      nick.toLowerCase().includes(q) ||
-      (d.discipler || "").toLowerCase().includes(q) ||
-      (d.gender || "").toLowerCase().includes(q);
-
-    const inv = d.involvement || "Disciple";
-    const matchesInv = invFilter === "ALL" || inv === invFilter;
-
-    const { effectiveStatus } = getComputedActivity(d);
-    const matchesAct = actFilter === "ALL" || effectiveStatus === actFilter;
-
-    return matchesSearch && matchesInv && matchesAct;
-  });
-}
-
-function getInvolvementPillClass(inv) {
-  if (inv === "Disciple Making Disciple") return "bg-slate-900 text-amber-300";
-  if (inv === "Discipler") return "bg-sky-50 text-sky-700 border border-sky-200";
-  if (inv === "Kids Disciple") return "bg-amber-50 text-amber-800 border border-amber-200";
-  return "bg-slate-100 text-slate-700";
-}
-
-function renderMasterList() {
-  enhanceMasterListSectionContrast();
-
-  const filtered = getFilteredMasterList();
-  const tableContainer = document.getElementById("ml-table-container");
-  const cardsContainer = document.getElementById("ml-cards-container");
-  const tbody = document.getElementById("ml-table-body");
-
-  if (masterListViewMode === "table") {
-    tableContainer.classList.remove("hidden");
-    cardsContainer.classList.add("hidden");
-
-    const tableEl = tableContainer.querySelector("table");
-    const theadRow = tableEl?.querySelector("thead tr");
-    if (theadRow && !theadRow.querySelector("th[data-col='gender']")) {
-      const ths = theadRow.querySelectorAll("th");
-      const genderTh = document.createElement("th");
-      genderTh.dataset.col = "gender";
-      genderTh.className = "p-3.5 text-left text-[11px] font-bold uppercase tracking-wider text-slate-500";
-      genderTh.textContent = "Gender";
-      if (ths.length >= 3) {
-        ths[2].insertAdjacentElement("afterend", genderTh);
-      } else {
-        theadRow.appendChild(genderTh);
-      }
-    }
-
-    if (filtered.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="7" class="p-8 text-center text-xs text-slate-400">No members match the selected filters.</td></tr>`;
-      return;
-    }
-
-    tbody.innerHTML = filtered.map(d => {
-      const { primary, secondary } = formatDisplayName(d);
-      const inv = d.involvement || "Disciple";
-      const act = getComputedActivity(d);
-      const lastMeet = getEffectiveLastMeeting(d);
-      const timeSince = getTimeSinceLastMeet(lastMeet);
-      const safeId = escapeHtml(d.id);
-
-      return `
-        <tr data-open-id="${safeId}" class="ml-table-row cursor-pointer">
-          <td class="p-3.5">
-            <div class="flex items-center gap-1.5 flex-wrap">
-              <p class="font-semibold text-slate-900">${escapeHtml(primary)}</p>
-              ${renderVerifiedBadge(inv, "sm", false)}
-            </div>
-            ${secondary ? `<p class="text-[11px] text-slate-400 mt-0.5">${escapeHtml(secondary)}</p>` : ""}
-          </td>
-          <td class="p-3.5 text-slate-700 font-medium">${escapeHtml(d.discipler || "Unassigned")}</td>
-          <td class="p-3.5"><span class="px-2.5 py-1 rounded-md text-xs font-semibold ${getInvolvementPillClass(inv)}">${escapeHtml(inv)}</span></td>
-          <td class="p-3.5">${renderGenderBadge(d.gender, true)}</td>
-          <td class="p-3.5">
-            <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${act.badgeClass}">${act.effectiveStatus}</span>
-          </td>
-          <td class="p-3.5 text-xs font-medium text-slate-700">${formatReadableDate(lastMeet)}</td>
-          <td class="p-3.5 text-xs text-slate-500">${timeSince.text}</td>
-        </tr>
-      `;
-    }).join("");
-  } else {
-    tableContainer.classList.add("hidden");
-    cardsContainer.classList.remove("hidden");
-
-    if (filtered.length === 0) {
-      cardsContainer.innerHTML = `<div class="col-span-full bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs text-slate-400">No members match the selected filters.</div>`;
-      return;
-    }
-
-    cardsContainer.innerHTML = filtered.map(d => {
-      const { primary, secondary } = formatDisplayName(d);
-      const inv = d.involvement || "Disciple";
-      const act = getComputedActivity(d);
-      const lastMeet = getEffectiveLastMeeting(d);
-      const timeSince = getTimeSinceLastMeet(lastMeet);
-      const safeId = escapeHtml(d.id);
-      const memberSessions = getDiscipleMeetings(d.id);
-
-      return `
-        <div data-open-id="${safeId}" class="notion-card bg-white rounded-2xl border border-slate-200 p-4 flex flex-col justify-between gap-3 cursor-pointer">
-          <div>
-            <div class="flex items-start justify-between gap-2">
-              <div class="min-w-0">
-                <div class="flex items-center gap-1.5 flex-wrap">
-                  <h4 class="font-bold text-sm text-slate-900 leading-snug truncate">${escapeHtml(primary)}</h4>
-                  ${renderVerifiedBadge(inv, "sm", false)}
-                </div>
-                ${secondary ? `<p class="text-[11px] text-slate-400 mt-0.5">${escapeHtml(secondary)}</p>` : ""}
-              </div>
-              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold shrink-0 ${act.cardBadgeClass}">${act.effectiveStatus}</span>
-            </div>
-
-            <div class="mt-3 pt-2.5 border-t border-slate-100 space-y-1 text-xs text-slate-600">
-              <p><span class="text-slate-400">Discipler:</span> <strong class="font-semibold text-slate-800">${escapeHtml(d.discipler || "Unassigned")}</strong></p>
-              <div class="flex flex-wrap items-center gap-1.5">
-                <span class="px-2 py-0.5 rounded text-[11px] font-semibold ${getInvolvementPillClass(inv)}">${escapeHtml(inv)}</span>
-                ${renderGenderBadge(d.gender, true)}
-              </div>
-              <p><span class="text-slate-400">Recent Meet:</span> ${formatReadableDate(lastMeet)}</p>
-              <p><span class="text-slate-400">Since Last Meet:</span> <span class="font-medium text-slate-700">${timeSince.text}</span></p>
-            </div>
-          </div>
-
-          <div class="flex items-center justify-between pt-2 border-t border-slate-100 text-[11px] text-slate-400">
-            <span>${memberSessions.length} logged ${memberSessions.length === 1 ? "meeting" : "meetings"}</span>
-            <span class="font-semibold text-amber-600">View profile &rarr;</span>
-          </div>
-        </div>
-      `;
-    }).join("");
-  }
-}
-
-document.getElementById("ml-table-body").addEventListener("click", (e) => {
-  const openTarget = e.target.closest("[data-open-id]");
-  if (openTarget) openMemberProfileModal(openTarget.dataset.openId);
+["ml-filter-involvement", "ml-filter-activity"].forEach(id => {
+  document.getElementById(id).addEventListener("change", renderMasterList);
 });
-
-document.getElementById("ml-cards-container").addEventListener("click", (e) => {
-  const openTarget = e.target.closest("[data-open-id]");
-  if (openTarget) openMemberProfileModal(openTarget.dataset.openId);
-});
+document.getElementById("ml-search-input").addEventListener("input", renderMasterList);
 
 document.getElementById("member-add-form").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -4006,617 +4242,202 @@ document.getElementById("member-add-form").addEventListener("submit", async (e) 
   const firstName = document.getElementById("add-firstName").value.trim();
   const lastName = document.getElementById("add-lastName").value.trim();
   const nickname = document.getElementById("add-nickname").value.trim();
-  const rawDiscipler = document.getElementById("add-discipler").value.trim();
-  const discipler = rawDiscipler && rawDiscipler !== "Unassigned"
-    ? canonicalizeLeaderName(rawDiscipler)
-    : "Unassigned";
+  const discipler = document.getElementById("add-discipler").value.trim();
   const involvement = document.getElementById("add-involvement").value;
-  const gender = normalizeGenderValue(document.getElementById("add-gender")?.value);
+  const nowIso = toLocalIsoDate(new Date());
 
-  if (!firstName || !lastName) return;
-  if (!gender) return showDialog("Please select Male or Female.", "Gender Required");
-
-  if (discipler !== "Unassigned") {
+  if (discipler && discipler.toLowerCase() !== "unassigned") {
     await saveDisciplerNameToDatabase(discipler);
+  }
+  if (isDisciplerInvolvement(involvement)) {
+    const label = nickname ? `${nickname} (${firstName} ${lastName})` : `${firstName} ${lastName}`;
+    await saveDisciplerNameToDatabase(label);
   }
 
   await addDoc(collection(db, "disciples"), {
     firstName,
     lastName,
     fullName: `${lastName}, ${firstName}`,
-    nickname,
+    nickname: nickname || firstName,
     discipler,
     involvement,
-    gender,
-    createdAt: serverTimestamp()
+    createdMonth: nowIso.slice(0, 7),
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp()
   });
-
   e.target.reset();
   refreshAllDisciplerDropdowns("Unassigned");
 });
 
-// ============================================================
-// INSTAGRAM-STYLE MEMBER PROFILE MODAL (NO @USERNAME, PHOTOS-ONLY GRID)
-// ============================================================
-const profileModal = document.getElementById("member-profile-modal");
-let activeProfileMemberId = null;
+function getInvolvementPillClass(involvement) {
+  switch (involvement) {
+    case "Disciple Making Disciple": return "bg-purple-50 text-purple-800 border border-purple-200";
+    case "Discipler": return "bg-indigo-50 text-indigo-800 border border-indigo-200";
+    case "Kids Disciple": return "bg-teal-50 text-teal-800 border border-teal-200";
+    default: return "bg-sky-50 text-sky-800 border border-sky-200";
+  }
+}
 
-function openMemberProfileModal(memberId) {
-  const member = allDisciples.find(d => d.id === memberId);
-  if (!member) return;
+function renderMasterList() {
+  enhanceMasterListSectionContrast();
 
-  activeProfileMemberId = memberId;
-  const { first, last, nick } = getParsedNames(member);
-  const fullLegalName = `${first} ${last}`.trim() || member.fullName || "Member";
-  const inv = member.involvement || "Disciple";
-  const act = getComputedActivity(member);
-  const lastMeet = getEffectiveLastMeeting(member);
-  const timeSince = getTimeSinceLastMeet(lastMeet);
+  const term = document.getElementById("ml-search-input").value.toLowerCase();
+  const roleFilter = document.getElementById("ml-filter-involvement").value;
+  const actFilter = document.getElementById("ml-filter-activity").value;
 
-  const initials = `${first.charAt(0) || ""}${last.charAt(0) || ""}`.toUpperCase() || "M";
-  const memberMeetings = getDiscipleMeetings(memberId)
-    .sort((a, b) => (b.date || "").localeCompare(a.date || ""));
-
-  const photoItems = [];
-  memberMeetings.forEach(s => {
-    const photos = getPhotosForSession(s);
-    photos.forEach(p => {
-      photoItems.push({
-        id: p.id,
-        name: p.name || "Meetup Photo",
-        webViewLink: p.webViewLink || `https://drive.google.com/file/d/${p.id}/view`,
-        date: s.date,
-        activity: getSessionActivityLabel(s)
-      });
-    });
+  const filtered = allDisciples.filter(d => {
+    const matchesSearch =
+      (d.fullName || "").toLowerCase().includes(term) ||
+      (d.firstName || "").toLowerCase().includes(term) ||
+      (d.lastName || "").toLowerCase().includes(term) ||
+      (d.nickname || "").toLowerCase().includes(term) ||
+      (d.discipler || "").toLowerCase().includes(term);
+    const matchesRole = roleFilter === "ALL" || d.involvement === roleFilter;
+    const { effectiveStatus } = getComputedActivity(d);
+    const matchesAct = actFilter === "ALL" || effectiveStatus === actFilter;
+    return matchesSearch && matchesRole && matchesAct;
   });
 
-  // Top Header: Verified badge only (No @username/handle)
-  const verifiedSlot = document.getElementById("ig-verified-badge-slot");
-  if (verifiedSlot) {
-    verifiedSlot.innerHTML = renderVerifiedBadge(inv, "md", true);
-  }
+  if (masterListViewMode === "table") {
+    const tbody = document.getElementById("ml-table-body");
+    if (filtered.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="7" class="p-8 text-center text-xs text-slate-400">No members match your current filters.</td></tr>`;
+      return;
+    }
 
-  document.getElementById("ig-avatar-initials").textContent = initials;
-  document.getElementById("ig-stat-meetings").textContent = memberMeetings.length;
-  document.getElementById("ig-stat-photos").textContent = photoItems.length;
-  document.getElementById("ig-stat-discipler").textContent = member.discipler || "Unassigned";
-
-  document.getElementById("ig-fullname").textContent = fullLegalName;
-
-  const nickPill = document.getElementById("ig-nickname-pill");
-  if (nick) {
-    nickPill.textContent = nick;
-    nickPill.classList.remove("hidden");
-  } else {
-    nickPill.classList.add("hidden");
-  }
-
-  const roleBadge = document.getElementById("ig-role-badge");
-  roleBadge.textContent = inv;
-  roleBadge.className = `text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${getInvolvementPillClass(inv)}`;
-
-  const genderBadgeSlot = document.getElementById("ig-gender-badge");
-  if (genderBadgeSlot) {
-    genderBadgeSlot.innerHTML = renderGenderBadge(member.gender, true);
-  }
-
-  const statusBadge = document.getElementById("ig-status-badge");
-  statusBadge.textContent = act.effectiveStatus;
-  statusBadge.className = `text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${act.badgeClass}`;
-
-  document.getElementById("ig-last-meet").textContent = formatReadableDate(lastMeet);
-  document.getElementById("ig-time-since").textContent = timeSince.text;
-
-  // Render 3-Column IG Square Photo Grid ONLY (Hover displays Activity & Date centered)
-  const photoGrid = document.getElementById("ig-photo-grid");
-  if (photoItems.length === 0) {
-    photoGrid.innerHTML = `
-      <div class="col-span-3 rounded-2xl border border-dashed border-slate-200 bg-slate-50/60 py-10 px-4 text-center">
-        <p class="text-xs font-semibold text-slate-600">No photos shared yet</p>
-        <p class="text-[11px] text-slate-400 mt-1">Photos uploaded to this disciple's meetings will appear in this 3-column grid.</p>
-      </div>
-    `;
-  } else {
-    photoGrid.innerHTML = photoItems.map(p => {
-      const thumbUrl = `https://drive.google.com/thumbnail?id=${encodeURIComponent(p.id)}&sz=w600`;
-      const fullUrl = `https://drive.google.com/thumbnail?id=${encodeURIComponent(p.id)}&sz=w2000`;
-      const safeActivity = escapeHtml(p.activity);
-      const safeDate = escapeHtml(formatReadableDate(p.date));
-      const fullCaption = escapeHtml(`${p.activity} — ${formatReadableDate(p.date)}`);
+    tbody.innerHTML = filtered.map(d => {
+      const { primary, secondary } = formatDisplayName(d);
+      const lastMeet = getEffectiveLastMeeting(d);
+      const sinceInfo = getTimeSinceLastMeet(lastMeet);
+      const { effectiveStatus, reason, badgeClass } = getComputedActivity(d);
+      const roleClass = getInvolvementPillClass(d.involvement);
+      const verifiedHtml = renderVerifiedBadge(d.involvement, "sm", false);
 
       return `
-        <button
-          type="button"
-          data-ig-photo-src="${fullUrl}"
-          data-ig-photo-caption="${fullCaption}"
-          data-ig-photo-link="${escapeHtml(p.webViewLink)}"
-          class="ig-grid-item group relative block w-full focus:outline-none cursor-pointer"
-        >
-          <img
-            src="${thumbUrl}"
-            alt="${fullCaption}"
-            loading="lazy"
-            class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-          />
-          <div class="absolute inset-0 bg-slate-950/60 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex flex-col items-center justify-center p-2.5 text-center text-white">
-            <span class="text-xs font-extrabold leading-snug line-clamp-2 drop-shadow-xs">${safeActivity}</span>
-            <span class="text-[10px] font-medium text-amber-200 mt-1">${safeDate}</span>
-          </div>
-        </button>
+        <tr class="ml-table-row hover:bg-amber-50/45 transition-colors">
+          <td class="p-3.5">
+            <div class="flex items-center gap-1.5 font-semibold text-slate-900">
+              <span>${escapeHtml(primary)}</span>
+              ${verifiedHtml}
+            </div>
+            ${secondary ? `<div class="text-[11px] text-slate-400">${escapeHtml(secondary)}</div>` : ""}
+          </td>
+          <td class="p-3.5 text-xs font-medium text-slate-700">
+            ${escapeHtml(d.discipler || "—")}
+          </td>
+          <td class="p-3.5">
+            <span class="px-2.5 py-0.5 rounded-md text-xs font-medium ${roleClass}">
+              ${escapeHtml(d.involvement || "Disciple")}
+            </span>
+          </td>
+          <td class="p-3.5 text-xs font-medium text-slate-700">
+            ${formatReadableDate(lastMeet)}
+          </td>
+          <td class="p-3.5 text-xs text-slate-500">
+            ${escapeHtml(sinceInfo.text)}
+          </td>
+          <td class="p-3.5">
+            <div class="flex flex-col items-start gap-0.5">
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${badgeClass}">
+                ${escapeHtml(effectiveStatus)}
+              </span>
+              <span class="text-[10px] text-slate-400">${escapeHtml(reason)}</span>
+            </div>
+          </td>
+          <td class="p-3.5 text-right">
+            <button data-action="open-edit-card" data-id="${escapeHtml(d.id)}" class="btn-interactive inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-50 hover:bg-indigo-600 text-sky-900 hover:text-white border border-sky-200/80 transition cursor-pointer">
+              Profile
+            </button>
+          </td>
+        </tr>
       `;
     }).join("");
-  }
+  } else {
+    const columns = [
+      { title: "Kids Disciple", pill: "bg-teal-100 text-teal-800" },
+      { title: "Disciple", pill: "bg-sky-100 text-sky-800" },
+      { title: "Discipler", pill: "bg-indigo-100 text-indigo-800" },
+      { title: "Disciple Making Disciple", pill: "bg-purple-100 text-purple-800" }
+    ];
 
-  profileModal.classList.remove("hidden");
-}
+    document.getElementById("ml-cards-container").innerHTML = columns.map(col => {
+      const items = filtered.filter(d => (d.involvement || "Disciple") === col.title);
+      const cardsHtml = items.map(d => {
+        const { primary, secondary } = formatDisplayName(d);
+        const lastMeet = getEffectiveLastMeeting(d);
+        const sinceInfo = getTimeSinceLastMeet(lastMeet);
+        const { effectiveStatus, cardBadgeClass } = getComputedActivity(d);
+        const verifiedHtml = renderVerifiedBadge(d.involvement, "sm", false);
 
-function closeMemberProfileModal() {
-  profileModal.classList.add("hidden");
-  activeProfileMemberId = null;
-}
-
-document.getElementById("close-profile-modal-btn").addEventListener("click", closeMemberProfileModal);
-profileModal.addEventListener("click", (e) => {
-  if (e.target === profileModal) closeMemberProfileModal();
-});
-
-document.getElementById("ig-edit-member-btn").addEventListener("click", () => {
-  if (!activeProfileMemberId) return;
-  const targetId = activeProfileMemberId;
-  closeMemberProfileModal();
-  openMemberEditModal(targetId);
-});
-
-document.getElementById("ig-delete-member-btn").addEventListener("click", async () => {
-  if (!activeProfileMemberId) return;
-  const targetId = activeProfileMemberId;
-  const member = allDisciples.find(d => d.id === targetId);
-  const label = member ? formatDisplayName(member).primary : "this member";
-
-  const confirmed = await showConfirm(
-    `Are you sure you want to delete "${label}" from the master list?`,
-    "Delete Member",
-    "Delete",
-    "danger"
-  );
-  if (confirmed) {
-    await deleteDoc(doc(db, "disciples", targetId));
-    closeMemberProfileModal();
-  }
-});
-
-document.getElementById("ig-photo-grid").addEventListener("click", (e) => {
-  const tile = e.target.closest("[data-ig-photo-src]");
-  if (!tile) return;
-  openPhotoLightbox({
-    src: tile.dataset.igPhotoSrc,
-    caption: tile.dataset.igPhotoCaption,
-    driveUrl: tile.dataset.igPhotoLink
-  });
-});
-
-// ============================================================
-// MEMBER DETAIL & EDIT DRAWER
-// ============================================================
-const memberModal = document.getElementById("member-edit-modal");
-
-function refreshMemberDrawerActivityPreview() {
-  const id = document.getElementById("edit-member-id").value;
-  const member = allDisciples.find(d => d.id === id);
-  if (!member) return;
-
-  const recentDate = getEffectiveLastMeeting(member);
-  const act = getComputedActivity(member);
-  const timeSince = getTimeSinceLastMeet(recentDate);
-
-  document.getElementById("edit-recentMeeting-display").textContent = formatReadableDate(recentDate);
-  document.getElementById("edit-daysSince-display").textContent = recentDate ? `(${timeSince.text})` : "(No meetings on calendar)";
-
-  const badge = document.getElementById("edit-status-badge");
-  badge.textContent = act.effectiveStatus;
-  badge.className = `px-3 py-1 rounded-full text-xs font-semibold ${act.badgeClass}`;
-  document.getElementById("edit-status-reason").textContent = act.reason;
-}
-
-function renderMemberSessionsList(memberId) {
-  const listEl = document.getElementById("edit-sessions-list");
-  const countEl = document.getElementById("edit-sessions-count");
-  const memberSessions = getDiscipleMeetings(memberId)
-    .sort((a, b) => (b.date || "").localeCompare(a.date || ""));
-
-  countEl.textContent = `${memberSessions.length} ${memberSessions.length === 1 ? "meeting" : "meetings"}`;
-
-  if (memberSessions.length === 0) {
-    listEl.innerHTML = `<p class="text-xs text-slate-400 bg-slate-50 border border-slate-200/80 rounded-xl px-4 py-4 text-center">No logged meetings for this member yet.</p>`;
-    return;
-  }
-
-  listEl.innerHTML = memberSessions.map(s => {
-    const photos = getPhotosForSession(s);
-    const thumbsHtml = photos.length > 0
-      ? `<div class="mt-2.5 flex flex-wrap gap-2">${photos.map(p => {
-          const thumbUrl = `https://drive.google.com/thumbnail?id=${encodeURIComponent(p.id)}&sz=w300`;
-          const fullUrl = `https://drive.google.com/thumbnail?id=${encodeURIComponent(p.id)}&sz=w2000`;
-          const webLink = escapeHtml(p.webViewLink || `https://drive.google.com/file/d/${p.id}/view`);
-          const caption = escapeHtml(`${getSessionActivityLabel(s)} — ${formatReadableDate(s.date)}`);
-          return `
-            <button type="button" data-lightbox-src="${fullUrl}" data-lightbox-caption="${caption}" data-lightbox-link="${webLink}" class="group relative w-14 h-14 rounded-lg overflow-hidden border border-slate-200 bg-slate-100 shrink-0 cursor-pointer">
-              <img src="${thumbUrl}" alt="${caption}" class="w-full h-full object-cover group-hover:scale-105 transition-transform" />
-            </button>
-          `;
-        }).join("")}</div>`
-      : "";
-
-    const batchNotice = isBatchMeetingType(s.meetingType)
-      ? `<span class="text-[10px] font-medium text-slate-400 ml-1">(Synced batch)</span>`
-      : "";
-
-    return `
-      <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70">
-        <div class="flex items-start justify-between gap-2">
-          <div>
-            <div class="flex flex-wrap items-center gap-1.5">
-              ${getMeetingTypeBadge(s.meetingType)}
-              <span class="text-xs font-bold text-slate-900">${escapeHtml(getSessionActivityLabel(s))}</span>
-              <span class="text-xs text-slate-500">· ${formatReadableDate(s.date)}</span>
-              ${batchNotice}
+        return `
+          <div data-action="open-edit-card" data-id="${escapeHtml(d.id)}" class="notion-card cursor-pointer bg-white p-4 rounded-xl border border-slate-200 hover:border-amber-300 shadow-2xs space-y-2.5">
+            <div class="flex justify-between items-start gap-2">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <p class="font-bold text-sm text-slate-900 leading-snug truncate">${escapeHtml(primary)}</p>
+                ${verifiedHtml}
+              </div>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${cardBadgeClass}">${escapeHtml(effectiveStatus)}</span>
+            </div>
+            ${secondary ? `<p class="text-[11px] text-slate-400">${escapeHtml(secondary)}</p>` : ""}
+            <div class="pt-2.5 border-t border-slate-100 text-[11px] text-slate-600 space-y-1">
+              <div class="flex justify-between">
+                <span class="text-slate-400">Discipler:</span>
+                <span class="font-semibold text-slate-800">${escapeHtml(d.discipler || "—")}</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-slate-400">Recent Meeting:</span>
+                <span class="font-medium text-slate-800">${formatReadableDate(lastMeet)}</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-slate-400">Elapsed:</span>
+                <span class="text-slate-500">${escapeHtml(sinceInfo.text)}</span>
+              </div>
+            </div>
+            <div class="pt-1 flex justify-end">
+              <span class="text-[11px] font-semibold text-sky-700 hover:text-amber-600">View Profile &rarr;</span>
             </div>
           </div>
-          <div class="flex items-center gap-2 shrink-0">
-            <button type="button" data-edit-session-id="${escapeHtml(s.id)}" class="text-[11px] font-semibold text-amber-600 hover:text-amber-700 cursor-pointer">Edit</button>
-            <button type="button" data-del-session-id="${escapeHtml(s.id)}" class="text-[11px] font-semibold text-rose-500 hover:text-rose-700 cursor-pointer">Delete</button>
-          </div>
-        </div>
-        ${thumbsHtml}
-      </div>
-    `;
-  }).join("");
-}
+        `;
+      }).join("");
 
-function openMemberEditModal(memberId) {
-  const member = allDisciples.find(d => d.id === memberId);
-  if (!member) return;
-
-  const { first, last, nick } = getParsedNames(member);
-  document.getElementById("edit-member-id").value = member.id;
-  document.getElementById("edit-firstName").value = first;
-  document.getElementById("edit-lastName").value = last;
-  document.getElementById("edit-nickname").value = nick;
-  const disciplerVal = member.discipler ? canonicalizeLeaderName(member.discipler) : "Unassigned";
-  document.getElementById("edit-discipler").value = disciplerVal;
-  refreshAllDisciplerDropdowns(disciplerVal);
-  document.getElementById("edit-involvement").value = member.involvement || "Disciple";
-  const editGenderEl = document.getElementById("edit-gender");
-  if (editGenderEl) editGenderEl.value = normalizeGenderValue(member.gender);
-
-  const initials = `${first.charAt(0) || ""}${last.charAt(0) || ""}`.toUpperCase() || "M";
-  document.getElementById("edit-avatar-initials").textContent = initials;
-  document.getElementById("edit-card-header-title").textContent = formatDisplayName(member).primary;
-
-  refreshMemberDrawerActivityPreview();
-  renderMemberSessionsList(member.id);
-  memberModal.classList.remove("hidden");
-}
-
-function closeMemberEditModal() {
-  memberModal.classList.add("hidden");
-}
-
-document.getElementById("close-member-modal-btn").addEventListener("click", closeMemberEditModal);
-document.getElementById("cancel-member-modal-btn").addEventListener("click", closeMemberEditModal);
-memberModal.addEventListener("click", (e) => {
-  if (e.target === memberModal) closeMemberEditModal();
-});
-
-document.getElementById("edit-log-calendar-btn").addEventListener("click", () => {
-  const memberId = document.getElementById("edit-member-id").value;
-  closeMemberEditModal();
-  switchTab("calendar");
-  openEventModalForCreate(toLocalIsoDate(new Date()), memberId);
-});
-
-document.getElementById("edit-sessions-list").addEventListener("click", async (e) => {
-  const photoBtn = e.target.closest("[data-lightbox-src]");
-  if (photoBtn) {
-    openPhotoLightbox({
-      src: photoBtn.dataset.lightboxSrc,
-      caption: photoBtn.dataset.lightboxCaption,
-      driveUrl: photoBtn.dataset.lightboxLink
-    });
-    return;
-  }
-
-  const editBtn = e.target.closest("[data-edit-session-id]");
-  if (editBtn) {
-    const session = allSessions.find(s => s.id === editBtn.dataset.editSessionId);
-    if (session) {
-      closeMemberEditModal();
-      switchTab("calendar");
-      openEventModalForEdit(session);
-    }
-    return;
-  }
-
-  const delBtn = e.target.closest("[data-del-session-id]");
-  if (!delBtn) return;
-
-  const session = allSessions.find(s => s.id === delBtn.dataset.delSessionId);
-  if (!session) return;
-
-  if (isBatchMeetingType(session.meetingType)) {
-    const batchKey = getGroupBatchKey(session);
-    const matchingDocs = allSessions.filter(s => s.meetingType === session.meetingType && getGroupBatchKey(s) === batchKey);
-    const batchNoun = session.meetingType === "mass" ? "Mass Discipleship" : (session.meetingType === "mentoring" ? "Mentoring" : "Group");
-    const confirmed = await showConfirm(
-      `This meeting is part of a ${batchNoun} session (${matchingDocs.length} attendees). Deleting it will remove the event and any attached Drive photos for all attendees. Continue?`,
-      `Delete ${batchNoun} Meeting`,
-      "Delete All",
-      "danger"
-    );
-    if (confirmed) {
-      const photoIds = matchingDocs.flatMap(d => (d.drivePhotos || []).map(p => p.id));
-      try {
-        await deleteDrivePhotosByIds(photoIds);
-      } catch (err) {
-        console.warn("Could not delete Drive photos:", err);
-      }
-      const batch = writeBatch(db);
-      matchingDocs.forEach(d => batch.delete(doc(db, "sessions", d.id)));
-      await batch.commit();
-      const memberId = document.getElementById("edit-member-id").value;
-      renderMemberSessionsList(memberId);
-      refreshMemberDrawerActivityPreview();
-    }
-    return;
-  }
-
-  const confirmed = await showConfirm(
-    "Delete this logged meeting and any attached Google Drive photos?",
-    "Delete Meeting",
-    "Delete",
-    "danger"
-  );
-  if (confirmed) {
-    const photoIds = (session.drivePhotos || []).map(p => p.id);
-    try {
-      await deleteDrivePhotosByIds(photoIds);
-    } catch (err) {
-      console.warn("Could not delete Drive photos:", err);
-    }
-    await deleteDoc(doc(db, "sessions", delBtn.dataset.delSessionId));
-    const memberId = document.getElementById("edit-member-id").value;
-    renderMemberSessionsList(memberId);
-    refreshMemberDrawerActivityPreview();
-  }
-});
-
-document.getElementById("member-edit-form").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const id = document.getElementById("edit-member-id").value;
-  const firstName = document.getElementById("edit-firstName").value.trim();
-  const lastName = document.getElementById("edit-lastName").value.trim();
-  const nickname = document.getElementById("edit-nickname").value.trim();
-  const rawDiscipler = document.getElementById("edit-discipler").value.trim();
-  const discipler = rawDiscipler && rawDiscipler !== "Unassigned"
-    ? canonicalizeLeaderName(rawDiscipler)
-    : "Unassigned";
-  const involvement = document.getElementById("edit-involvement").value;
-  const gender = normalizeGenderValue(document.getElementById("edit-gender")?.value);
-
-  if (!gender) return showDialog("Please select Male or Female.", "Gender Required");
-
-  if (discipler !== "Unassigned") {
-    await saveDisciplerNameToDatabase(discipler);
-  }
-
-  await updateDoc(doc(db, "disciples", id), {
-    firstName,
-    lastName,
-    fullName: `${lastName}, ${firstName}`,
-    nickname,
-    discipler,
-    involvement,
-    gender
-  });
-
-  closeMemberEditModal();
-});
-
-document.getElementById("edit-delete-member").addEventListener("click", async () => {
-  const id = document.getElementById("edit-member-id").value;
-  const confirmed = await showConfirm(
-    "Delete this member from the master list?",
-    "Delete Member",
-    "Delete",
-    "danger"
-  );
-  if (confirmed) {
-    await deleteDoc(doc(db, "disciples", id));
-    closeMemberEditModal();
-  }
-});
-
-// CSV Bulk Importer
-document.getElementById("csv-upload").addEventListener("change", (e) => {
-  const file = e.target.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = async (event) => {
-    const lines = event.target.result.split(/\r?\n/).filter(l => l.trim());
-    if (lines.length < 2) return;
-    const headers = lines[0].split(",").map(h => h.trim().toLowerCase());
-    let imported = 0;
-
-    for (let i = 1; i < lines.length; i++) {
-      const cols = lines[i].match(/(".*?"|[^",\s]+)(?=\s*,|\s*$)/g)?.map(v => v.replace(/^"|"$/g, "").trim()) || [];
-      if (!cols.length) continue;
-
-      const row = {};
-      headers.forEach((h, idx) => row[h] = cols[idx] || "");
-
-      let firstName = row["first name"] || row["firstname"] || "";
-      let lastName = row["last name"] || row["lastname"] || "";
-      const fullName = row["full name"] || row["name"] || `${lastName}, ${firstName}`;
-      if ((!firstName || !lastName) && fullName.includes(",")) {
-        const parts = fullName.split(",");
-        lastName = parts[0].trim();
-        firstName = parts[1]?.trim() || "";
-      }
-
-      const rawDisc = (row["discipler"] || "Unassigned").trim();
-      const normalizedDisc = rawDisc && rawDisc.toLowerCase() !== "unassigned"
-        ? canonicalizeLeaderName(rawDisc)
-        : "Unassigned";
-
-      await addDoc(collection(db, "disciples"), {
-        firstName,
-        lastName,
-        fullName: lastName && firstName ? `${lastName}, ${firstName}` : fullName,
-        nickname: row["nickname"] || "",
-        discipler: normalizedDisc,
-        involvement: row["involvement"] || "Disciple",
-        gender: normalizeGenderValue(row["gender"] || row["sex"] || ""),
-        createdAt: serverTimestamp()
-      });
-      imported++;
-    }
-    showDialog(`Successfully imported ${imported} members into the Master List.`, "CSV Import Complete", "success");
-    e.target.value = "";
-  };
-  reader.readAsText(file);
-});
-
-// ============================================================
-// 4. CALENDAR OF MEETINGS & CENTRAL GOOGLE DRIVE PHOTO ATTACHMENTS
-// ============================================================
-const eventModal = document.getElementById("event-modal");
-const deleteEventBtn = document.getElementById("delete-event-btn");
-const photoInput = document.getElementById("ev-photo-input");
-const photoDropzone = document.getElementById("ev-photo-dropzone");
-const savedPhotosGrid = document.getElementById("ev-saved-photos-grid");
-const pendingPhotosGrid = document.getElementById("ev-pending-photos-grid");
-const uploadStatusEl = document.getElementById("ev-upload-status");
-const evSubmitBtn = document.getElementById("ev-submit-btn");
-
-let pendingPhotoFiles = [];
-let existingSavedPhotos = [];
-let photosMarkedForDeletion = [];
-
-function renderPhotoAttachmentGrids() {
-  if (existingSavedPhotos.length > 0) {
-    savedPhotosGrid.classList.remove("hidden");
-    savedPhotosGrid.innerHTML = existingSavedPhotos.map((photo, idx) => {
-      const thumbUrl = `https://drive.google.com/thumbnail?id=${encodeURIComponent(photo.id)}&sz=w300`;
-      const fullUrl = `https://drive.google.com/thumbnail?id=${encodeURIComponent(photo.id)}&sz=w2000`;
-      const webLink = escapeHtml(photo.webViewLink || `https://drive.google.com/file/d/${photo.id}/view`);
       return `
-        <div class="relative rounded-xl overflow-hidden border border-slate-200 bg-slate-100 aspect-square group">
-          <img src="${thumbUrl}" alt="Saved photo" class="w-full h-full object-cover" />
-          <div class="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5">
-            <button type="button" data-modal-preview-src="${fullUrl}" data-modal-preview-link="${webLink}" class="px-2 py-1 rounded bg-white text-slate-900 text-[10px] font-bold cursor-pointer">View</button>
-            <button type="button" data-remove-saved-idx="${idx}" class="px-2 py-1 rounded bg-rose-600 text-white text-[10px] font-bold cursor-pointer">Remove</button>
+        <div class="bg-gradient-to-b from-slate-100/90 to-sky-50/40 p-3 rounded-xl border border-slate-200/90 space-y-2.5">
+          <div class="flex justify-between items-center px-1">
+            <span class="px-2.5 py-0.5 rounded text-xs font-bold ${col.pill}">${escapeHtml(col.title)}</span>
+            <span class="text-xs font-bold text-slate-400">${items.length}</span>
           </div>
+          <div class="space-y-2.5">${cardsHtml || `<p class="text-xs text-slate-400 text-center py-6">No members</p>`}</div>
         </div>
       `;
     }).join("");
-  } else {
-    savedPhotosGrid.classList.add("hidden");
-    savedPhotosGrid.innerHTML = "";
-  }
-
-  if (pendingPhotoFiles.length > 0) {
-    pendingPhotosGrid.classList.remove("hidden");
-    pendingPhotosGrid.innerHTML = pendingPhotoFiles.map((file, idx) => {
-      const previewUrl = URL.createObjectURL(file);
-      return `
-        <div class="relative rounded-xl overflow-hidden border-2 border-amber-400 bg-amber-50 aspect-square group">
-          <img src="${previewUrl}" alt="New photo" class="w-full h-full object-cover" />
-          <span class="absolute top-1 left-1 bg-amber-400 text-slate-950 text-[9px] font-extrabold px-1.5 py-0.5 rounded">NEW</span>
-          <button type="button" data-remove-pending-idx="${idx}" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-slate-900/80 text-white text-xs font-bold flex items-center justify-center hover:bg-rose-600 cursor-pointer">&times;</button>
-        </div>
-      `;
-    }).join("");
-  } else {
-    pendingPhotosGrid.classList.add("hidden");
-    pendingPhotosGrid.innerHTML = "";
   }
 }
 
-function addPendingPhotos(fileList) {
-  const validImages = Array.from(fileList || []).filter(f => f.type.startsWith("image/"));
-  if (validImages.length === 0) return;
-  pendingPhotoFiles.push(...validImages);
-  renderPhotoAttachmentGrids();
+// ============================================================
+// 4. CALENDAR OF MEETINGS
+// ============================================================
+function getRoleEventTheme(involvement, meetingType = "one-on-one") {
+  if (meetingType === "mentoring") {
+    return { pillClass: "bg-indigo-50 text-indigo-950 border-l-4 border-indigo-600 hover:bg-indigo-100" };
+  }
+  if (meetingType === "group") {
+    return { pillClass: "bg-amber-50 text-amber-950 border-l-4 border-amber-500 hover:bg-amber-100" };
+  }
+  switch (involvement) {
+    case "Disciple Making Disciple":
+      return { pillClass: "bg-purple-50 text-purple-900 border-l-4 border-purple-600 hover:bg-purple-100" };
+    case "Discipler":
+      return { pillClass: "bg-indigo-50 text-indigo-900 border-l-4 border-indigo-600 hover:bg-indigo-100" };
+    case "Kids Disciple":
+      return { pillClass: "bg-teal-50 text-teal-900 border-l-4 border-teal-600 hover:bg-teal-100" };
+    default:
+      return { pillClass: "bg-sky-50 text-sky-900 border-l-4 border-sky-600 hover:bg-sky-100" };
+  }
 }
 
-photoDropzone.addEventListener("click", () => photoInput.click());
-photoInput.addEventListener("change", (e) => {
-  addPendingPhotos(e.target.files);
-  e.target.value = "";
-});
-
-photoDropzone.addEventListener("dragover", (e) => {
-  e.preventDefault();
-  photoDropzone.classList.add("drag-over");
-});
-photoDropzone.addEventListener("dragleave", () => {
-  photoDropzone.classList.remove("drag-over");
-});
-photoDropzone.addEventListener("drop", (e) => {
-  e.preventDefault();
-  photoDropzone.classList.remove("drag-over");
-  addPendingPhotos(e.dataTransfer.files);
-});
-
-savedPhotosGrid.addEventListener("click", (e) => {
-  const prevBtn = e.target.closest("[data-modal-preview-src]");
-  if (prevBtn) {
-    openPhotoLightbox({
-      src: prevBtn.dataset.modalPreviewSrc,
-      caption: "Attached Meetup Photo",
-      driveUrl: prevBtn.dataset.modalPreviewLink
-    });
-    return;
-  }
-  const remBtn = e.target.closest("[data-remove-saved-idx]");
-  if (remBtn) {
-    const idx = Number(remBtn.dataset.removeSavedIdx);
-    const removedPhoto = existingSavedPhotos[idx];
-    if (removedPhoto && removedPhoto.id) {
-      photosMarkedForDeletion.push(removedPhoto.id);
-    }
-    existingSavedPhotos.splice(idx, 1);
-    renderPhotoAttachmentGrids();
-  }
-});
-
-pendingPhotosGrid.addEventListener("click", (e) => {
-  const remBtn = e.target.closest("[data-remove-pending-idx]");
-  if (remBtn) {
-    pendingPhotoFiles.splice(Number(remBtn.dataset.removePendingIdx), 1);
-    renderPhotoAttachmentGrids();
-  }
-});
-
-// Lightbox Controls
-const lightboxModal = document.getElementById("photo-lightbox-modal");
-function openPhotoLightbox({ src, caption, driveUrl }) {
-  document.getElementById("lightbox-img").src = src;
-  document.getElementById("lightbox-caption").textContent = caption || "Meetup Photo";
-  document.getElementById("lightbox-drive-link").href = driveUrl || "#";
-  lightboxModal.classList.remove("hidden");
-}
-document.getElementById("close-lightbox-btn").addEventListener("click", () => lightboxModal.classList.add("hidden"));
-lightboxModal.addEventListener("click", (e) => {
-  if (e.target === lightboxModal) lightboxModal.classList.add("hidden");
-});
-
-function renderCalendar() {
-  enhanceAppSurfacesPalette();
-  const calEl = document.getElementById("fullcalendar-el");
-  const events = [];
-  const groupedCalendarMap = new Map();
+function buildCalendarEvents() {
+  const calendarEvents = [];
+  const groupedBatches = new Map();
 
   allSessions.forEach(s => {
     if (!s.date) return;
@@ -4626,85 +4447,135 @@ function renderCalendar() {
       const leaderName = resolveLeaderForSession(s, member);
       const batchKey = getGroupBatchKey(s);
 
-      if (!groupedCalendarMap.has(batchKey)) {
-        const entry = {
-          type: s.meetingType,
-          batchKey,
+      if (!groupedBatches.has(batchKey)) {
+        groupedBatches.set(batchKey, {
+          groupBatchId: batchKey,
+          meetingType: s.meetingType,
           leaderName,
           date: s.date,
           activity: getSessionActivityLabel(s),
           sessions: [],
-          photos: []
-        };
-        groupedCalendarMap.set(batchKey, entry);
+          drivePhotos: []
+        });
       }
-
-      const entry = groupedCalendarMap.get(batchKey);
+      const entry = groupedBatches.get(batchKey);
       entry.sessions.push(s);
-      if (entry.photos.length === 0) {
-        const foundPhotos = getPhotosForSession(s);
-        if (foundPhotos.length > 0) entry.photos = foundPhotos;
+      if (Array.isArray(s.drivePhotos) && s.drivePhotos.length > 0 && entry.drivePhotos.length === 0) {
+        entry.drivePhotos = s.drivePhotos;
       }
-      return;
+    } else {
+      const member = allDisciples.find(d => d.id === s.discipleId);
+      const { primary } = formatDisplayName(member);
+      const activityText = getSessionActivityLabel(s);
+
+      calendarEvents.push({
+        id: s.id,
+        title: `${primary} — ${activityText}`,
+        start: s.date,
+        allDay: true,
+        extendedProps: {
+          ...s,
+          isGroupEvent: false,
+          isMentoringEvent: false,
+          displayTitle: primary,
+          subTitle: activityText,
+          involvement: member?.involvement || "Disciple",
+          drivePhotos: Array.isArray(s.drivePhotos) ? s.drivePhotos : []
+        }
+      });
     }
-
-    const member = allDisciples.find(d => d.id === s.discipleId);
-    const { primary } = formatDisplayName(member);
-    const activityLabel = getSessionActivityLabel(s);
-    const photoCount = getPhotosForSession(s).length;
-    const photoBadge = photoCount > 0 ? ` [${photoCount} photo${photoCount > 1 ? "s" : ""}]` : "";
-
-    events.push({
-      id: s.id,
-      title: `${primary} — ${activityLabel}${photoBadge}`,
-      start: s.date,
-      allDay: true,
-      backgroundColor: "#fef3c7",
-      borderColor: "#f59e0b",
-      textColor: "#78350f",
-      extendedProps: { session: s }
-    });
   });
 
-  groupedCalendarMap.forEach(grp => {
-    const isMentoring = grp.type === "mentoring";
-    const isMass = grp.type === "mass";
-    const photoCount = grp.photos.length;
-    const photoBadge = photoCount > 0 ? ` [${photoCount} photo${photoCount > 1 ? "s" : ""}]` : "";
-    const attendeeCount = grp.sessions.length;
-    const prefix = isMass ? "MASS" : (isMentoring ? "MENTOR" : "GROUP");
+  groupedBatches.forEach((group) => {
+    const count = group.sessions.length;
+    const isMentoring = group.meetingType === "mentoring";
+    const attendeeLabel = isMentoring
+      ? `${count} ${count === 1 ? "mentee" : "mentees"}`
+      : `${count} ${count === 1 ? "disciple" : "disciples"}`;
+    const prefix = isMentoring ? "MTR" : "GRP";
 
-    events.push({
-      id: grp.batchKey,
-      title: `${prefix}: ${grp.leaderName} (${attendeeCount}) — ${grp.activity}${photoBadge}`,
-      start: grp.date,
+    calendarEvents.push({
+      id: group.groupBatchId,
+      title: `${prefix} ${group.leaderName} — ${group.activity} (${attendeeLabel})`,
+      start: group.date,
       allDay: true,
-      backgroundColor: isMass ? "#f3e8ff" : (isMentoring ? "#e0e7ff" : "#e0f2fe"),
-      borderColor: isMass ? "#9333ea" : (isMentoring ? "#6366f1" : "#0284c7"),
-      textColor: isMass ? "#581c87" : (isMentoring ? "#312e81" : "#0c4a6e"),
       extendedProps: {
-        session: grp.sessions[0],
-        groupSessions: grp.sessions
+        isGroupEvent: true,
+        isMentoringEvent: isMentoring,
+        meetingType: group.meetingType,
+        groupBatchId: group.groupBatchId,
+        mentor: isMentoring ? group.leaderName : "",
+        disciplerName: group.leaderName,
+        date: group.date,
+        activity: group.activity,
+        sessions: group.sessions,
+        displayTitle: group.leaderName,
+        subTitle: `${group.activity} · ${attendeeLabel}`,
+        involvement: isMentoring ? "Mentoring" : "Group",
+        drivePhotos: group.drivePhotos
       }
     });
   });
+
+  return calendarEvents;
+}
+
+function renderCalendar() {
+  enhanceAppSurfacesPalette();
+  const calEl = document.getElementById("fullcalendar-el");
+  if (!calEl || !window.FullCalendar) return;
+
+  const events = buildCalendarEvents();
 
   if (!calendarInstance) {
     calendarInstance = new FullCalendar.Calendar(calEl, {
       initialView: "dayGridMonth",
       height: "auto",
-      headerToolbar: {
-        left: "prev,next today",
-        center: "title",
-        right: "dayGridMonth,listMonth"
-      },
+      expandRows: true,
+      nowIndicator: true,
+      buttonText: { today: "Today", month: "Month", week: "Week", day: "Day", list: "Agenda" },
+      headerToolbar: { left: "prev,next today", center: "title", right: "dayGridMonth,timeGridWeek,timeGridDay,listMonth" },
+      editable: true,
+      selectable: true,
+      dayMaxEvents: 4,
       events,
-      dateClick(info) {
-        openEventModalForCreate(info.dateStr);
+      eventContent: (arg) => {
+        const props = arg.event.extendedProps;
+        const mType = props.meetingType || (props.isGroupEvent ? "group" : "one-on-one");
+        const theme = getRoleEventTheme(props.involvement, mType);
+        const badgeHtml = mType === "mentoring"
+          ? `<span class="text-[9px] font-extrabold uppercase tracking-wider px-1.5 py-0.2 rounded bg-indigo-500/20 text-indigo-950 mr-1">MTR</span>`
+          : (mType === "group"
+            ? `<span class="text-[9px] font-extrabold uppercase tracking-wider px-1.5 py-0.2 rounded bg-amber-400/30 text-amber-950 mr-1">GRP</span>`
+            : "");
+        const photoCount = Array.isArray(props.drivePhotos) ? props.drivePhotos.length : 0;
+        const photoTag = photoCount > 0 ? ` · ${photoCount} pic${photoCount > 1 ? "s" : ""}` : "";
+        const wrapper = document.createElement("div");
+        wrapper.className = `w-full px-2 py-1 rounded-md text-[11px] leading-tight transition cursor-pointer shadow-2xs truncate ${theme.pillClass}`;
+        wrapper.innerHTML = `
+          <div class="font-bold truncate">${badgeHtml}${escapeHtml(props.displayTitle)}</div>
+          <div class="text-[10px] opacity-80 truncate">${escapeHtml(props.subTitle)}${photoTag}</div>
+        `;
+        return { domNodes: [wrapper] };
       },
-      eventClick(info) {
-        const { session, groupSessions } = info.event.extendedProps;
-        if (session) openEventModalForEdit(session, groupSessions || null);
+      select: (info) => {
+        const datePart = info.startStr.split("T")[0];
+        openEventModal({ date: datePart });
+      },
+      eventClick: (info) => openEventModal(info.event.extendedProps),
+      eventDrop: async (info) => {
+        const newDate = info.event.startStr.split("T")[0];
+        const props = info.event.extendedProps;
+
+        if (props.isGroupEvent && Array.isArray(props.sessions)) {
+          const batch = writeBatch(db);
+          props.sessions.forEach(s => {
+            batch.update(doc(db, "sessions", s.id), { date: newDate, monthKey: newDate.slice(0, 7) });
+          });
+          await batch.commit();
+        } else {
+          await updateDoc(doc(db, "sessions", info.event.id), { date: newDate, monthKey: newDate.slice(0, 7) });
+        }
       }
     });
     calendarInstance.render();
@@ -4712,191 +4583,325 @@ function renderCalendar() {
     calendarInstance.removeAllEvents();
     calendarInstance.addEventSource(events);
   }
+
+  requestAnimationFrame(() => calendarInstance.updateSize());
 }
 
-function resetModalPhotoState() {
-  pendingPhotoFiles = [];
-  existingSavedPhotos = [];
-  photosMarkedForDeletion = [];
-  uploadStatusEl.classList.add("hidden");
-  uploadStatusEl.textContent = "";
-  evSubmitBtn.disabled = false;
-  renderPhotoAttachmentGrids();
-}
+// ============================================================
+// HD PHOTO LIGHTBOX MODAL
+// ============================================================
+const photoLightboxModal = document.getElementById("photo-lightbox-modal");
+const lightboxImg = document.getElementById("lightbox-img");
+const lightboxCaption = document.getElementById("lightbox-caption");
+const lightboxDriveLink = document.getElementById("lightbox-drive-link");
+const closeLightboxBtn = document.getElementById("close-lightbox-btn");
 
-function openEventModalForCreate(dateStr = "", prefillDiscipleId = "") {
-  resetModalPhotoState();
-  document.getElementById("event-modal-title").textContent = "Schedule Discipleship Meetup";
-  document.getElementById("ev-id").value = "";
-  document.getElementById("ev-group-batch-id").value = "";
-  document.getElementById("ev-type-wrapper").classList.remove("hidden");
-
-  setModalMeetingType("one-on-one");
-  modalDisciplePicker.setById(prefillDiscipleId);
-  modalGroupPicker.reset();
-  modalMentoringPicker.reset();
-  modalMassPicker.reset();
-  if (document.getElementById("ev-mass-topic")) document.getElementById("ev-mass-topic").value = "";
-  if (document.getElementById("ev-mass-session-num")) document.getElementById("ev-mass-session-num").value = "";
-
-  document.getElementById("ev-date").value = dateStr || toLocalIsoDate(new Date());
-  setModalActivity("Lesson");
-  deleteEventBtn.classList.add("hidden");
-  eventModal.classList.remove("hidden");
-}
-
-function openEventModalForEdit(session, groupSessions = null) {
-  resetModalPhotoState();
-  const isGroup = session.meetingType === "group";
-  const isMentoring = session.meetingType === "mentoring";
-  const isMass = session.meetingType === "mass";
-  const isBatch = isGroup || isMentoring || isMass;
-
-  document.getElementById("event-modal-title").textContent = isMass
-    ? "Edit Mass Discipleship"
-    : (isMentoring
-      ? "Edit Mentoring Lesson"
-      : (isGroup ? "Edit Group Discipleship" : "Edit Discipleship Meetup"));
-
-  document.getElementById("ev-id").value = isBatch ? "" : session.id;
-  document.getElementById("ev-group-batch-id").value = isBatch ? getGroupBatchKey(session) : "";
-  document.getElementById("ev-type-wrapper").classList.add("hidden");
-
-  if (isMass) {
-    setModalMeetingType("mass");
-    const matchingDocs = groupSessions || allSessions.filter(
-      s => s.meetingType === "mass" && getGroupBatchKey(s) === getGroupBatchKey(session)
-    );
-    const leaderName = resolveLeaderForSession(session);
-    const attendeeIds = matchingDocs.map(s => s.discipleId);
-    modalMassPicker.setLeaderAndAttendees(leaderName, attendeeIds);
-    if (document.getElementById("ev-mass-topic")) document.getElementById("ev-mass-topic").value = session.topic || "";
-    if (document.getElementById("ev-mass-session-num")) document.getElementById("ev-mass-session-num").value = session.sessionNumber || "";
-  } else if (isMentoring) {
-    setModalMeetingType("mentoring");
-    const matchingDocs = groupSessions || allSessions.filter(
-      s => s.meetingType === "mentoring" && getGroupBatchKey(s) === getGroupBatchKey(session)
-    );
-    const mentorName = resolveLeaderForSession(session);
-    const attendeeIds = matchingDocs.map(s => s.discipleId);
-    modalMentoringPicker.setLeaderAndAttendees(mentorName, attendeeIds);
-  } else if (isGroup) {
-    setModalMeetingType("group");
-    const matchingDocs = groupSessions || allSessions.filter(
-      s => s.meetingType === "group" && getGroupBatchKey(s) === getGroupBatchKey(session)
-    );
-    const disciplerName = resolveLeaderForSession(session);
-    const attendeeIds = matchingDocs.map(s => s.discipleId);
-    modalGroupPicker.setDisciplerAndAttendees(disciplerName, attendeeIds);
+function openPhotoLightbox({ src, caption, driveUrl }) {
+  lightboxImg.src = src;
+  lightboxImg.alt = caption || "Meetup photo";
+  lightboxCaption.textContent = caption || "Meetup Photo";
+  if (driveUrl) {
+    lightboxDriveLink.href = driveUrl;
+    lightboxDriveLink.classList.remove("hidden");
   } else {
-    setModalMeetingType("one-on-one");
-    modalDisciplePicker.setById(session.discipleId);
+    lightboxDriveLink.href = "#";
+    lightboxDriveLink.classList.add("hidden");
   }
-
-  document.getElementById("ev-date").value = session.date;
-  setModalActivity((isMentoring || isMass) ? "Lesson" : (session.activity || "Lesson"));
-
-  existingSavedPhotos = getPhotosForSession(session).map(p => ({ ...p }));
-  renderPhotoAttachmentGrids();
-
-  deleteEventBtn.classList.remove("hidden");
-  eventModal.classList.remove("hidden");
+  photoLightboxModal.classList.remove("hidden");
 }
 
-document.getElementById("cal-new-event-btn").addEventListener("click", () => {
-  openEventModalForCreate(toLocalIsoDate(new Date()));
+function closePhotoLightbox() {
+  photoLightboxModal.classList.add("hidden");
+  lightboxImg.src = "";
+}
+
+closeLightboxBtn.addEventListener("click", closePhotoLightbox);
+photoLightboxModal.addEventListener("click", (e) => { if (e.target === photoLightboxModal) closePhotoLightbox(); });
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !photoLightboxModal.classList.contains("hidden")) closePhotoLightbox();
 });
 
-document.getElementById("close-event-modal").addEventListener("click", () => eventModal.classList.add("hidden"));
-document.getElementById("cancel-event-modal").addEventListener("click", () => eventModal.classList.add("hidden"));
+// ============================================================
+// CALENDAR EVENT MODAL + CENTRAL GOOGLE DRIVE UPLOAD & DELETE
+// ============================================================
+const eventModal = document.getElementById("event-modal");
+const deleteEventBtn = document.getElementById("delete-event-btn");
+const photoDropzone = document.getElementById("ev-photo-dropzone");
+const photoInput = document.getElementById("ev-photo-input");
+const savedPhotosGrid = document.getElementById("ev-saved-photos-grid");
+const pendingPhotosGrid = document.getElementById("ev-pending-photos-grid");
+const uploadStatusEl = document.getElementById("ev-upload-status");
+
+let activeGroupSessionsForEdit = [];
+let existingDrivePhotos = [];
+let removedDrivePhotoIds = [];
+let pendingPhotoFiles = [];
+
+function renderPhotoGalleries() {
+  if (existingDrivePhotos.length === 0) {
+    savedPhotosGrid.className = "hidden gap-2 pt-1";
+    savedPhotosGrid.innerHTML = "";
+  } else {
+    const isSingle = existingDrivePhotos.length === 1;
+    savedPhotosGrid.className = isSingle
+      ? "grid grid-cols-1 gap-2 pt-1"
+      : "grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1";
+    savedPhotosGrid.innerHTML = existingDrivePhotos.map((photo, idx) => {
+      const driveViewUrl = escapeHtml(photo.webViewLink || `https://drive.google.com/file/d/${photo.id}/view`);
+      const hdPreviewUrl = `https://drive.google.com/thumbnail?id=${encodeURIComponent(photo.id)}&sz=w1600`;
+      return `
+        <div class="relative group rounded-xl overflow-hidden border border-slate-200 bg-slate-950 ${isSingle ? "max-h-80" : "aspect-square"}">
+          <button type="button" data-view-saved-photo="${idx}" class="w-full h-full block cursor-zoom-in focus:outline-none" title="Click to view in HD">
+            <img src="${hdPreviewUrl}" alt="${escapeHtml(photo.name || "Meetup photo")}" class="w-full ${isSingle ? "max-h-80 object-contain" : "h-full object-cover"}" />
+          </button>
+          <a href="${driveViewUrl}" data-drive-link="true" target="_blank" rel="noopener noreferrer" title="Open in Google Drive" class="absolute bottom-2 right-2 px-2 py-1 rounded-md bg-slate-900/80 hover:bg-slate-900 text-white text-[10px] font-semibold backdrop-blur-xs transition">
+            Drive &#8599;
+          </a>
+          <button type="button" data-remove-saved-photo="${idx}" title="Remove photo" class="absolute top-2 right-2 w-6 h-6 rounded-full bg-slate-900/80 text-white text-xs flex items-center justify-center opacity-0 group-hover:opacity-100 transition hover:bg-rose-600 cursor-pointer">
+            &times;
+          </button>
+        </div>
+      `;
+    }).join("");
+  }
+
+  if (pendingPhotoFiles.length === 0) {
+    pendingPhotosGrid.className = "hidden gap-2 pt-1";
+    pendingPhotosGrid.innerHTML = "";
+  } else {
+    const isSinglePending = pendingPhotoFiles.length === 1;
+    pendingPhotosGrid.className = isSinglePending
+      ? "grid grid-cols-1 gap-2 pt-1"
+      : "grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1";
+    pendingPhotosGrid.innerHTML = pendingPhotoFiles.map((item, idx) => `
+      <div class="relative group rounded-xl overflow-hidden border-2 border-amber-400 bg-amber-50 ${isSinglePending ? "max-h-80" : "aspect-square"}">
+        <button type="button" data-view-pending-photo="${idx}" class="w-full h-full block cursor-zoom-in focus:outline-none" title="Click to view in HD">
+          <img src="${item.previewUrl}" alt="${escapeHtml(item.file.name)}" class="w-full ${isSinglePending ? "max-h-80 object-contain bg-slate-950" : "h-full object-cover"}" />
+        </button>
+        <span class="absolute bottom-2 left-2 text-[9px] font-bold bg-amber-400 text-slate-950 px-1.5 py-0.5 rounded pointer-events-none">Ready</span>
+        <button type="button" data-remove-pending-photo="${idx}" title="Remove photo" class="absolute top-2 right-2 w-6 h-6 rounded-full bg-slate-900/80 text-white text-xs flex items-center justify-center hover:bg-rose-600 transition cursor-pointer">
+          &times;
+        </button>
+      </div>
+    `).join("");
+  }
+}
+
+function handleSelectedImageFiles(fileList) {
+  const images = Array.from(fileList).filter(f => f.type.startsWith("image/"));
+  if (images.length === 0) return;
+
+  images.forEach(file => {
+    const previewUrl = URL.createObjectURL(file);
+    pendingPhotoFiles.push({ file, previewUrl });
+  });
+  renderPhotoGalleries();
+}
+
+photoDropzone.addEventListener("click", () => photoInput.click());
+photoInput.addEventListener("change", (e) => {
+  handleSelectedImageFiles(e.target.files);
+  e.target.value = "";
+});
+
+photoDropzone.addEventListener("dragover", (e) => { e.preventDefault(); photoDropzone.classList.add("drag-over"); });
+photoDropzone.addEventListener("dragleave", () => photoDropzone.classList.remove("drag-over"));
+photoDropzone.addEventListener("drop", (e) => {
+  e.preventDefault();
+  photoDropzone.classList.remove("drag-over");
+  handleSelectedImageFiles(e.dataTransfer.files);
+});
+
+savedPhotosGrid.addEventListener("click", (e) => {
+  const removeBtn = e.target.closest("[data-remove-saved-photo]");
+  if (removeBtn) {
+    const idx = Number(removeBtn.dataset.removeSavedPhoto);
+    const [removed] = existingDrivePhotos.splice(idx, 1);
+    if (removed?.id) removedDrivePhotoIds.push(removed.id);
+    renderPhotoGalleries();
+    return;
+  }
+  if (e.target.closest("[data-drive-link]")) return;
+
+  const viewBtn = e.target.closest("[data-view-saved-photo]");
+  if (viewBtn) {
+    const photo = existingDrivePhotos[Number(viewBtn.dataset.viewSavedPhoto)];
+    if (!photo) return;
+    openPhotoLightbox({
+      src: `https://drive.google.com/thumbnail?id=${photo.id}&sz=w2000`,
+      caption: photo.name || "Meetup Photo",
+      driveUrl: photo.webViewLink || `https://drive.google.com/file/d/${photo.id}/view`
+    });
+  }
+});
+
+pendingPhotosGrid.addEventListener("click", (e) => {
+  const removeBtn = e.target.closest("[data-remove-pending-photo]");
+  if (removeBtn) {
+    const [removed] = pendingPhotoFiles.splice(Number(removeBtn.dataset.removePending-photo), 1);
+    if (removed?.previewUrl) URL.revokeObjectURL(removed.previewUrl);
+    renderPhotoGalleries();
+    return;
+  }
+
+  const viewBtn = e.target.closest("[data-view-pending-photo]");
+  if (viewBtn) {
+    const item = pendingPhotoFiles[Number(viewBtn.dataset.viewPendingPhoto)];
+    if (!item) return;
+    openPhotoLightbox({ src: item.previewUrl, caption: item.file.name || "Pending Meetup Photo", driveUrl: null });
+  }
+});
+
+function setUploadStatus(msg) {
+  if (!msg) {
+    uploadStatusEl.classList.add("hidden");
+    uploadStatusEl.textContent = "";
+  } else {
+    uploadStatusEl.classList.remove("hidden");
+    uploadStatusEl.textContent = msg;
+  }
+}
+
+function openEventModal(ev = {}) {
+  initAllDisciplerDropdowns();
+
+  const isMentoringEdit = Boolean(ev.isMentoringEvent || (ev.isGroupEvent && ev.meetingType === "mentoring"));
+  const isGroupEdit = Boolean(ev.isGroupEvent && !isMentoringEdit);
+  const isSingleEdit = Boolean(ev.id && !ev.isGroupEvent);
+  const isEditing = isMentoringEdit || isGroupEdit || isSingleEdit;
+
+  document.getElementById("ev-id").value = isSingleEdit ? ev.id : "";
+  document.getElementById("ev-group-batch-id").value = (isGroupEdit || isMentoringEdit) ? ev.groupBatchId : "";
+  activeGroupSessionsForEdit = (isGroupEdit || isMentoringEdit) ? (ev.sessions || []) : [];
+
+  pendingPhotoFiles.forEach(p => { if (p.previewUrl) URL.revokeObjectURL(p.previewUrl); });
+  pendingPhotoFiles = [];
+  existingDrivePhotos = Array.isArray(ev.drivePhotos) ? [...ev.drivePhotos] : [];
+  removedDrivePhotoIds = [];
+  setUploadStatus("");
+  renderPhotoGalleries();
+
+  document.getElementById("event-modal-title").textContent = isMentoringEdit
+    ? `Mentoring Lesson — ${ev.mentor || ev.disciplerName}`
+    : (isGroupEdit
+      ? `Group Discipleship — ${ev.disciplerName}`
+      : (isSingleEdit ? "Edit One-on-One Meetup" : "Schedule Discipleship Meetup"));
+
+  document.getElementById("ev-type-wrapper").classList.toggle("hidden", isEditing);
+
+  if (isMentoringEdit) {
+    setModalMeetingType("mentoring");
+    modalDisciplePicker.setById("");
+    modalGroupPicker.reset();
+    modalMentoringPicker.setLeaderAndAttendees(
+      ev.mentor || ev.disciplerName,
+      activeGroupSessionsForEdit.map(s => s.discipleId)
+    );
+  } else if (isGroupEdit) {
+    setModalMeetingType("group");
+    modalDisciplePicker.setById("");
+    modalMentoringPicker.reset();
+    modalGroupPicker.setDisciplerAndAttendees(ev.disciplerName, activeGroupSessionsForEdit.map(s => s.discipleId));
+  } else {
+    setModalMeetingType("one-on-one");
+    modalGroupPicker.reset();
+    modalMentoringPicker.reset();
+    modalDisciplePicker.setById(ev.discipleId || "");
+  }
+
+  document.getElementById("ev-date").value = ev.date || new Date().toISOString().split("T")[0];
+  setModalActivity(isMentoringEdit ? "Lesson" : (ev.activity || "Lesson"));
+
+  deleteEventBtn.classList.toggle("hidden", !isEditing);
+  deleteEventBtn.textContent = isMentoringEdit
+    ? "Delete Mentoring Lesson"
+    : (isGroupEdit ? "Delete Group Meeting" : "Delete Event");
+  eventModal.classList.remove("hidden");
+}
+
+function closeEventModal() {
+  eventModal.classList.add("hidden");
+  activeGroupSessionsForEdit = [];
+  pendingPhotoFiles.forEach(p => { if (p.previewUrl) URL.revokeObjectURL(p.previewUrl); });
+  pendingPhotoFiles = [];
+  existingDrivePhotos = [];
+  removedDrivePhotoIds = [];
+  setUploadStatus("");
+}
+
+document.getElementById("cal-new-event-btn").addEventListener("click", () => openEventModal());
+document.getElementById("close-event-modal").addEventListener("click", closeEventModal);
+document.getElementById("cancel-event-modal").addEventListener("click", closeEventModal);
+eventModal.addEventListener("click", (e) => { if (e.target === eventModal) closeEventModal(); });
 
 document.getElementById("event-modal-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   if (!auth.currentUser) return showDialog("Please sign in first.", "Authentication Required");
 
-  const existingId = document.getElementById("ev-id").value;
-  const existingBatchKey = document.getElementById("ev-group-batch-id").value;
+  const submitBtn = document.getElementById("ev-submit-btn");
+  const singleId = document.getElementById("ev-id").value;
+  const groupBatchId = document.getElementById("ev-group-batch-id").value;
   const meetingType = document.getElementById("ev-meeting-type").value;
   const date = document.getElementById("ev-date").value;
-  const isMentoring = meetingType === "mentoring";
-  const isGroup = meetingType === "group";
-  const isMass = meetingType === "mass";
-  const isBatch = isGroup || isMentoring || isMass;
-
-  const massTopic = isMass ? (document.getElementById("ev-mass-topic")?.value || "").trim() : "";
-  const massSessionNum = isMass ? (document.getElementById("ev-mass-session-num")?.value || "").trim() : "";
-  const activity = isMass
-    ? formatMassTopicLabel(massTopic, massSessionNum)
-    : (isMentoring ? "Lesson" : document.getElementById("ev-activity").value);
   const monthKey = (date || "").slice(0, 7);
+  const isMentoring = meetingType === "mentoring";
+  const activity = isMentoring ? "Lesson" : document.getElementById("ev-activity").value;
+  const isGroup = Boolean((groupBatchId && !isMentoring) || meetingType === "group");
 
-  let discipleId = "";
-  let disciplerName = "";
-  let selectedBatchIds = [];
+  let uploadMeta = null;
 
-  if (isMass) {
-    disciplerName = modalMassPicker.getLeaderName();
-    if (!disciplerName) return showDialog("Please select a Mass Discipler.", "Missing Mass Discipler");
-    await saveDisciplerNameToDatabase(disciplerName);
-    if (!massTopic) return showDialog("Please enter the Mass Discipleship Topic.", "Missing Topic");
-    if (!massSessionNum) return showDialog("Please enter the Session Number.", "Missing Session Number");
-    selectedBatchIds = modalMassPicker.getSelectedIds();
-    if (selectedBatchIds.length === 0) {
-      return showDialog("Please check at least one disciple who attended the Mass Discipleship.", "No Disciples Checked");
+  if (isMentoring) {
+    const mentor = modalMentoringPicker.getLeaderName();
+    if (!mentor) return showDialog("Please enter or select a mentor name.", "Missing Mentor");
+
+    const mentees = modalMentoringPicker.getSelectedIds();
+    if (mentees.length === 0) {
+      return showDialog(
+        groupBatchId
+          ? "Please keep at least one mentee checked, or click Delete Mentoring Lesson."
+          : "Please check at least one mentee who attended.",
+        "No Mentees Checked"
+      );
     }
-  } else if (isMentoring) {
-    disciplerName = modalMentoringPicker.getLeaderName();
-    if (!disciplerName) return showDialog("Please select a mentor.", "Missing Mentor");
-    const mentorMember = findMemberByLookup(null, disciplerName);
-    if (!normalizeGenderValue(mentorMember?.gender)) {
-      return showDialog("Please set Male or Female for this mentor in the Master List first.", "Gender Required");
-    }
-    selectedBatchIds = modalMentoringPicker.getSelectedIds();
-    if (selectedBatchIds.length === 0) {
-      return showDialog("Please check at least one same-gender disciple who attended the mentoring lesson.", "No Disciples Checked");
-    }
+
+    uploadMeta = { meetingType: "mentoring", dateStr: date, activity: "Lesson", disciplerName: mentor, discipleName: "" };
   } else if (isGroup) {
-    disciplerName = modalGroupPicker.getDisciplerName();
+    const disciplerName = modalGroupPicker.getDisciplerName();
     if (!disciplerName) return showDialog("Please select a discipler from the choices.", "Missing Discipler");
     await saveDisciplerNameToDatabase(disciplerName);
-    selectedBatchIds = modalGroupPicker.getSelectedDiscipleIds();
-    if (selectedBatchIds.length === 0) {
-      return showDialog("Please check at least one disciple who attended.", "No Attendees Checked");
+
+    const selectedIds = modalGroupPicker.getSelectedDiscipleIds();
+    if (selectedIds.length === 0) {
+      return showDialog(
+        groupBatchId
+          ? "Please keep at least one disciple checked, or click Delete Group Meeting."
+          : "Please check at least one disciple who attended.",
+        "No Attendees Checked"
+      );
     }
+
+    uploadMeta = { meetingType: "group", dateStr: date, activity, disciplerName, discipleName: "" };
   } else {
-    discipleId = document.getElementById("ev-disciple").value;
-    if (!discipleId) return showDialog("Please select a disciple from the search suggestions.", "Missing Disciple");
-    const memberObj = allDisciples.find(d => d.id === discipleId);
-    disciplerName = memberObj?.discipler ? canonicalizeLeaderName(memberObj.discipler) : "Unassigned";
+    const discipleId = document.getElementById("ev-disciple").value;
+    if (!discipleId) return showDialog("Please select a disciple from the nickname suggestions.", "Missing Disciple");
+
+    const member = allDisciples.find(d => d.id === discipleId);
+    const { first, last, nick } = getParsedNames(member || {});
+    const discipleName = `${first} ${last}`.trim() || nick || "Disciple";
+    const disciplerName = (member?.discipler || "Unassigned").trim();
+
+    uploadMeta = { meetingType: "one-on-one", dateStr: date, activity, disciplerName, discipleName };
   }
 
   try {
-    evSubmitBtn.disabled = true;
-
-    if (photosMarkedForDeletion.length > 0) {
-      uploadStatusEl.textContent = `Removing ${photosMarkedForDeletion.length} photo(s) from Google Drive...`;
-      uploadStatusEl.classList.remove("hidden");
-      await deleteDrivePhotosByIds(photosMarkedForDeletion);
-      photosMarkedForDeletion = [];
-    }
+    submitBtn.disabled = true;
 
     const newlyUploadedPhotos = [];
     if (pendingPhotoFiles.length > 0) {
-      const targetDiscipleMember = !isBatch ? allDisciples.find(d => d.id === discipleId) : null;
-      const targetDiscipleNick = targetDiscipleMember ? getNicknameOnlyName(targetDiscipleMember, "Disciple") : "";
-
       for (let i = 0; i < pendingPhotoFiles.length; i++) {
-        uploadStatusEl.textContent = `Uploading photo ${i + 1} of ${pendingPhotoFiles.length} to central Google Drive...`;
-        uploadStatusEl.classList.remove("hidden");
-
-        const uploaded = await uploadSingleFileToCentralDrive(pendingPhotoFiles[i], {
-          meetingType,
-          dateStr: date,
-          activity,
-          disciplerName,
-          discipleName: targetDiscipleNick,
-          topic: massTopic,
-          sessionNumber: massSessionNum,
+        setUploadStatus(`Uploading photo ${i + 1} of ${pendingPhotoFiles.length} to central Google Drive...`);
+        const uploaded = await uploadSingleFileToCentralDrive(pendingPhotoFiles[i].file, {
+          ...uploadMeta,
           index: i,
           totalCount: pendingPhotoFiles.length
         });
@@ -4904,60 +4909,110 @@ document.getElementById("event-modal-form").addEventListener("submit", async (e)
       }
     }
 
-    const finalDrivePhotos = [...existingSavedPhotos, ...newlyUploadedPhotos];
+    const finalDrivePhotos = [...existingDrivePhotos, ...newlyUploadedPhotos];
+    setUploadStatus("Saving meetup to database...");
 
-    if (isBatch) {
+    if (groupBatchId && isMentoring) {
+      const mentor = modalMentoringPicker.getLeaderName();
+      const mentees = modalMentoringPicker.getSelectedIds();
       const batch = writeBatch(db);
-      const batchIdToUse = existingBatchKey || `${isMass ? "mass" : (isMentoring ? "mtr" : "grp")}_${Date.now()}`;
+      const existingByMentee = new Map(activeGroupSessionsForEdit.map(s => [s.discipleId, s]));
+      const selectedSet = new Set(mentees);
 
-      if (existingBatchKey) {
-        const oldDocs = allSessions.filter(s => s.meetingType === meetingType && getGroupBatchKey(s) === existingBatchKey);
-        oldDocs.forEach(oldDoc => batch.delete(doc(db, "sessions", oldDoc.id)));
-      }
-
-      const mentorMember = isMentoring ? findMemberByLookup(null, disciplerName) : null;
-      const mentorGender = normalizeGenderValue(mentorMember?.gender);
-
-      selectedBatchIds.forEach((attendeeId, index) => {
-        const newRef = doc(collection(db, "sessions"));
-        const baseDoc = {
-          discipleId: attendeeId,
-          attendeeIds: selectedBatchIds,
-          attendeeCount: selectedBatchIds.length,
-          disciplerName,
-          meetingType,
-          groupBatchId: batchIdToUse,
-          date,
-          monthKey,
-          activity,
-          drivePhotos: index === 0 ? finalDrivePhotos : [],
-          updatedAt: serverTimestamp()
-        };
-        if (isMentoring) {
-          baseDoc.mentor = disciplerName;
-          baseDoc.mentorGender = mentorGender;
-          baseDoc.mentees = selectedBatchIds;
+      mentees.forEach((menteeId) => {
+        const existing = existingByMentee.get(menteeId);
+        if (existing) {
+          batch.update(doc(db, "sessions", existing.id), {
+            mentor,
+            mentees,
+            attendeeIds: mentees,
+            attendeeCount: mentees.length,
+            disciplerName: mentor,
+            date,
+            monthKey,
+            activity: "Lesson",
+            drivePhotos: finalDrivePhotos
+          });
+        } else {
+          const ref = doc(collection(db, "sessions"));
+          batch.set(ref, {
+            discipleId: menteeId,
+            mentor,
+            mentees,
+            attendeeIds: mentees,
+            attendeeCount: mentees.length,
+            disciplerName: mentor,
+            meetingType: "mentoring",
+            groupBatchId,
+            date,
+            monthKey,
+            activity: "Lesson",
+            drivePhotos: finalDrivePhotos,
+            createdAt: serverTimestamp()
+          });
         }
-        if (isMass) {
-          baseDoc.topic = massTopic;
-          baseDoc.sessionNumber = massSessionNum;
-        }
-        batch.set(newRef, baseDoc);
+      });
+
+      activeGroupSessionsForEdit.forEach(s => {
+        if (!selectedSet.has(s.discipleId)) batch.delete(doc(db, "sessions", s.id));
       });
 
       await batch.commit();
-    } else if (existingId) {
-      await updateDoc(doc(db, "sessions", existingId), {
+    } else if (groupBatchId) {
+      const disciplerName = modalGroupPicker.getDisciplerName();
+      const selectedIds = modalGroupPicker.getSelectedDiscipleIds();
+      const batch = writeBatch(db);
+      const existingByDisciple = new Map(activeGroupSessionsForEdit.map(s => [s.discipleId, s]));
+      const selectedSet = new Set(selectedIds);
+
+      selectedIds.forEach((discipleId) => {
+        const existing = existingByDisciple.get(discipleId);
+        if (existing) {
+          batch.update(doc(db, "sessions", existing.id), {
+            disciplerName,
+            attendeeIds: selectedIds,
+            attendeeCount: selectedIds.length,
+            date,
+            monthKey,
+            activity,
+            drivePhotos: finalDrivePhotos
+          });
+        } else {
+          const ref = doc(collection(db, "sessions"));
+          batch.set(ref, {
+            discipleId,
+            disciplerName,
+            attendeeIds: selectedIds,
+            attendeeCount: selectedIds.length,
+            meetingType: "group",
+            groupBatchId,
+            date,
+            monthKey,
+            activity,
+            drivePhotos: finalDrivePhotos,
+            createdAt: serverTimestamp()
+          });
+        }
+      });
+
+      activeGroupSessionsForEdit.forEach(s => {
+        if (!selectedSet.has(s.discipleId)) batch.delete(doc(db, "sessions", s.id));
+      });
+
+      await batch.commit();
+    } else if (singleId) {
+      const discipleId = document.getElementById("ev-disciple").value;
+      await updateDoc(doc(db, "sessions", singleId), {
         discipleId,
         attendeeIds: [discipleId],
         attendeeCount: 1,
-        meetingType: "one-on-one",
         date,
         monthKey,
         activity,
         drivePhotos: finalDrivePhotos
       });
-    } else {
+    } else if (meetingType === "one-on-one") {
+      const discipleId = document.getElementById("ev-disciple").value;
       await addDoc(collection(db, "sessions"), {
         discipleId,
         attendeeIds: [discipleId],
@@ -4969,71 +5024,369 @@ document.getElementById("event-modal-form").addEventListener("submit", async (e)
         drivePhotos: finalDrivePhotos,
         createdAt: serverTimestamp()
       });
+    } else if (meetingType === "mentoring") {
+      const mentor = modalMentoringPicker.getLeaderName();
+      const mentees = modalMentoringPicker.getSelectedIds();
+      const batch = writeBatch(db);
+      const newBatchId = `mtr_${Date.now()}`;
+
+      mentees.forEach(menteeId => {
+        const ref = doc(collection(db, "sessions"));
+        batch.set(ref, {
+          discipleId: menteeId,
+          mentor,
+          mentees,
+          attendeeIds: mentees,
+          attendeeCount: mentees.length,
+          disciplerName: mentor,
+          meetingType: "mentoring",
+          groupBatchId: newBatchId,
+          date,
+          monthKey,
+          activity: "Lesson",
+          drivePhotos: finalDrivePhotos,
+          createdAt: serverTimestamp()
+        });
+      });
+
+      await batch.commit();
+    } else {
+      const disciplerName = modalGroupPicker.getDisciplerName();
+      const selectedIds = modalGroupPicker.getSelectedDiscipleIds();
+      const batch = writeBatch(db);
+      const newBatchId = `grp_${Date.now()}`;
+
+      selectedIds.forEach(discipleId => {
+        const ref = doc(collection(db, "sessions"));
+        batch.set(ref, {
+          discipleId,
+          attendeeIds: selectedIds,
+          attendeeCount: selectedIds.length,
+          disciplerName,
+          meetingType: "group",
+          groupBatchId: newBatchId,
+          date,
+          monthKey,
+          activity,
+          drivePhotos: finalDrivePhotos,
+          createdAt: serverTimestamp()
+        });
+      });
+
+      await batch.commit();
     }
 
-    resetModalPhotoState();
-    eventModal.classList.add("hidden");
+    if (removedDrivePhotoIds.length > 0) {
+      setUploadStatus("Removing deleted photo(s) from Google Drive...");
+      try {
+        await deleteDrivePhotosByIds(removedDrivePhotoIds);
+      } catch (driveErr) {
+        console.warn("Drive photo cleanup warning:", driveErr);
+      }
+    }
+
+    closeEventModal();
   } catch (err) {
-    console.error("Save error:", err);
-    uploadStatusEl.textContent = err.message || "Photo upload failed. Please try again.";
-    uploadStatusEl.classList.remove("hidden");
-    evSubmitBtn.disabled = false;
+    console.error("Save meetup error:", err);
+    showDialog(`Could not save meetup: ${err.message || err}`, "Save Error", "danger");
+    setUploadStatus("");
+  } finally {
+    submitBtn.disabled = false;
   }
 });
 
 deleteEventBtn.addEventListener("click", async () => {
-  const existingId = document.getElementById("ev-id").value;
-  const existingBatchKey = document.getElementById("ev-group-batch-id").value;
-  const meetingType = document.getElementById("ev-meeting-type").value;
+  const singleId = document.getElementById("ev-id").value;
+  const groupBatchId = document.getElementById("ev-group-batch-id").value;
+  const isMentoring = document.getElementById("ev-meeting-type").value === "mentoring";
 
-  if (existingBatchKey && isBatchMeetingType(meetingType)) {
-    const matchingDocs = allSessions.filter(s => s.meetingType === meetingType && getGroupBatchKey(s) === existingBatchKey);
-    const batchNoun = meetingType === "mass" ? "Mass Discipleship" : (meetingType === "mentoring" ? "Mentoring" : "Group Discipleship");
-    const confirmed = await showConfirm(
-      `Remove this ${batchNoun} event and its Drive photos for all ${matchingDocs.length} attendees?`,
-      `Delete ${batchNoun}`,
-      "Delete All",
-      "danger"
-    );
-    if (confirmed) {
-      const photoIds = [
-        ...matchingDocs.flatMap(d => (d.drivePhotos || []).map(p => p.id)),
-        ...photosMarkedForDeletion
-      ];
-      try {
-        await deleteDrivePhotosByIds(photoIds);
-      } catch (err) {
-        console.warn("Could not delete Drive photos:", err);
-      }
+  const confirmed = await showConfirm(
+    groupBatchId
+      ? (isMentoring ? "Delete this mentoring lesson for all checked mentees?" : "Delete this group discipleship meeting for all checked disciples?")
+      : "Delete this scheduled meetup?",
+    "Delete Meetup",
+    "Delete",
+    "danger"
+  );
+  if (!confirmed) return;
+
+  try {
+    deleteEventBtn.disabled = true;
+    const idsToDeleteFromDrive = [
+      ...removedDrivePhotoIds,
+      ...existingDrivePhotos.map(p => p.id).filter(Boolean)
+    ];
+
+    if (groupBatchId && activeGroupSessionsForEdit.length > 0) {
       const batch = writeBatch(db);
-      matchingDocs.forEach(d => batch.delete(doc(db, "sessions", d.id)));
+      activeGroupSessionsForEdit.forEach(s => batch.delete(doc(db, "sessions", s.id)));
       await batch.commit();
-      resetModalPhotoState();
-      eventModal.classList.add("hidden");
+    } else if (singleId) {
+      await deleteDoc(doc(db, "sessions", singleId));
+    }
+
+    if (idsToDeleteFromDrive.length > 0) {
+      try {
+        await deleteDrivePhotosByIds(idsToDeleteFromDrive);
+      } catch (driveErr) {
+        console.warn("Drive delete warning:", driveErr);
+      }
+    }
+
+    closeEventModal();
+  } catch (err) {
+    console.error("Delete meetup error:", err);
+    showDialog(`Could not delete meetup: ${err.message || err}`, "Delete Error", "danger");
+  } finally {
+    deleteEventBtn.disabled = false;
+  }
+});
+
+// ============================================================
+// INSTAGRAM-STYLE PROFILE POP-OUT MODAL + EDIT / LOG / DELETE
+// ============================================================
+const editModal = document.getElementById("edit-modal");
+const igProfileView = document.getElementById("ig-profile-view");
+const memberEditForm = document.getElementById("member-edit-form");
+const igEditModeBtn = document.getElementById("ig-edit-mode-btn");
+const igBackToProfileBtn = document.getElementById("ig-back-to-profile-btn");
+const igQuickLogForm = document.getElementById("ig-quick-log-form");
+const igQuickDateInput = document.getElementById("ig-quick-date");
+const igDeleteMemberBtn = document.getElementById("ig-delete-member-btn");
+let activeProfileMemberId = null;
+
+function setMemberModalMode(mode) {
+  const isEdit = mode === "edit";
+  igProfileView.classList.toggle("hidden", isEdit);
+  memberEditForm.classList.toggle("hidden", !isEdit);
+  document.getElementById("member-modal-title").textContent = isEdit
+    ? "Edit Member Profile"
+    : "Member Discipleship Profile";
+}
+
+function renderInstagramProfileView(memberId) {
+  const member = allDisciples.find(d => d.id === memberId);
+  if (!member) return;
+
+  const { first, last, nick } = getParsedNames(member);
+  const fullName = `${first} ${last}`.trim() || member.fullName || "Member";
+  const handle = getAtHandle(member);
+  const lastMeet = getEffectiveLastMeeting(member);
+  const sinceInfo = getTimeSinceLastMeet(lastMeet);
+  const { effectiveStatus, reason, badgeClass } = getComputedActivity(member);
+  const roleClass = getInvolvementPillClass(member.involvement);
+  const verifiedBadgeHtml = renderVerifiedBadge(member.involvement, "md", true);
+
+  const memberMeetings = getDiscipleMeetings(member.id)
+    .sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+
+  const assignedDisciplerName = (member.discipler || "").trim();
+  const assignedDisciplerMember = assignedDisciplerName ? findMemberByLookup(null, assignedDisciplerName) : null;
+  const formattedDiscipler = assignedDisciplerMember
+    ? formatDisplayName(assignedDisciplerMember).primary
+    : (assignedDisciplerName ? canonicalizeLeaderName(assignedDisciplerName) : "Unassigned");
+
+  const asDisciplerSessions = allSessions
+    .filter(s => doesLeaderMatchMember(resolveLeaderForSession(s), member, fullName))
+    .sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+
+  const disciplesSet = new Set();
+  allDisciples.forEach(d => {
+    if (d.id !== member.id && doesLeaderMatchMember(d.discipler, member, fullName)) {
+      disciplesSet.add(formatDisplayName(d).primary);
+    }
+  });
+  asDisciplerSessions.forEach(s => {
+    if (!s.discipleId) return;
+    const dMember = allDisciples.find(d => d.id === s.discipleId);
+    if (dMember && dMember.id !== member.id) {
+      disciplesSet.add(formatDisplayName(dMember).primary);
+    }
+  });
+  const disciplesText = disciplesSet.size > 0
+    ? Array.from(disciplesSet).sort((a, b) => a.localeCompare(b)).join(", ")
+    : "None assigned";
+
+  document.getElementById("ig-handle").textContent = handle;
+  const displayNameEl = document.getElementById("ig-display-name");
+  displayNameEl.innerHTML = `${escapeHtml(fullName)} ${verifiedBadgeHtml}`;
+
+  document.getElementById("ig-stat-meetings").textContent = memberMeetings.length;
+  document.getElementById("ig-stat-since").textContent = sinceInfo.text;
+  document.getElementById("ig-stat-last").textContent = lastMeet ? formatReadableDate(lastMeet) : "—";
+
+  const roleBadgeEl = document.getElementById("ig-role-badge");
+  roleBadgeEl.className = `px-2.5 py-0.5 rounded-full text-xs font-semibold ${roleClass}`;
+  roleBadgeEl.textContent = member.involvement || "Disciple";
+
+  const statusBadgeEl = document.getElementById("ig-status-badge");
+  statusBadgeEl.className = `px-2.5 py-0.5 rounded-full text-xs font-semibold ${badgeClass}`;
+  statusBadgeEl.textContent = `${effectiveStatus} (${reason})`;
+
+  document.getElementById("ig-bio-nickname").textContent = nick || "—";
+  document.getElementById("ig-bio-discipler").textContent = formattedDiscipler;
+  document.getElementById("ig-bio-disciples").textContent = disciplesText;
+
+  const historyEl = document.getElementById("ig-history-list");
+  if (memberMeetings.length === 0) {
+    historyEl.innerHTML = `<p class="text-xs text-slate-400 text-center py-4 bg-slate-50 rounded-xl border border-dashed border-slate-200">No meetings logged yet. Use the quick log above to record one.</p>`;
+  } else {
+    historyEl.innerHTML = memberMeetings.map(s => {
+      const photos = getPhotosForSession(s);
+      const photoHtml = photos.length > 0
+        ? `<button type="button" data-ig-view-photo="${escapeHtml(s.id)}" class="mt-2 inline-flex items-center gap-1.5 text-[11px] font-semibold text-sky-700 hover:text-sky-900 bg-sky-50 px-2.5 py-1 rounded-lg border border-sky-200 transition cursor-pointer">
+             View ${photos.length} Meetup Photo${photos.length > 1 ? "s" : ""} &#8599;
+           </button>`
+        : "";
+      const leaderDisplay = resolveLeaderForSession(s, member);
+      return `
+        <div class="p-3 rounded-xl border border-slate-200 bg-white flex items-start justify-between gap-3">
+          <div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-xs font-bold text-slate-900">${escapeHtml(getSessionActivityLabel(s))}</span>
+              ${getMeetingTypeBadge(s.meetingType)}
+              <span class="text-[11px] text-slate-500">· ${escapeHtml(leaderDisplay)}</span>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-0.5">${formatReadableDate(s.date)}</p>
+            ${photoHtml}
+          </div>
+          <button type="button" data-delete-session-id="${escapeHtml(s.id)}" title="Delete meeting record" class="text-xs font-semibold text-rose-500 hover:text-rose-700 px-2 py-1 rounded hover:bg-rose-50 transition cursor-pointer">
+            Delete
+          </button>
+        </div>
+      `;
+    }).join("");
+  }
+}
+
+function openEditModal(id) {
+  initAllDisciplerDropdowns();
+  const d = allDisciples.find(item => item.id === id);
+  if (!d) return;
+
+  activeProfileMemberId = d.id;
+  const { first, last, nick } = getParsedNames(d);
+
+  document.getElementById("edit-id").value = d.id;
+  document.getElementById("edit-firstName").value = first;
+  document.getElementById("edit-lastName").value = last;
+  document.getElementById("edit-nickname").value = nick;
+  const dVal = d.discipler || "Unassigned";
+  document.getElementById("edit-discipler").value = dVal;
+  const editSel = document.getElementById("edit-discipler").parentElement?.querySelector("select.discipler-choice-select");
+  if (editSel && typeof editSel._syncFromInput === "function") editSel._syncFromInput(dVal);
+  document.getElementById("edit-involvement").value = d.involvement || "Disciple";
+  igQuickDateInput.value = new Date().toISOString().split("T")[0];
+
+  renderInstagramProfileView(d.id);
+  setMemberModalMode("profile");
+  editModal.classList.remove("hidden");
+}
+
+function closeEditModal() {
+  editModal.classList.add("hidden");
+  activeProfileMemberId = null;
+}
+
+document.getElementById("view-masterlist").addEventListener("click", (e) => {
+  const trigger = e.target.closest('[data-action="open-edit-card"]');
+  if (trigger) openEditModal(trigger.dataset.id);
+});
+
+igEditModeBtn.addEventListener("click", () => setMemberModalMode("edit"));
+igBackToProfileBtn.addEventListener("click", () => setMemberModalMode("profile"));
+document.getElementById("close-edit-modal").addEventListener("click", closeEditModal);
+document.getElementById("cancel-edit-modal").addEventListener("click", () => setMemberModalMode("profile"));
+editModal.addEventListener("click", (e) => { if (e.target === editModal) closeEditModal(); });
+
+igQuickLogForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!auth.currentUser || !activeProfileMemberId) return;
+
+  const member = allDisciples.find(d => d.id === activeProfileMemberId);
+  const date = igQuickDateInput.value;
+  const activity = document.getElementById("ig-quick-activity").value;
+
+  await addDoc(collection(db, "sessions"), {
+    discipleId: activeProfileMemberId,
+    attendeeIds: [activeProfileMemberId],
+    attendeeCount: 1,
+    disciplerName: member?.discipler || "Unassigned",
+    meetingType: "one-on-one",
+    date,
+    monthKey: (date || "").slice(0, 7),
+    activity,
+    createdAt: serverTimestamp()
+  });
+
+  renderInstagramProfileView(activeProfileMemberId);
+});
+
+document.getElementById("ig-history-list").addEventListener("click", async (e) => {
+  const photoBtn = e.target.closest("[data-ig-view-photo]");
+  if (photoBtn) {
+    const session = allSessions.find(s => s.id === photoBtn.dataset.igViewPhoto);
+    const photos = getPhotosForSession(session);
+    if (photos.length > 0) {
+      const p = photos[0];
+      openPhotoLightbox({
+        src: `https://drive.google.com/thumbnail?id=${p.id}&sz=w2000`,
+        caption: `${getSessionActivityLabel(session)} (${formatReadableDate(session.date)})`,
+        driveUrl: p.webViewLink || `https://drive.google.com/file/d/${p.id}/view`
+      });
     }
     return;
   }
 
-  if (!existingId) return;
+  const delBtn = e.target.closest("[data-delete-session-id]");
+  if (!delBtn) return;
+  const confirmed = await showConfirm("Delete this meeting record?", "Delete Meeting", "Delete", "danger");
+  if (!confirmed) return;
+  await deleteDoc(doc(db, "sessions", delBtn.dataset.deleteSessionId));
+  if (activeProfileMemberId) renderInstagramProfileView(activeProfileMemberId);
+});
+
+memberEditForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!auth.currentUser) return;
+  const id = document.getElementById("edit-id").value;
+  const firstName = document.getElementById("edit-firstName").value.trim();
+  const lastName = document.getElementById("edit-lastName").value.trim();
+  const nickname = document.getElementById("edit-nickname").value.trim();
+  const discipler = document.getElementById("edit-discipler").value.trim();
+  const involvement = document.getElementById("edit-involvement").value;
+
+  if (discipler && discipler.toLowerCase() !== "unassigned") {
+    await saveDisciplerNameToDatabase(discipler);
+  }
+  if (isDisciplerInvolvement(involvement)) {
+    const label = nickname ? `${nickname} (${firstName} ${lastName})` : `${firstName} ${lastName}`;
+    await saveDisciplerNameToDatabase(label);
+  }
+
+  await updateDoc(doc(db, "disciples", id), {
+    firstName,
+    lastName,
+    fullName: `${lastName}, ${firstName}`,
+    nickname: nickname || firstName,
+    discipler,
+    involvement,
+    updatedAt: serverTimestamp()
+  });
+
+  renderInstagramProfileView(id);
+  setMemberModalMode("profile");
+});
+
+igDeleteMemberBtn.addEventListener("click", async () => {
+  if (!activeProfileMemberId) return;
   const confirmed = await showConfirm(
-    "Remove this meeting from the calendar and delete its attached Drive photos?",
-    "Delete Meeting",
-    "Delete",
+    "Remove this member from the master list? Their logged meetings will remain in history.",
+    "Remove Member",
+    "Remove",
     "danger"
   );
-  if (confirmed) {
-    const targetSession = allSessions.find(s => s.id === existingId);
-    const photoIds = [
-      ...(targetSession?.drivePhotos || []).map(p => p.id),
-      ...photosMarkedForDeletion
-    ];
-    try {
-      await deleteDrivePhotosByIds(photoIds);
-    } catch (err) {
-      console.warn("Could not delete Drive photos:", err);
-    }
-    await deleteDoc(doc(db, "sessions", existingId));
-    resetModalPhotoState();
-    eventModal.classList.add("hidden");
-  }
+  if (!confirmed) return;
+  await deleteDoc(doc(db, "disciples", activeProfileMemberId));
+  closeEditModal();
 });
