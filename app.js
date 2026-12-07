@@ -523,6 +523,35 @@ function refreshAllDisciplerDropdowns(preferredValue = undefined) {
 // ============================================================
 // CENTRAL GOOGLE DRIVE HELPERS (FIREBASE ID TOKEN AUTH)
 // ============================================================
+function getDriveThumbnailUrl(photoId, width = 1200) {
+  return `https://drive.google.com/thumbnail?id=${encodeURIComponent(photoId)}&sz=w${width}`;
+}
+
+function getDriveFallbackImageUrl(photoId, width = 1200) {
+  return `https://lh3.googleusercontent.com/d/${encodeURIComponent(photoId)}=w${width}`;
+}
+
+function attachDriveImageFallback(imgEl, photo) {
+  if (!imgEl || !photo?.id) return;
+  imgEl.referrerPolicy = "no-referrer";
+  imgEl.addEventListener("error", () => {
+    if (imgEl.dataset.fallbackStage === "1") {
+      const driveLink = photo.webViewLink || `https://drive.google.com/file/d/${photo.id}/view`;
+      const fallbackBox = document.createElement("div");
+      fallbackBox.className = "w-full py-8 px-4 flex flex-col items-center justify-center text-center bg-slate-50 text-slate-600 gap-2";
+      fallbackBox.innerHTML = `
+        <p class="text-xs font-bold text-slate-800 break-all">${escapeHtml(photo.name || "Meetup Photo")}</p>
+        <p class="text-[11px] text-slate-500">Preview blocked by Drive sharing permissions.</p>
+        <a href="${escapeHtml(driveLink)}" target="_blank" rel="noopener noreferrer" class="text-xs font-bold text-sky-600 hover:text-sky-700 underline">Open in Google Drive</a>
+      `;
+      imgEl.replaceWith(fallbackBox);
+      return;
+    }
+    imgEl.dataset.fallbackStage = "1";
+    imgEl.src = getDriveFallbackImageUrl(photo.id, 1200);
+  });
+}
+
 async function getFirebaseIdToken() {
   if (!auth.currentUser) throw new Error("You must be signed in to access Google Drive.");
   return await auth.currentUser.getIdToken(true);
@@ -1776,7 +1805,8 @@ document.getElementById("dash-recent-meetings-list").addEventListener("click", (
       : formatDisplayName(allDisciples.find(d => d.id === session.discipleId)).primary);
 
   openPhotoLightbox({
-    src: `https://drive.google.com/thumbnail?id=${photo.id}&sz=w2000`,
+    photoId: photo.id,
+    src: getDriveThumbnailUrl(photo.id, 2000),
     caption: `${captionPrefix} · ${getSessionActivityLabel(session)} (${formatReadableDate(session.date)})`,
     driveUrl: photo.webViewLink || `https://drive.google.com/file/d/${photo.id}/view`
   });
@@ -3606,7 +3636,6 @@ function drawPdfLetterhead(doc, { reportTitle, subtitle, periodText, logoDataUrl
 }
 
 function writeSnapshotSectionToPdf(doc, snap, { startY, sectionHeading = "", logoDataUrl }) {
-  const { jsPDF } = window.jspdf;
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
   const margin = 14;
@@ -4194,6 +4223,7 @@ function getMemberGalleryPhotos(member) {
       seenPhotoIds.add(p.id);
       gallery.push({
         id: p.id,
+        name: p.name || hoverLabel,
         webViewLink: p.webViewLink || `https://drive.google.com/file/d/${p.id}/view`,
         hoverLabel,
         caption: `${getFullLegalName(member)} · ${hoverLabel} · ${getSessionActivityLabel(s)}`
@@ -4219,7 +4249,6 @@ function renderInstagramProfileView(memberId) {
     modalTitleEl.textContent = `${fullName} · Discipleship Profile`;
   }
 
-  // Story Ring State & Initials
   const storyBtn = document.getElementById("ig-story-ring-btn");
   const avatarInitialsEl = document.getElementById("ig-avatar-initials");
   if (avatarInitialsEl) {
@@ -4237,7 +4266,6 @@ function renderInstagramProfileView(memberId) {
       : `${handleText} · ${computed.effectiveStatus}`;
   }
 
-  // @[nickname] on top of Full Name
   const handleEl = document.getElementById("ig-handle");
   if (handleEl) handleEl.textContent = handleText;
 
@@ -4246,7 +4274,6 @@ function renderInstagramProfileView(memberId) {
     displayNameEl.innerHTML = `${escapeHtml(fullName)} ${renderVerifiedBadge(member.involvement, "md", false)}`;
   }
 
-  // Inline Stats (No Boxes)
   const asDiscipleCount = getDiscipleMeetings(member.id).filter(s => Boolean(s.date)).length;
   const asDisciplerSessions = allSessions.filter(s =>
     Boolean(s.date) && doesLeaderMatchMember(resolveLeaderForSession(s, member), member)
@@ -4266,14 +4293,12 @@ function renderInstagramProfileView(memberId) {
   if (leadEl) leadEl.textContent = String(uniqueLeadSessions);
   if (discCountEl) discCountEl.textContent = String(directDisciplesCount);
 
-  // Status Pill
   const badgeEl = document.getElementById("ig-status-badge");
   if (badgeEl) {
     badgeEl.textContent = computed.effectiveStatus;
     badgeEl.className = `text-xs font-semibold px-2.5 py-0.5 rounded-full ${computed.badgeClass}`;
   }
 
-  // Bio: Role (Disciple / DMD / Discipler / Kids Disciple) + Discipler Name
   const bioRoleEl = document.getElementById("ig-bio-role");
   if (bioRoleEl) bioRoleEl.textContent = roleLabel;
 
@@ -4288,13 +4313,11 @@ function renderInstagramProfileView(memberId) {
       : (rawDiscipler || "Unassigned");
   }
 
-  // Quick Log Default Date
   const quickDateEl = document.getElementById("ig-quick-date");
   if (quickDateEl && !quickDateEl.value) {
     quickDateEl.value = toLocalIsoDate(new Date());
   }
 
-  // Photo-Only Grid (Hover Shows [Meeting Type] + [Date])
   const countEl = document.getElementById("ig-photo-count");
   if (countEl) {
     countEl.textContent = `${galleryPhotos.length} ${galleryPhotos.length === 1 ? "photo" : "photos"}`;
@@ -4321,8 +4344,9 @@ function renderInstagramProfileView(memberId) {
       class="group relative aspect-square rounded-lg overflow-hidden bg-slate-100 border border-slate-200/80 focus:outline-none cursor-pointer"
     >
       <img
-        src="https://drive.google.com/thumbnail?id=${escapeHtml(p.id)}&sz=w600"
+        src="${getDriveThumbnailUrl(p.id, 600)}"
         alt="${escapeHtml(p.hoverLabel)}"
+        referrerpolicy="no-referrer"
         loading="lazy"
         class="w-full h-full object-cover transition-transform duration-200 group-hover:scale-105"
       />
@@ -4333,11 +4357,15 @@ function renderInstagramProfileView(memberId) {
   `).join("");
 
   listEl.querySelectorAll("[data-ig-photo-index]").forEach(btn => {
+    const photo = galleryPhotos[Number(btn.dataset.igPhotoIndex)];
+    const imgEl = btn.querySelector("img");
+    if (imgEl && photo) attachDriveImageFallback(imgEl, photo);
+
     btn.addEventListener("click", () => {
-      const photo = galleryPhotos[Number(btn.dataset.igPhotoIndex)];
       if (!photo) return;
       openPhotoLightbox({
-        src: `https://drive.google.com/thumbnail?id=${photo.id}&sz=w2000`,
+        photoId: photo.id,
+        src: getDriveThumbnailUrl(photo.id, 2000),
         caption: photo.caption,
         driveUrl: photo.webViewLink
       });
@@ -4416,7 +4444,8 @@ if (igStoryRingBtn) {
     if (galleryPhotos.length > 0) {
       const latest = galleryPhotos[0];
       openPhotoLightbox({
-        src: `https://drive.google.com/thumbnail?id=${latest.id}&sz=w2000`,
+        photoId: latest.id,
+        src: getDriveThumbnailUrl(latest.id, 2000),
         caption: `Story · ${latest.caption}`,
         driveUrl: latest.webViewLink
       });
@@ -4646,13 +4675,33 @@ function renderPhotoPreviews() {
     savedPhotosGrid.innerHTML = "";
   } else {
     savedPhotosGrid.classList.remove("hidden");
-    savedPhotosGrid.className = "grid grid-cols-3 sm:grid-cols-4 gap-2.5";
+    savedPhotosGrid.className = "grid grid-cols-1 gap-3 w-full mt-3";
     savedPhotosGrid.innerHTML = activeSaved.map(p => `
-      <div class="relative group rounded-lg overflow-hidden border border-slate-200 bg-slate-100 aspect-square">
-        <img src="https://drive.google.com/thumbnail?id=${escapeHtml(p.id)}&sz=w400" alt="${escapeHtml(p.name || "Meetup photo")}" class="w-full h-full object-cover" />
-        <button type="button" data-remove-saved-id="${escapeHtml(p.id)}" title="Remove photo" class="absolute top-1 right-1 w-6 h-6 rounded-full bg-rose-600 text-white text-xs font-bold flex items-center justify-center shadow opacity-90 hover:opacity-100 cursor-pointer">&times;</button>
+      <div class="meetup-photo-card relative group w-full rounded-xl overflow-hidden border border-slate-200 bg-slate-100">
+        <img
+          src="${getDriveThumbnailUrl(p.id, 1200)}"
+          alt="${escapeHtml(p.name || "Meetup photo")}"
+          referrerpolicy="no-referrer"
+          class="meetup-photo-img w-full h-72 max-h-96 object-cover block"
+        />
+        <div class="meetup-photo-caption px-3 py-2 text-xs font-medium text-slate-700 bg-white border-t border-slate-200 truncate">
+          ${escapeHtml(p.name || "Meetup photo")}
+        </div>
+        <button
+          type="button"
+          data-remove-saved-id="${escapeHtml(p.id)}"
+          title="Remove photo"
+          class="meetup-photo-remove-btn absolute top-2.5 right-2.5 w-7 h-7 rounded-full bg-rose-600 text-white text-sm font-bold flex items-center justify-center shadow-md border-2 border-white opacity-95 hover:opacity-100 cursor-pointer"
+        >&times;</button>
       </div>
     `).join("");
+
+    savedPhotosGrid.querySelectorAll(".meetup-photo-card").forEach((card, idx) => {
+      const imgEl = card.querySelector("img");
+      if (imgEl && activeSaved[idx]) {
+        attachDriveImageFallback(imgEl, activeSaved[idx]);
+      }
+    });
   }
 
   if (pendingPhotoFiles.length === 0) {
@@ -4660,14 +4709,26 @@ function renderPhotoPreviews() {
     pendingPhotosGrid.innerHTML = "";
   } else {
     pendingPhotosGrid.classList.remove("hidden");
-    pendingPhotosGrid.className = "grid grid-cols-3 sm:grid-cols-4 gap-2.5";
+    pendingPhotosGrid.className = "grid grid-cols-1 gap-3 w-full mt-3";
     pendingPhotosGrid.innerHTML = pendingPhotoFiles.map((file, idx) => {
       const objectUrl = URL.createObjectURL(file);
       return `
-        <div class="relative rounded-lg overflow-hidden border border-amber-300 bg-amber-50/40 aspect-square">
-          <img src="${objectUrl}" alt="${escapeHtml(file.name)}" class="w-full h-full object-cover" />
-          <span class="absolute bottom-1 left-1 text-[10px] font-bold bg-amber-400 text-slate-950 px-1.5 py-0.5 rounded">New</span>
-          <button type="button" data-remove-pending-idx="${idx}" title="Remove queued photo" class="absolute top-1 right-1 w-6 h-6 rounded-full bg-slate-900 text-white text-xs font-bold flex items-center justify-center shadow cursor-pointer">&times;</button>
+        <div class="meetup-photo-card relative w-full rounded-xl overflow-hidden border border-amber-300 bg-amber-50/40">
+          <img
+            src="${objectUrl}"
+            alt="${escapeHtml(file.name)}"
+            class="meetup-photo-img w-full h-72 max-h-96 object-cover block"
+          />
+          <span class="absolute top-2.5 left-2.5 text-[11px] font-bold bg-amber-400 text-slate-950 px-2 py-0.5 rounded-md shadow-xs">New</span>
+          <div class="meetup-photo-caption px-3 py-2 text-xs font-medium text-slate-700 bg-white border-t border-amber-200 truncate">
+            ${escapeHtml(file.name)}
+          </div>
+          <button
+            type="button"
+            data-remove-pending-idx="${idx}"
+            title="Remove queued photo"
+            class="meetup-photo-remove-btn absolute top-2.5 right-2.5 w-7 h-7 rounded-full bg-slate-900 text-white text-sm font-bold flex items-center justify-center shadow-md border-2 border-white cursor-pointer"
+          >&times;</button>
         </div>
       `;
     }).join("");
@@ -5007,13 +5068,17 @@ deleteEventBtn.addEventListener("click", async () => {
 
     if (allPhotoIds.length > 0) {
       uploadStatusEl.classList.remove("hidden");
-      uploadStatusEl.textContent = "Deleting attached photos from Google Drive...";
+      uploadStatusEl.textContent = "Deleting photos from Google Drive...";
       await deleteDrivePhotosByIds(allPhotoIds);
     }
 
-    const batch = writeBatch(db);
-    targetSessions.forEach(s => batch.delete(doc(db, "sessions", s.id)));
-    await batch.commit();
+    if (existingBatchKey) {
+      const batch = writeBatch(db);
+      targetSessions.forEach(s => batch.delete(doc(db, "sessions", s.id)));
+      await batch.commit();
+    } else if (existingId) {
+      await deleteDoc(doc(db, "sessions", existingId));
+    }
 
     deleteEventBtn.disabled = false;
     closeEventModal();
@@ -5024,71 +5089,97 @@ deleteEventBtn.addEventListener("click", async () => {
   }
 });
 
+// Lightbox
+const photoLightbox = document.getElementById("photo-lightbox");
+const lightboxImg = document.getElementById("lightbox-img");
+const lightboxCaption = document.getElementById("lightbox-caption");
+const lightboxDriveLink = document.getElementById("lightbox-drive-link");
+
+function openPhotoLightbox({ photoId = "", src, caption, driveUrl }) {
+  if (!photoLightbox || !lightboxImg) return;
+  lightboxImg.referrerPolicy = "no-referrer";
+  lightboxImg.onerror = () => {
+    if (photoId && lightboxImg.dataset.fallbackStage !== "1") {
+      lightboxImg.dataset.fallbackStage = "1";
+      lightboxImg.src = getDriveFallbackImageUrl(photoId, 2000);
+    }
+  };
+  delete lightboxImg.dataset.fallbackStage;
+  lightboxImg.src = src;
+  lightboxCaption.textContent = caption || "Meetup Photo";
+  lightboxDriveLink.href = driveUrl || "#";
+  photoLightbox.classList.remove("hidden");
+}
+
+function closePhotoLightbox() {
+  if (!photoLightbox) return;
+  photoLightbox.classList.add("hidden");
+  lightboxImg.src = "";
+}
+
+document.getElementById("close-lightbox-btn")?.addEventListener("click", closePhotoLightbox);
+photoLightbox?.addEventListener("click", (e) => {
+  if (e.target === photoLightbox) closePhotoLightbox();
+});
+
 function buildCalendarEvents() {
   const events = [];
-  const groupedBatches = new Map();
+  const batchGroups = new Map();
 
   allSessions.forEach(s => {
     if (!s.date) return;
-
     if (isBatchMeetingType(s.meetingType)) {
-      const member = allDisciples.find(d => d.id === s.discipleId);
-      const leaderName = resolveLeaderForSession(s, member);
-      const batchKey = getGroupBatchKey(s);
-
-      if (!groupedBatches.has(batchKey)) {
-        groupedBatches.set(batchKey, {
-          meetingType: s.meetingType,
-          batchKey,
-          leaderName,
-          date: s.date,
-          activity: getSessionActivityLabel(s),
-          sessions: [],
-          photos: []
-        });
+      const key = getGroupBatchKey(s);
+      if (!batchGroups.has(key)) {
+        batchGroups.set(key, []);
       }
-
-      const entry = groupedBatches.get(batchKey);
-      entry.sessions.push(s);
-      if (entry.photos.length === 0) {
-        const found = getPhotosForSession(s);
-        if (found.length > 0) entry.photos = found;
-      }
+      batchGroups.get(key).push(s);
     } else {
       const member = allDisciples.find(d => d.id === s.discipleId);
       const { primary } = formatDisplayName(member);
-      const activityLabel = getSessionActivityLabel(s);
-      const photos = getPhotosForSession(s);
+      const act = getSessionActivityLabel(s);
+      const photoCount = getPhotosForSession(s).length;
+
+      let bg = "#0284c7";
+      let border = "#0369a1";
+      if (act === "Devotion") { bg = "#0d9488"; border = "#0f766e"; }
+      else if (act === "Meet-up") { bg = "#2563eb"; border = "#1d4ed8"; }
 
       events.push({
         id: s.id,
-        title: `${primary} — ${activityLabel}${photos.length ? ` (${photos.length}📷)` : ""}`,
+        title: `${primary} • ${act}${photoCount > 0 ? ` [${photoCount}]` : ""}`,
         start: s.date,
         allDay: true,
-        backgroundColor: "#e0f2fe",
-        borderColor: "#0284c7",
-        textColor: "#0c4a6e",
-        extendedProps: { session: s, isBatch: false }
+        backgroundColor: bg,
+        borderColor: border,
+        textColor: "#ffffff",
+        extendedProps: { sessionId: s.id }
       });
     }
   });
 
-  groupedBatches.forEach(entry => {
-    const isMentoring = entry.meetingType === "mentoring";
-    const prefix = isMentoring ? "MTR" : "GRP";
-    const roleLabel = isMentoring ? "Mentor" : "Discipler";
-    const countLabel = `${entry.sessions.length} ${isMentoring ? "mentees" : "disciples"}`;
-    const photoBadge = entry.photos.length ? ` (${entry.photos.length}📷)` : "";
+  batchGroups.forEach((sessionsList, batchKey) => {
+    const first = sessionsList[0];
+    const isMentoring = first.meetingType === "mentoring";
+    const member = allDisciples.find(d => d.id === first.discipleId);
+    const leaderName = resolveLeaderForSession(first, member);
+    const act = getSessionActivityLabel(first);
+    const photoCount = getPhotosForSession(first).length;
+    const count = sessionsList.length;
+
+    const titlePrefix = isMentoring
+      ? `Mentoring: ${leaderName} (${count})`
+      : `Group: ${leaderName} (${count})`;
 
     events.push({
-      id: entry.batchKey,
-      title: `${prefix}: ${roleLabel} ${entry.leaderName} (${countLabel}) — ${entry.activity}${photoBadge}`,
-      start: entry.date,
+      id: batchKey,
+      title: `${titlePrefix} • ${act}${photoCount > 0 ? ` [${photoCount}]` : ""}`,
+      start: first.date,
       allDay: true,
-      backgroundColor: isMentoring ? "#e0e7ff" : "#fef3c7",
-      borderColor: isMentoring ? "#4f46e5" : "#d97706",
-      textColor: isMentoring ? "#1e1b4b" : "#451a03",
-      extendedProps: { groupBatchSessions: entry.sessions, isBatch: true }
+      backgroundColor: isMentoring ? "#4f46e5" : "#d97706",
+      borderColor: isMentoring ? "#3730a3" : "#b45309",
+      textColor: "#ffffff",
+      extendedProps: { groupBatchKey: batchKey }
     });
   });
 
@@ -5097,60 +5188,68 @@ function buildCalendarEvents() {
 
 function renderCalendar() {
   enhanceAppSurfacesPalette();
-  const calendarEl = document.getElementById("fullcalendar-el");
-  const eventsData = buildCalendarEvents();
+  const calEl = document.getElementById("fullcalendar-el");
+  const events = buildCalendarEvents();
 
   if (!calendarInstance) {
-    calendarInstance = new FullCalendar.Calendar(calendarEl, {
+    calendarInstance = new FullCalendar.Calendar(calEl, {
       initialView: "dayGridMonth",
       height: "auto",
       headerToolbar: {
         left: "prev,next today",
         center: "title",
-        right: "dayGridMonth,timeGridWeek,listWeek"
+        right: "dayGridMonth,listMonth"
       },
-      events: eventsData,
+      editable: true,
+      selectable: true,
+      events,
       dateClick(info) {
         if (!auth.currentUser) return showDialog("Please sign in first.", "Authentication Required");
         openEventModal({ dateStr: info.dateStr });
       },
       eventClick(info) {
         if (!auth.currentUser) return showDialog("Please sign in first.", "Authentication Required");
-        if (info.event.extendedProps.isBatch) {
-          openEventModal({ groupBatchSessions: info.event.extendedProps.groupBatchSessions });
-        } else {
-          openEventModal({ session: info.event.extendedProps.session });
+        const { groupBatchKey, sessionId } = info.event.extendedProps;
+        if (groupBatchKey) {
+          const batchSessions = allSessions.filter(s => isBatchMeetingType(s.meetingType) && getGroupBatchKey(s) === groupBatchKey);
+          if (batchSessions.length > 0) {
+            openEventModal({ groupBatchSessions: batchSessions });
+          }
+          return;
         }
+        const session = allSessions.find(s => s.id === sessionId);
+        if (session) openEventModal({ session });
+      },
+      async eventDrop(info) {
+        if (!auth.currentUser) {
+          info.revert();
+          return showDialog("Please sign in first.", "Authentication Required");
+        }
+        const newDate = info.event.startStr;
+        const { groupBatchKey, sessionId } = info.event.extendedProps;
+
+        if (groupBatchKey) {
+          const batchSessions = allSessions.filter(s => isBatchMeetingType(s.meetingType) && getGroupBatchKey(s) === groupBatchKey);
+          const batch = writeBatch(db);
+          batchSessions.forEach(s => {
+            batch.update(doc(db, "sessions", s.id), {
+              date: newDate,
+              monthKey: newDate.slice(0, 7)
+            });
+          });
+          await batch.commit();
+          return;
+        }
+
+        await updateDoc(doc(db, "sessions", sessionId), {
+          date: newDate,
+          monthKey: newDate.slice(0, 7)
+        });
       }
     });
     calendarInstance.render();
   } else {
     calendarInstance.removeAllEvents();
-    calendarInstance.addEventSource(eventsData);
+    calendarInstance.addEventSource(events);
   }
 }
-
-// ============================================================
-// LIGHTBOX MODAL
-// ============================================================
-const lightboxModal = document.getElementById("photo-lightbox-modal");
-const lightboxImg = document.getElementById("lightbox-img");
-const lightboxCaption = document.getElementById("lightbox-caption");
-const lightboxDriveLink = document.getElementById("lightbox-drive-link");
-
-function openPhotoLightbox({ src, caption, driveUrl }) {
-  lightboxImg.src = src;
-  lightboxCaption.textContent = caption || "Meetup Photo";
-  lightboxDriveLink.href = driveUrl || "#";
-  lightboxModal.classList.remove("hidden");
-}
-
-function closePhotoLightbox() {
-  lightboxModal.classList.add("hidden");
-  lightboxImg.src = "";
-}
-
-document.getElementById("close-lightbox-btn").addEventListener("click", closePhotoLightbox);
-lightboxModal.addEventListener("click", (e) => {
-  if (e.target === lightboxModal) closePhotoLightbox();
-});
