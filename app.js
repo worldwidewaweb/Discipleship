@@ -5417,20 +5417,27 @@ function openEventModal({ dateStr = "", session = null }) {
   if (evUploadStatus) evUploadStatus.textContent = "";
   renderPendingPhotosGrid();
 
+  const titleEl = eventModal.querySelector("#ev-modal-title") || document.getElementById("ev-modal-title");
+  const idEl = eventModal.querySelector("#ev-id") || document.getElementById("ev-id");
+  const batchIdEl = eventModal.querySelector("#ev-group-batch-id") || document.getElementById("ev-group-batch-id");
+  const dateEl = eventModal.querySelector("#ev-date") || document.getElementById("ev-date");
+
   if (session) {
     const isBatch = isBatchMeetingType(session.meetingType);
     const batchSessions = isBatch ? getMatchingBatchSessions(session, session.id) : [session];
     const batchKey = isBatch ? getGroupBatchKey(session) : "";
 
-    document.getElementById("ev-modal-title").textContent = session.meetingType === "mass"
-      ? "Edit Mass Discipleship"
-      : (session.meetingType === "mentoring"
-        ? "Edit Mentoring Lesson"
-        : (session.meetingType === "group" ? "Edit Group Discipleship Meeting" : "Edit Discipleship Meeting"));
+    if (titleEl) {
+      titleEl.textContent = session.meetingType === "mass"
+        ? "Edit Mass Discipleship"
+        : (session.meetingType === "mentoring"
+          ? "Edit Mentoring Lesson"
+          : (session.meetingType === "group" ? "Edit Group Discipleship Meeting" : "Edit Discipleship Meeting"));
+    }
 
-    document.getElementById("ev-id").value = isBatch ? "" : session.id;
-    document.getElementById("ev-group-batch-id").value = isBatch ? batchKey : "";
-    document.getElementById("ev-date").value = session.date || dateStr || toLocalIsoDate(new Date());
+    if (idEl) idEl.value = isBatch ? "" : session.id;
+    if (batchIdEl) batchIdEl.value = isBatch ? batchKey : "";
+    if (dateEl) dateEl.value = session.date || dateStr || toLocalIsoDate(new Date());
 
     const mType = session.meetingType || "one-on-one";
     setModalMeetingType(mType);
@@ -5465,10 +5472,10 @@ function openEventModal({ dateStr = "", session = null }) {
     renderSavedPhotosGrid();
     deleteEventBtn?.classList.remove("hidden");
   } else {
-    document.getElementById("ev-modal-title").textContent = "Log Discipleship Meeting";
-    document.getElementById("ev-id").value = "";
-    document.getElementById("ev-group-batch-id").value = "";
-    document.getElementById("ev-date").value = dateStr || toLocalIsoDate(new Date());
+    if (titleEl) titleEl.textContent = "Log Discipleship Meeting";
+    if (idEl) idEl.value = "";
+    if (batchIdEl) batchIdEl.value = "";
+    if (dateEl) dateEl.value = dateStr || toLocalIsoDate(new Date());
 
     setModalMeetingType("one-on-one");
     modalDisciplePicker.setById("");
