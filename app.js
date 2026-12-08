@@ -899,7 +899,7 @@ document.querySelectorAll(".main-tab-btn, .main-tab-jump").forEach(btn => {
   btn.addEventListener("click", () => switchTab(btn.dataset.tab));
 });
 
-nameFormatSelect.addEventListener("change", () => renderCurrentView());
+nameFormatSelect?.addEventListener("change", () => renderCurrentView());
 
 // ============================================================
 // NAME FORMATTING, CALENDAR-SYNCED DATES & 4-TIER STATUS RULE
@@ -924,7 +924,7 @@ function getParsedNames(d) {
 
 function formatDisplayName(d) {
   if (!d) return { primary: "Unknown Member", secondary: "" };
-  const format = nameFormatSelect.value;
+  const format = nameFormatSelect?.value || "lastFirst";
   const { first, last, nick } = getParsedNames(d);
   const firstLast = `${first} ${last}`.trim();
   const lastFirst = last && first ? `${last}, ${first}` : (d.fullName || firstLast);
@@ -1397,6 +1397,10 @@ function setupDiscipleAutocomplete({ searchInputId, hiddenIdInputId, disciplerIn
   const hiddenInput = document.getElementById(hiddenIdInputId);
   const disciplerInput = document.getElementById(disciplerInputId);
   const suggestionsBox = document.getElementById(suggestionsBoxId);
+
+  if (!searchInput || !hiddenInput || !disciplerInput || !suggestionsBox) {
+    return { setById() {} };
+  }
 
   function selectMember(member) {
     hiddenInput.value = member.id;
@@ -1883,18 +1887,18 @@ const modalMassPicker = setupMassDiscipleshipWorkflow({
 // ============================================================
 function setDashMeetingType(type) {
   ensureMassDiscipleshipDom();
-  document.getElementById("dash-meeting-type").value = type;
+  const typeEl = document.getElementById("dash-meeting-type");
+  if (typeEl) typeEl.value = type;
+
   const isOneOnOne = type === "one-on-one";
   const isGroup = type === "group";
   const isMentoring = type === "mentoring";
   const isMass = type === "mass";
 
-  document.getElementById("dash-one-on-one-section").classList.toggle("hidden", !isOneOnOne);
-  document.getElementById("dash-group-section").classList.toggle("hidden", !isGroup);
-  const mentoringSec = document.getElementById("dash-mentoring-section");
-  if (mentoringSec) mentoringSec.classList.toggle("hidden", !isMentoring);
-  const massSec = document.getElementById("dash-mass-section");
-  if (massSec) massSec.classList.toggle("hidden", !isMass);
+  document.getElementById("dash-one-on-one-section")?.classList.toggle("hidden", !isOneOnOne);
+  document.getElementById("dash-group-section")?.classList.toggle("hidden", !isGroup);
+  document.getElementById("dash-mentoring-section")?.classList.toggle("hidden", !isMentoring);
+  document.getElementById("dash-mass-section")?.classList.toggle("hidden", !isMass);
 
   if (isMentoring) {
     dashMentoringPicker.setLeaderAndAttendees(dashMentoringPicker.getLeaderName(), dashMentoringPicker.getSelectedIds());
@@ -1937,7 +1941,8 @@ document.addEventListener("click", (e) => {
 });
 
 function setDashActivity(activity) {
-  document.getElementById("dash-meeting-activity").value = activity;
+  const actEl = document.getElementById("dash-meeting-activity");
+  if (actEl) actEl.value = activity;
   document.querySelectorAll(".dash-activity-btn").forEach(btn => {
     const active = btn.dataset.dashActivity === activity;
     btn.className = active
@@ -1952,18 +1957,18 @@ document.querySelectorAll(".dash-activity-btn").forEach(btn => {
 
 function setModalMeetingType(type) {
   ensureMassDiscipleshipDom();
-  document.getElementById("ev-meeting-type").value = type;
+  const typeEl = document.getElementById("ev-meeting-type");
+  if (typeEl) typeEl.value = type;
+
   const isOneOnOne = type === "one-on-one";
   const isGroup = type === "group";
   const isMentoring = type === "mentoring";
   const isMass = type === "mass";
 
-  document.getElementById("ev-one-on-one-section").classList.toggle("hidden", !isOneOnOne);
-  document.getElementById("ev-group-section").classList.toggle("hidden", !isGroup);
-  const mentoringSec = document.getElementById("ev-mentoring-section");
-  if (mentoringSec) mentoringSec.classList.toggle("hidden", !isMentoring);
-  const massSec = document.getElementById("ev-mass-section");
-  if (massSec) massSec.classList.toggle("hidden", !isMass);
+  document.getElementById("ev-one-on-one-section")?.classList.toggle("hidden", !isOneOnOne);
+  document.getElementById("ev-group-section")?.classList.toggle("hidden", !isGroup);
+  document.getElementById("ev-mentoring-section")?.classList.toggle("hidden", !isMentoring);
+  document.getElementById("ev-mass-section")?.classList.toggle("hidden", !isMass);
 
   if (isMentoring) {
     modalMentoringPicker.setLeaderAndAttendees(modalMentoringPicker.getLeaderName(), modalMentoringPicker.getSelectedIds());
@@ -1983,17 +1988,21 @@ function setModalMeetingType(type) {
       : "ev-type-btn py-2 px-2.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 inline-flex items-center justify-center gap-1.5 transition cursor-pointer";
   });
 
-  const isEditing = Boolean(document.getElementById("ev-id").value || document.getElementById("ev-group-batch-id").value);
-  document.getElementById("ev-submit-btn").textContent = isEditing
-    ? "Save Changes"
-    : (isMass
-      ? "Save Mass Discipleship"
-      : (isMentoring ? "Save Mentoring Lesson" : (isGroup ? "Save Group Meeting" : "Save Event")));
+  const isEditing = Boolean(document.getElementById("ev-id")?.value || document.getElementById("ev-group-batch-id")?.value);
+  const submitBtn = document.getElementById("ev-submit-btn");
+  if (submitBtn) {
+    submitBtn.textContent = isEditing
+      ? "Save Changes"
+      : (isMass
+        ? "Save Mass Discipleship"
+        : (isMentoring ? "Save Mentoring Lesson" : (isGroup ? "Save Group Meeting" : "Save Event")));
+  }
 }
 
 function setModalActivity(activity) {
   const valid = ["Lesson", "Devotion", "Meet-up"].includes(activity) ? activity : "Lesson";
-  document.getElementById("ev-activity").value = valid;
+  const actEl = document.getElementById("ev-activity");
+  if (actEl) actEl.value = valid;
   document.querySelectorAll(".ev-activity-btn").forEach(btn => {
     const active = btn.dataset.evActivity === valid;
     btn.className = active
@@ -2019,7 +2028,7 @@ function startRealtimeSync() {
     if (document.getElementById("dash-meeting-type")?.value === "mass") {
       dashMassPicker.refreshList();
     }
-    if (activeProfileMemberId && !editModal.classList.contains("hidden")) {
+    if (activeProfileMemberId && editModal && !editModal.classList.contains("hidden")) {
       renderInstagramProfileView(activeProfileMemberId);
     }
     renderCurrentView();
@@ -2033,7 +2042,7 @@ function startRealtimeSync() {
 
   onSnapshot(collection(db, "sessions"), (snap) => {
     allSessions = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-    if (activeProfileMemberId && !editModal.classList.contains("hidden")) {
+    if (activeProfileMemberId && editModal && !editModal.classList.contains("hidden")) {
       renderInstagramProfileView(activeProfileMemberId);
     }
     renderCurrentView();
@@ -2056,18 +2065,18 @@ if (dashMeetingDateEl && !dashMeetingDateEl.value) {
   dashMeetingDateEl.value = toLocalIsoDate(new Date());
 }
 
-document.getElementById("dash-meeting-form").addEventListener("submit", async (e) => {
+document.getElementById("dash-meeting-form")?.addEventListener("submit", async (e) => {
   e.preventDefault();
   if (!auth.currentUser) return showDialog("Please sign in first.", "Authentication Required");
 
-  const meetingType = document.getElementById("dash-meeting-type").value;
-  const date = document.getElementById("dash-meeting-date").value;
-  const activity = meetingType === "mentoring" ? "Lesson" : document.getElementById("dash-meeting-activity").value;
+  const meetingType = document.getElementById("dash-meeting-type")?.value || "one-on-one";
+  const date = document.getElementById("dash-meeting-date")?.value || "";
+  const activity = meetingType === "mentoring" ? "Lesson" : (document.getElementById("dash-meeting-activity")?.value || "Lesson");
   const monthKey = (date || "").slice(0, 7);
 
   try {
     if (meetingType === "one-on-one") {
-      const discipleId = document.getElementById("dash-meeting-disciple").value;
+      const discipleId = document.getElementById("dash-meeting-disciple")?.value || "";
       if (!discipleId) return showDialog("Please select a disciple from the nickname suggestions.", "Missing Disciple");
 
       await addDoc(collection(db, "sessions"), {
@@ -2196,7 +2205,7 @@ document.getElementById("dash-meeting-form").addEventListener("submit", async (e
   }
 });
 
-document.getElementById("dash-recent-meetings-list").addEventListener("click", (e) => {
+document.getElementById("dash-recent-meetings-list")?.addEventListener("click", (e) => {
   const btn = e.target.closest("[data-dash-photo-session]");
   if (!btn) return;
   const session = allSessions.find(s => s.id === btn.dataset.dashPhotoSession);
@@ -2260,13 +2269,16 @@ function renderDashboard() {
   const monthEl = document.getElementById("dash-stat-month-meetings");
   const topDiscEl = document.getElementById("dash-stat-top-discipler");
 
-  totalEl.textContent = total;
-  activeEl.textContent = activeCount;
-  document.getElementById("dash-stat-inactive-sub").textContent = `${inactiveCount} Inactive · ${evalCount} Eval · ${noDataCount} No Data`;
-  monthEl.textContent = monthMeetings.length;
-  document.getElementById("dash-stat-total-meetings").textContent = `${monthMeetings.length - prevMonthMeetings.length >= 0 ? "+" : ""}${monthMeetings.length - prevMonthMeetings.length} vs last mo · ${allSessions.length} all-time`;
-  topDiscEl.textContent = topLeaderEntry ? topLeaderEntry[0] : "—";
-  document.getElementById("dash-stat-top-count").textContent = topLeaderEntry ? `${topLeaderEntry[1]} meetups led` : "0 meetups led";
+  if (totalEl) totalEl.textContent = total;
+  if (activeEl) activeEl.textContent = activeCount;
+  const inactiveSubEl = document.getElementById("dash-stat-inactive-sub");
+  if (inactiveSubEl) inactiveSubEl.textContent = `${inactiveCount} Inactive · ${evalCount} Eval · ${noDataCount} No Data`;
+  if (monthEl) monthEl.textContent = monthMeetings.length;
+  const totalMeetEl = document.getElementById("dash-stat-total-meetings");
+  if (totalMeetEl) totalMeetEl.textContent = `${monthMeetings.length - prevMonthMeetings.length >= 0 ? "+" : ""}${monthMeetings.length - prevMonthMeetings.length} vs last mo · ${allSessions.length} all-time`;
+  if (topDiscEl) topDiscEl.textContent = topLeaderEntry ? topLeaderEntry[0] : "—";
+  const topCountEl = document.getElementById("dash-stat-top-count");
+  if (topCountEl) topCountEl.textContent = topLeaderEntry ? `${topLeaderEntry[1]} meetups led` : "0 meetups led";
 
   const kpiCards = [
     { el: totalEl, tint: "from-sky-50/75 via-white to-white border-sky-200/80 text-sky-950" },
@@ -2323,6 +2335,7 @@ function renderDashboard() {
     .slice(0, 8);
 
   const recentEl = document.getElementById("dash-recent-meetings-list");
+  if (!recentEl) return;
   if (recent.length === 0) {
     recentEl.innerHTML = `<p class="text-xs text-slate-400 py-8 text-center">No discipleship meetings recorded yet.</p>`;
     return;
@@ -3243,7 +3256,8 @@ function renderAnalytics() {
     totalDiscSubEl.innerHTML = `${uniqueReached} reached (${newReachedCount} new · ${returningReachedCount} ret.) ${analyticsPeriod !== "all" ? formatDeltaBadge(uniqueReached, prevReachedCount, { suffix: " reached" }) : ""}`;
   }
 
-  document.getElementById("ana-period-count").textContent = periodMeetings.length;
+  const periodCountEl = document.getElementById("ana-period-count");
+  if (periodCountEl) periodCountEl.textContent = periodMeetings.length;
   const periodLabelEl = document.getElementById("ana-period-label");
   if (periodLabelEl) {
     const popHtml = analyticsPeriod !== "all"
@@ -3256,9 +3270,11 @@ function renderAnalytics() {
     `;
   }
 
-  document.getElementById("ana-active-rate").textContent = `${activeRate}%`;
+  const activeRateEl = document.getElementById("ana-active-rate");
+  if (activeRateEl) activeRateEl.textContent = `${activeRate}%`;
   const reachedPctOfMaster = totalDisciples > 0 ? Math.round((uniqueReached / totalDisciples) * 100) : 0;
-  document.getElementById("ana-active-sub").textContent = `${activeCount} status-Active · ${reachedPctOfMaster}% reached in period`;
+  const activeSubEl = document.getElementById("ana-active-sub");
+  if (activeSubEl) activeSubEl.textContent = `${activeCount} status-Active · ${reachedPctOfMaster}% reached in period`;
 
   const avgEl = document.getElementById("ana-average-value");
   const avgSubEl = document.getElementById("ana-average-sub");
@@ -3324,9 +3340,11 @@ function renderAnalytics() {
   const honDiscWrapEl = document.getElementById("honorable-disciplers-wrap");
   const honDiscListEl = document.getElementById("honorable-disciplers-list");
 
-  topDiscListEl.innerHTML = topDisciplers.length
-    ? renderLeaderListHTML(topDisciplers, 0, "discipler")
-    : `<p class="text-xs text-slate-400 p-6 text-center">No verified discipler meetings logged in this timeframe.</p>`;
+  if (topDiscListEl) {
+    topDiscListEl.innerHTML = topDisciplers.length
+      ? renderLeaderListHTML(topDisciplers, 0, "discipler")
+      : `<p class="text-xs text-slate-400 p-6 text-center">No verified discipler meetings logged in this timeframe.</p>`;
+  }
 
   if (honorableDisciplers.length > 0 && honDiscWrapEl && honDiscListEl) {
     honDiscWrapEl.classList.remove("hidden");
@@ -3339,9 +3357,11 @@ function renderAnalytics() {
   const honDisWrapEl = document.getElementById("honorable-disciples-wrap");
   const honDisListEl = document.getElementById("honorable-disciples-list");
 
-  topDisListEl.innerHTML = topDisciples.length
-    ? renderLeaderListHTML(topDisciples, 0, "disciple")
-    : `<p class="text-xs text-slate-400 p-6 text-center">No meetings logged in this timeframe.</p>`;
+  if (topDisListEl) {
+    topDisListEl.innerHTML = topDisciples.length
+      ? renderLeaderListHTML(topDisciples, 0, "disciple")
+      : `<p class="text-xs text-slate-400 p-6 text-center">No meetings logged in this timeframe.</p>`;
+  }
 
   if (honorableDisciples.length > 0 && honDisWrapEl && honDisListEl) {
     honDisWrapEl.classList.remove("hidden");
@@ -3716,16 +3736,21 @@ function openPersonOverview({ kind, memberId, lookupName }) {
   if (nameEl) {
     nameEl.innerHTML = `${escapeHtml(displayName)} ${isDisciplerInvolvement(roleText) ? renderVerifiedBadge(roleText, "md", false) : ""}`;
   }
-  document.getElementById("overview-person-badge").textContent = roleText;
-  document.getElementById("overview-person-meta").textContent = `Timeframe: ${label}`;
+  const badgeEl = document.getElementById("overview-person-badge");
+  if (badgeEl) badgeEl.textContent = roleText;
+  const metaEl = document.getElementById("overview-person-meta");
+  if (metaEl) metaEl.textContent = `Timeframe: ${label}`;
 
-  document.getElementById("overview-period-meetings").textContent = inPeriodSessions.length;
-  document.getElementById("overview-alltime-meetings").textContent = uniqueAllSessions.length;
+  const periodMeetEl = document.getElementById("overview-period-meetings");
+  if (periodMeetEl) periodMeetEl.textContent = inPeriodSessions.length;
+  const allTimeEl = document.getElementById("overview-alltime-meetings");
+  if (allTimeEl) allTimeEl.textContent = uniqueAllSessions.length;
 
   const statusInfo = matchedMember
     ? getComputedActivity(matchedMember)
     : { effectiveStatus: uniqueAllSessions.length > 0 ? "Active" : "No Data" };
-  document.getElementById("overview-status-text").textContent = statusInfo.effectiveStatus;
+  const statusEl = document.getElementById("overview-status-text");
+  if (statusEl) statusEl.textContent = statusInfo.effectiveStatus;
 
   const relNameEl = document.getElementById("overview-rel-name");
   const relDisciplerEl = document.getElementById("overview-rel-discipler");
@@ -3818,7 +3843,11 @@ function renderCharts() {
   ensureChartModeSwitcher();
   ensureDonutModeSwitcher();
 
-  const trendCtx = document.getElementById("meetings-trend-chart").getContext("2d");
+  const trendCanvas = document.getElementById("meetings-trend-chart");
+  const donutCanvas = document.getElementById("involvement-donut-chart");
+  if (!trendCanvas || !donutCanvas || typeof Chart === "undefined") return;
+
+  const trendCtx = trendCanvas.getContext("2d");
   const { title, subtitle, buckets } = buildHistoricalBuckets(analyticsPeriod);
 
   const titleEl = document.getElementById("trend-chart-title");
@@ -3892,7 +3921,7 @@ function renderCharts() {
     }
   });
 
-  const donutCtx = document.getElementById("involvement-donut-chart").getContext("2d");
+  const donutCtx = donutCanvas.getContext("2d");
   if (donutChart) donutChart.destroy();
 
   if (donutChartMode === "format") {
@@ -4204,6 +4233,10 @@ function writeSnapshotSectionToPdf(doc, snap, { startY, sectionHeading = "", log
 }
 
 function generateClosingPdfReport(closingMode) {
+  if (!window.jspdf?.jsPDF) {
+    showDialog("PDF generator library (jsPDF) is not loaded.", "Export Error", "danger");
+    return;
+  }
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
   const pageWidth = doc.internal.pageSize.getWidth();
@@ -4214,7 +4247,7 @@ function generateClosingPdfReport(closingMode) {
   if (closingMode === "month-end") {
     const ym = selectedMonthValue || toLocalIsoDate(now).slice(0, 7);
     const snap = buildSnapshotFromRange(getRangeForSpec("monthly", ym), "monthly");
-    let y = drawPdfLetterhead(doc, {
+    const y = drawPdfLetterhead(doc, {
       reportTitle: "MONTH-END CLOSING REPORT",
       subtitle: "Monthly Discipleship Summary & Leaders Performance",
       periodText: `${snap.label} (${snap.startStr} to ${snap.endStr})`,
@@ -4230,7 +4263,7 @@ function generateClosingPdfReport(closingMode) {
   if (closingMode === "quarter-end") {
     const qKey = selectedQuarterKey || `${now.getFullYear()}-Q${Math.floor(now.getMonth() / 3) + 1}`;
     const snap = buildSnapshotFromRange(getRangeForSpec("quarterly", qKey), "quarterly");
-    let y = drawPdfLetterhead(doc, {
+    const y = drawPdfLetterhead(doc, {
       reportTitle: "QUARTER-END CLOSING REPORT",
       subtitle: "Quarterly Discipleship Summary & Leaders Performance",
       periodText: `${snap.label} (${snap.startStr} to ${snap.endStr})`,
@@ -4363,7 +4396,7 @@ function generateClosingPdfReport(closingMode) {
   doc.save(`CBC-Year-End-${yr}-Complete.pdf`);
 }
 
-document.getElementById("export-analytics-csv").addEventListener("click", () => {
+document.getElementById("export-analytics-csv")?.addEventListener("click", () => {
   const snap = getAnalyticsSnapshot();
   const rows = getAnalyticsExportRows(snap);
   const headers = Object.keys(rows[0]);
@@ -4374,7 +4407,7 @@ document.getElementById("export-analytics-csv").addEventListener("click", () => 
   triggerDownload(csv, `cbc-discipleship-${snap.period}-${toLocalIsoDate(new Date())}.csv`, "text/csv;charset=utf-8;");
 });
 
-document.getElementById("export-analytics-json").addEventListener("click", () => {
+document.getElementById("export-analytics-json")?.addEventListener("click", () => {
   const snap = getAnalyticsSnapshot();
   const payload = {
     exportedAt: new Date().toISOString(),
@@ -4390,7 +4423,11 @@ document.getElementById("export-analytics-json").addEventListener("click", () =>
   triggerDownload(JSON.stringify(payload, null, 2), `cbc-discipleship-${snap.period}-${toLocalIsoDate(new Date())}.json`, "application/json");
 });
 
-document.getElementById("export-analytics-pdf").addEventListener("click", () => {
+document.getElementById("export-analytics-pdf")?.addEventListener("click", () => {
+  if (!window.jspdf?.jsPDF) {
+    showDialog("PDF generator library (jsPDF) is not loaded.", "Export Error", "danger");
+    return;
+  }
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
   const pageWidth = doc.internal.pageSize.getWidth();
@@ -4412,36 +4449,178 @@ document.getElementById("export-analytics-pdf").addEventListener("click", () => 
 });
 
 // ============================================================
-// 3. MASTER LIST VIEW + INSTAGRAM STORY-RING PROFILE MODAL
+// 3. MASTER LIST VIEW + CSV IMPORT + INSTAGRAM STORY-RING PROFILE MODAL
 // ============================================================
-document.getElementById("ml-view-table").addEventListener("click", () => {
+document.getElementById("ml-view-table")?.addEventListener("click", () => {
   masterListViewMode = "table";
-  document.getElementById("ml-view-table").className = "px-3 py-1.5 rounded-md text-xs font-semibold bg-white text-slate-900 shadow-2xs inline-flex items-center gap-1.5 transition cursor-pointer";
-  document.getElementById("ml-view-cards").className = "px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 inline-flex items-center gap-1.5 transition cursor-pointer";
+  const tableBtn = document.getElementById("ml-view-table");
+  const cardsBtn = document.getElementById("ml-view-cards");
+  if (tableBtn) tableBtn.className = "px-3 py-1.5 rounded-md text-xs font-semibold bg-white text-slate-900 shadow-2xs inline-flex items-center gap-1.5 transition cursor-pointer";
+  if (cardsBtn) cardsBtn.className = "px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 inline-flex items-center gap-1.5 transition cursor-pointer";
   renderMasterList();
 });
 
-document.getElementById("ml-view-cards").addEventListener("click", () => {
+document.getElementById("ml-view-cards")?.addEventListener("click", () => {
   masterListViewMode = "cards";
-  document.getElementById("ml-view-cards").className = "px-3 py-1.5 rounded-md text-xs font-semibold bg-white text-slate-900 shadow-2xs inline-flex items-center gap-1.5 transition cursor-pointer";
-  document.getElementById("ml-view-table").className = "px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 inline-flex items-center gap-1.5 transition cursor-pointer";
+  const tableBtn = document.getElementById("ml-view-table");
+  const cardsBtn = document.getElementById("ml-view-cards");
+  if (cardsBtn) cardsBtn.className = "px-3 py-1.5 rounded-md text-xs font-semibold bg-white text-slate-900 shadow-2xs inline-flex items-center gap-1.5 transition cursor-pointer";
+  if (tableBtn) tableBtn.className = "px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 inline-flex items-center gap-1.5 transition cursor-pointer";
   renderMasterList();
 });
 
 ["ml-search-input", "ml-filter-involvement", "ml-filter-activity"].forEach(id => {
-  document.getElementById(id).addEventListener("input", renderMasterList);
-  document.getElementById(id).addEventListener("change", renderMasterList);
+  const el = document.getElementById(id);
+  el?.addEventListener("input", renderMasterList);
+  el?.addEventListener("change", renderMasterList);
 });
 
-document.getElementById("member-add-form").addEventListener("submit", async (e) => {
+function parseCsvLine(line) {
+  const result = [];
+  let current = "";
+  let inQuotes = false;
+
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        current += '"';
+        i++;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (ch === "," && !inQuotes) {
+      result.push(current.trim());
+      current = "";
+    } else {
+      current += ch;
+    }
+  }
+  result.push(current.trim());
+  return result;
+}
+
+const VALID_INVOLVEMENTS = new Set([
+  "Disciple Making Disciple",
+  "Discipler",
+  "Disciple",
+  "Kids Disciple"
+]);
+
+function normalizeInvolvementValue(raw) {
+  const clean = String(raw || "").trim();
+  if (!clean) return "Disciple";
+  for (const v of VALID_INVOLVEMENTS) {
+    if (v.toLowerCase() === clean.toLowerCase()) return v;
+  }
+  return "Disciple";
+}
+
+const csvUploadInput = document.getElementById("csv-upload");
+csvUploadInput?.addEventListener("change", async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+
+  if (!auth.currentUser) {
+    csvUploadInput.value = "";
+    return showDialog("Please sign in first before importing CSV.", "Authentication Required");
+  }
+
+  try {
+    const text = await file.text();
+    const lines = text
+      .split(/\r?\n/)
+      .map(l => l.trim())
+      .filter(Boolean);
+
+    if (lines.length < 2) {
+      csvUploadInput.value = "";
+      return showDialog("The CSV file appears empty or missing data rows.", "Empty CSV");
+    }
+
+    const headers = parseCsvLine(lines[0]).map(h => h.toLowerCase().replace(/[^a-z0-9]/g, ""));
+    const idxFirst = headers.findIndex(h => ["firstname", "first"].includes(h));
+    const idxLast = headers.findIndex(h => ["lastname", "last"].includes(h));
+    const idxFull = headers.findIndex(h => ["fullname", "name", "member"].includes(h));
+    const idxNick = headers.findIndex(h => ["nickname", "nick"].includes(h));
+    const idxDisc = headers.findIndex(h => ["discipler", "leader", "mentor"].includes(h));
+    const idxInv = headers.findIndex(h => ["involvement", "role", "type"].includes(h));
+
+    const batch = writeBatch(db);
+    const leadersToSave = new Set();
+    let importedCount = 0;
+
+    for (let i = 1; i < lines.length; i++) {
+      const cols = parseCsvLine(lines[i]);
+      if (cols.every(c => !c)) continue;
+
+      let firstName = idxFirst >= 0 ? (cols[idxFirst] || "").trim() : "";
+      let lastName = idxLast >= 0 ? (cols[idxLast] || "").trim() : "";
+      const nickname = idxNick >= 0 ? (cols[idxNick] || "").trim() : "";
+      const rawDiscipler = idxDisc >= 0 ? (cols[idxDisc] || "").trim() : "";
+      const involvement = normalizeInvolvementValue(idxInv >= 0 ? cols[idxInv] : "Disciple");
+
+      if ((!firstName || !lastName) && idxFull >= 0 && cols[idxFull]) {
+        const parsed = getParsedNames({ fullName: cols[idxFull].trim() });
+        firstName = firstName || parsed.first;
+        lastName = lastName || parsed.last;
+      }
+
+      if (!firstName && !lastName) continue;
+      const safeFirst = firstName || lastName;
+      const safeLast = lastName || firstName;
+
+      const discipler = rawDiscipler && rawDiscipler.toLowerCase() !== "unassigned"
+        ? canonicalizeLeaderName(rawDiscipler)
+        : "Unassigned";
+
+      const ref = doc(collection(db, "disciples"));
+      batch.set(ref, {
+        firstName: safeFirst,
+        lastName: safeLast,
+        fullName: `${safeLast}, ${safeFirst}`,
+        nickname,
+        discipler,
+        involvement,
+        createdAt: serverTimestamp()
+      });
+
+      if (discipler !== "Unassigned") leadersToSave.add(discipler);
+      if (isDisciplerInvolvement(involvement)) {
+        const label = nickname ? `${nickname} (${safeFirst} ${safeLast})` : `${safeFirst} ${safeLast}`;
+        leadersToSave.add(canonicalizeLeaderName(label));
+      }
+      importedCount++;
+    }
+
+    if (importedCount === 0) {
+      csvUploadInput.value = "";
+      return showDialog("No valid member rows found. Include First Name / Last Name (or Full Name) columns.", "No Rows Imported");
+    }
+
+    await batch.commit();
+    for (const leader of leadersToSave) {
+      await saveDisciplerNameToDatabase(leader);
+    }
+
+    csvUploadInput.value = "";
+    showDialog(`Successfully imported ${importedCount} member${importedCount === 1 ? "" : "s"} from CSV.`, "Import Complete", "success");
+  } catch (err) {
+    console.error("CSV import error:", err);
+    csvUploadInput.value = "";
+    showDialog(err.message || "Failed to import CSV file.", "Import Error", "danger");
+  }
+});
+
+document.getElementById("member-add-form")?.addEventListener("submit", async (e) => {
   e.preventDefault();
   if (!auth.currentUser) return showDialog("Please sign in first.", "Authentication Required");
 
-  const firstName = document.getElementById("add-firstName").value.trim();
-  const lastName = document.getElementById("add-lastName").value.trim();
-  const nickname = document.getElementById("add-nickname").value.trim();
-  const rawDiscipler = document.getElementById("add-discipler").value.trim();
-  const involvement = document.getElementById("add-involvement").value;
+  const firstName = document.getElementById("add-firstName")?.value.trim() || "";
+  const lastName = document.getElementById("add-lastName")?.value.trim() || "";
+  const nickname = document.getElementById("add-nickname")?.value.trim() || "";
+  const rawDiscipler = document.getElementById("add-discipler")?.value.trim() || "";
+  const involvement = document.getElementById("add-involvement")?.value || "Disciple";
   if (!firstName || !lastName) return;
 
   const discipler = rawDiscipler && rawDiscipler.toLowerCase() !== "unassigned"
@@ -4476,9 +4655,9 @@ document.getElementById("member-add-form").addEventListener("submit", async (e) 
 function renderMasterList() {
   enhanceMasterListSectionContrast();
 
-  const search = document.getElementById("ml-search-input").value.trim().toLowerCase();
-  const invFilter = document.getElementById("ml-filter-involvement").value;
-  const actFilter = document.getElementById("ml-filter-activity").value;
+  const search = (document.getElementById("ml-search-input")?.value || "").trim().toLowerCase();
+  const invFilter = document.getElementById("ml-filter-involvement")?.value || "ALL";
+  const actFilter = document.getElementById("ml-filter-activity")?.value || "ALL";
 
   const filtered = allDisciples.filter(d => {
     const { first, last, nick } = getParsedNames(d);
@@ -4497,6 +4676,7 @@ function renderMasterList() {
 
   const tableContainer = document.getElementById("ml-table-container");
   const cardsContainer = document.getElementById("ml-cards-container");
+  if (!tableContainer || !cardsContainer) return;
 
   if (masterListViewMode === "cards") {
     tableContainer.classList.add("hidden");
@@ -4553,6 +4733,7 @@ function renderMasterList() {
   cardsContainer.classList.add("hidden");
 
   const tbody = document.getElementById("ml-table-body");
+  if (!tbody) return;
   if (filtered.length === 0) {
     tbody.innerHTML = `<tr><td colspan="7" class="p-8 text-center text-xs text-slate-400">No members match your current filters.</td></tr>`;
     return;
@@ -4777,153 +4958,145 @@ function renderInstagramProfileView(memberId) {
 
   listEl.querySelectorAll("[data-ig-photo-index]").forEach(btn => {
     const photo = galleryPhotos[Number(btn.dataset.igPhotoIndex)];
-    const imgEl = btn.querySelector("img");
-    if (imgEl && photo) attachDriveImageFallback(imgEl, photo);
-
-    btn.addEventListener("click", () => {
-      if (!photo) return;
-      openPhotoLightbox({
-        photoId: photo.id,
-        src: getDriveThumbnailUrl(photo.id, 2000),
-        caption: photo.caption,
-        driveUrl: photo.webViewLink
-      });
-    });
+    const img = btn.querySelector("img");
+    if (photo && img) attachDriveImageFallback(img, photo);
   });
 }
 
-function showMemberEditFormView(memberId) {
-  const member = allDisciples.find(d => d.id === memberId);
-  if (!member) return;
-
-  activeProfileMemberId = memberId;
-  const { first, last, nick } = getParsedNames(member);
-  const fullName = getFullLegalName(member);
-
-  document.getElementById("member-modal-title").textContent = `Edit ${fullName}`;
-  document.getElementById("edit-id").value = member.id;
-  document.getElementById("edit-firstName").value = first;
-  document.getElementById("edit-lastName").value = last;
-  document.getElementById("edit-nickname").value = nick;
-  const editDiscVal = member.discipler || "Unassigned";
-  document.getElementById("edit-discipler").value = editDiscVal;
-  const editDiscSelect = document.getElementById("edit-discipler")?.parentElement?.querySelector("select.discipler-choice-select");
-  if (editDiscSelect && typeof editDiscSelect._syncFromInput === "function") {
-    editDiscSelect._syncFromInput(editDiscVal);
-  }
-  document.getElementById("edit-involvement").value = member.involvement || "Disciple";
-
-  igProfileView.classList.add("hidden");
-  editForm.classList.remove("hidden");
-  editModal.classList.remove("hidden");
-}
-
-function openMemberProfileModal(memberId, startInEdit = false) {
-  const member = allDisciples.find(d => d.id === memberId);
-  if (!member) return;
-
-  if (startInEdit) {
-    showMemberEditFormView(memberId);
-    return;
-  }
-
-  igProfileView.classList.remove("hidden");
-  editForm.classList.add("hidden");
+function showInstagramProfileMode(memberId) {
+  if (!editModal) return;
+  editForm?.classList.add("hidden");
+  igProfileView?.classList.remove("hidden");
   renderInstagramProfileView(memberId);
   editModal.classList.remove("hidden");
 }
 
+function showMemberEditFormMode(memberId) {
+  const d = allDisciples.find(x => x.id === memberId);
+  if (!d || !editModal) return;
+  activeProfileMemberId = memberId;
+
+  const { first, last, nick } = getParsedNames(d);
+  document.getElementById("edit-id").value = d.id;
+  document.getElementById("edit-firstName").value = first;
+  document.getElementById("edit-lastName").value = last;
+  document.getElementById("edit-nickname").value = nick;
+
+  const discVal = d.discipler ? canonicalizeLeaderName(d.discipler) : "Unassigned";
+  const editDiscInput = document.getElementById("edit-discipler");
+  if (editDiscInput) editDiscInput.value = discVal;
+  const editDiscSelect = editDiscInput?.parentElement?.querySelector("select.discipler-choice-select");
+  if (editDiscSelect && typeof editDiscSelect._syncFromInput === "function") {
+    editDiscSelect._syncFromInput(discVal);
+  }
+
+  document.getElementById("edit-involvement").value = d.involvement || "Disciple";
+
+  igProfileView?.classList.add("hidden");
+  editForm?.classList.remove("hidden");
+  editModal.classList.remove("hidden");
+}
+
+function openEditModal(id) {
+  showInstagramProfileMode(id);
+}
+
 function closeEditModal() {
-  editModal.classList.add("hidden");
   activeProfileMemberId = null;
+  editModal?.classList.add("hidden");
 }
 
-if (igEditModeBtn) {
-  igEditModeBtn.addEventListener("click", () => {
-    if (activeProfileMemberId) showMemberEditFormView(activeProfileMemberId);
+document.getElementById("ig-story-ring-btn")?.addEventListener("click", () => {
+  if (!activeProfileMemberId) return;
+  const member = allDisciples.find(d => d.id === activeProfileMemberId);
+  const galleryPhotos = getMemberGalleryPhotos(member);
+  if (galleryPhotos.length > 0) {
+    const latest = galleryPhotos[0];
+    openPhotoLightbox({
+      photoId: latest.id,
+      src: getDriveThumbnailUrl(latest.id, 2000),
+      caption: latest.caption,
+      driveUrl: latest.webViewLink
+    });
+  } else {
+    showDialog(`${getAtHandle(member)} · Status: ${getComputedActivity(member).effectiveStatus}`, getFullLegalName(member), "success");
+  }
+});
+
+document.getElementById("ig-history-list")?.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-ig-photo-index]");
+  if (!btn || !activeProfileMemberId) return;
+  const member = allDisciples.find(d => d.id === activeProfileMemberId);
+  const galleryPhotos = getMemberGalleryPhotos(member);
+  const photo = galleryPhotos[Number(btn.dataset.igPhotoIndex)];
+  if (!photo) return;
+
+  openPhotoLightbox({
+    photoId: photo.id,
+    src: getDriveThumbnailUrl(photo.id, 2000),
+    caption: photo.caption,
+    driveUrl: photo.webViewLink
   });
-}
+});
 
-if (igBackToProfileBtn) {
-  igBackToProfileBtn.addEventListener("click", () => {
-    if (!activeProfileMemberId) return;
-    editForm.classList.add("hidden");
-    igProfileView.classList.remove("hidden");
-    renderInstagramProfileView(activeProfileMemberId);
-  });
-}
+document.getElementById("ig-quick-meet-form")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!activeProfileMemberId) return;
+  if (!auth.currentUser) return showDialog("Please sign in first.", "Authentication Required");
 
-const igStoryRingBtn = document.getElementById("ig-story-ring-btn");
-if (igStoryRingBtn) {
-  igStoryRingBtn.addEventListener("click", () => {
-    if (!activeProfileMemberId) return;
-    const member = allDisciples.find(d => d.id === activeProfileMemberId);
-    if (!member) return;
-    const galleryPhotos = getMemberGalleryPhotos(member);
-    if (galleryPhotos.length > 0) {
-      const latest = galleryPhotos[0];
-      openPhotoLightbox({
-        photoId: latest.id,
-        src: getDriveThumbnailUrl(latest.id, 2000),
-        caption: `Story · ${latest.caption}`,
-        driveUrl: latest.webViewLink
-      });
-    }
-  });
-}
+  const member = allDisciples.find(d => d.id === activeProfileMemberId);
+  if (!member) return;
 
-if (igDeleteMemberBtn) {
-  igDeleteMemberBtn.addEventListener("click", async () => {
-    if (!activeProfileMemberId) return;
-    const idToDelete = activeProfileMemberId;
-    closeEditModal();
-    await deleteMemberById(idToDelete);
-  });
-}
+  const date = document.getElementById("ig-quick-date")?.value || toLocalIsoDate(new Date());
+  const activity = document.getElementById("ig-quick-activity")?.value || "Lesson";
 
-const igQuickLogForm = document.getElementById("ig-quick-log-form");
-if (igQuickLogForm) {
-  igQuickLogForm.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    if (!auth.currentUser) return showDialog("Please sign in first.", "Authentication Required");
-    if (!activeProfileMemberId) return;
+  try {
+    await addDoc(collection(db, "sessions"), {
+      discipleId: member.id,
+      attendeeIds: [member.id],
+      attendeeCount: 1,
+      meetingType: "one-on-one",
+      date,
+      monthKey: date.slice(0, 7),
+      activity,
+      createdAt: serverTimestamp()
+    });
+    renderInstagramProfileView(member.id);
+  } catch (err) {
+    console.error("Quick meet error:", err);
+    showDialog("Failed to log meeting.", "Save Error", "danger");
+  }
+});
 
-    const dateVal = document.getElementById("ig-quick-date").value;
-    const activityVal = document.getElementById("ig-quick-activity").value || "Lesson";
-    if (!dateVal) return;
+igEditModeBtn?.addEventListener("click", () => {
+  if (activeProfileMemberId) showMemberEditFormMode(activeProfileMemberId);
+});
 
-    try {
-      await addDoc(collection(db, "sessions"), {
-        discipleId: activeProfileMemberId,
-        attendeeIds: [activeProfileMemberId],
-        attendeeCount: 1,
-        meetingType: "one-on-one",
-        date: dateVal,
-        monthKey: dateVal.slice(0, 7),
-        activity: activityVal,
-        createdAt: serverTimestamp()
-      });
-      renderInstagramProfileView(activeProfileMemberId);
-    } catch (err) {
-      console.error(err);
-      showDialog("Failed to log 1-on-1 meeting.", "Save Error", "danger");
-    }
-  });
-}
+igBackToProfileBtn?.addEventListener("click", () => {
+  if (activeProfileMemberId) showInstagramProfileMode(activeProfileMemberId);
+});
 
-document.getElementById("close-edit-modal").addEventListener("click", closeEditModal);
-document.getElementById("cancel-edit-modal").addEventListener("click", closeEditModal);
+igDeleteMemberBtn?.addEventListener("click", async () => {
+  if (!activeProfileMemberId) return;
+  const targetId = activeProfileMemberId;
+  closeEditModal();
+  await deleteMemberById(targetId);
+});
 
-editForm.addEventListener("submit", async (e) => {
+document.getElementById("close-edit-modal")?.addEventListener("click", closeEditModal);
+editModal?.addEventListener("click", (e) => { if (e.target === editModal) closeEditModal(); });
+
+editForm?.addEventListener("submit", async (e) => {
   e.preventDefault();
   if (!auth.currentUser) return showDialog("Please sign in first.", "Authentication Required");
 
-  const id = document.getElementById("edit-id").value;
-  const firstName = document.getElementById("edit-firstName").value.trim();
-  const lastName = document.getElementById("edit-lastName").value.trim();
-  const nickname = document.getElementById("edit-nickname").value.trim();
-  const rawDiscipler = document.getElementById("edit-discipler").value.trim();
-  const involvement = document.getElementById("edit-involvement").value;
+  const id = document.getElementById("edit-id")?.value || "";
+  const firstName = document.getElementById("edit-firstName")?.value.trim() || "";
+  const lastName = document.getElementById("edit-lastName")?.value.trim() || "";
+  const nickname = document.getElementById("edit-nickname")?.value.trim() || "";
+  const rawDiscipler = document.getElementById("edit-discipler")?.value.trim() || "";
+  const involvement = document.getElementById("edit-involvement")?.value || "Disciple";
+
   const discipler = rawDiscipler && rawDiscipler.toLowerCase() !== "unassigned"
     ? canonicalizeLeaderName(rawDiscipler)
     : "Unassigned";
@@ -4934,7 +5107,8 @@ editForm.addEventListener("submit", async (e) => {
     fullName: `${lastName}, ${firstName}`,
     nickname,
     discipler,
-    involvement
+    involvement,
+    updatedAt: serverTimestamp()
   });
 
   if (discipler !== "Unassigned") {
@@ -4945,20 +5119,21 @@ editForm.addEventListener("submit", async (e) => {
     await saveDisciplerNameToDatabase(label);
   }
 
-  editForm.classList.add("hidden");
-  igProfileView.classList.remove("hidden");
-  renderInstagramProfileView(id);
+  showInstagramProfileMode(id);
 });
 
 async function deleteMemberById(id) {
   if (!auth.currentUser) return showDialog("Please sign in first.", "Authentication Required");
-  const confirmed = await showConfirm(
-    "Delete this member from the master list? Their recorded meetings will remain.",
+  const d = allDisciples.find(x => x.id === id);
+  const nameLabel = d ? formatDisplayName(d).primary : "this member";
+  const ok = await showConfirm(
+    `Are you sure you want to delete ${nameLabel}? Their recorded meetings will remain in history.`,
     "Delete Member",
     "Delete",
     "danger"
   );
-  if (!confirmed) return;
+  if (!ok) return;
+
   await deleteDoc(doc(db, "disciples", id));
 }
 
@@ -4966,21 +5141,18 @@ function handleMasterListActionClick(e) {
   const quickBtn = e.target.closest("[data-quick-meet]");
   if (quickBtn) {
     e.stopPropagation();
-    if (!auth.currentUser) return showDialog("Please sign in first.", "Authentication Required");
     const id = quickBtn.dataset.quickMeet;
-    const todayStr = toLocalIsoDate(new Date());
+    if (!auth.currentUser) return showDialog("Please sign in first.", "Authentication Required");
+    const today = toLocalIsoDate(new Date());
     addDoc(collection(db, "sessions"), {
       discipleId: id,
       attendeeIds: [id],
       attendeeCount: 1,
       meetingType: "one-on-one",
-      date: todayStr,
-      monthKey: todayStr.slice(0, 7),
+      date: today,
+      monthKey: today.slice(0, 7),
       activity: "Lesson",
       createdAt: serverTimestamp()
-    }).catch(err => {
-      console.error(err);
-      showDialog("Could not record today's meeting.", "Save Error", "danger");
     });
     return;
   }
@@ -4994,634 +5166,593 @@ function handleMasterListActionClick(e) {
 
   const profileTrigger = e.target.closest("[data-open-profile]");
   if (profileTrigger) {
-    openMemberProfileModal(profileTrigger.dataset.openProfile, false);
+    openEditModal(profileTrigger.dataset.openProfile);
   }
 }
 
-document.getElementById("ml-table-body").addEventListener("click", handleMasterListActionClick);
-document.getElementById("ml-cards-container").addEventListener("click", handleMasterListActionClick);
+document.getElementById("ml-table-body")?.addEventListener("click", handleMasterListActionClick);
+document.getElementById("ml-cards-container")?.addEventListener("click", handleMasterListActionClick);
 
 // ============================================================
-// 4. FULLCALENDAR VIEW + EVENT MODAL + MULTI-PHOTO DRIVE UPLOAD
+// 4. CALENDAR VIEW + FULLCALENDAR + EVENT MODAL + MULTI-PHOTO DRIVE GALLERY
 // ============================================================
 const eventModal = document.getElementById("event-modal");
-const eventForm = document.getElementById("event-form");
-const evPhotoInput = document.getElementById("ev-photo");
-const evPhotoPreviewContainer = document.getElementById("ev-photo-preview-container");
-const evExistingPhotosContainer = document.getElementById("ev-existing-photos-container");
-
-const photoLightbox = document.getElementById("photo-lightbox");
-const photoLightboxImg = document.getElementById("photo-lightbox-img");
-const photoLightboxCaption = document.getElementById("photo-lightbox-caption");
-const photoLightboxDriveLink = document.getElementById("photo-lightbox-drive-link");
-const photoLightboxDeleteBtn = document.getElementById("photo-lightbox-delete-btn");
+const eventForm = document.getElementById("event-modal-form");
+const deleteEventBtn = document.getElementById("delete-event-btn");
+const evPhotoInput = document.getElementById("ev-photo-input");
+const evPhotoDropzone = document.getElementById("ev-photo-dropzone");
+const evPendingPhotosGrid = document.getElementById("ev-pending-photos-grid");
+const evSavedPhotosGrid = document.getElementById("ev-saved-photos-grid");
+const evUploadStatus = document.getElementById("ev-upload-status");
+const photoLightbox = document.getElementById("photo-lightbox-modal");
+const lightboxImg = document.getElementById("lightbox-img");
+const lightboxCaption = document.getElementById("lightbox-caption");
+const lightboxDriveLink = document.getElementById("lightbox-drive-link");
+const closeLightboxBtn = document.getElementById("close-lightbox-btn");
 
 let pendingPhotoFiles = [];
 let existingDrivePhotos = [];
-let activeLightboxPhoto = null;
+let removedDrivePhotoIds = [];
+let pendingPreviewUrls = [];
 
-function openPhotoLightbox({ photoId = null, src, caption, driveUrl }) {
-  if (!photoLightbox) return;
-  activeLightboxPhoto = photoId ? { id: photoId, caption, driveUrl } : null;
+function clearPendingPreviewUrls() {
+  pendingPreviewUrls.forEach(url => URL.revokeObjectURL(url));
+  pendingPreviewUrls = [];
+}
 
-  photoLightboxImg.dataset.fallbackStage = "";
-  photoLightboxImg.src = src;
-  photoLightboxImg.referrerPolicy = "no-referrer";
-  photoLightboxImg.onerror = () => {
-    if (!photoId) return;
-    if (photoLightboxImg.dataset.fallbackStage === "1") return;
-    photoLightboxImg.dataset.fallbackStage = "1";
-    photoLightboxImg.src = getDriveFallbackImageUrl(photoId, 2000);
-  };
+function renderPendingPhotosGrid() {
+  clearPendingPreviewUrls();
+  if (!evPendingPhotosGrid) return;
 
-  photoLightboxCaption.textContent = caption || "Meet-up Photo";
-  if (driveUrl) {
-    photoLightboxDriveLink.href = driveUrl;
-    photoLightboxDriveLink.classList.remove("hidden");
+  if (pendingPhotoFiles.length === 0) {
+    evPendingPhotosGrid.classList.add("hidden");
+    evPendingPhotosGrid.innerHTML = "";
+    return;
+  }
+
+  evPendingPhotosGrid.classList.remove("hidden");
+  evPendingPhotosGrid.innerHTML = pendingPhotoFiles.map((file, idx) => {
+    const objectUrl = URL.createObjectURL(file);
+    pendingPreviewUrls.push(objectUrl);
+    return `
+      <div class="relative group rounded-xl overflow-hidden border border-amber-300 bg-white aspect-square">
+        <img src="${objectUrl}" alt="${escapeHtml(file.name)}" class="w-full h-full object-cover" />
+        <button
+          type="button"
+          data-remove-pending-idx="${idx}"
+          title="Remove photo"
+          class="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-slate-900/80 hover:bg-rose-600 text-white text-xs font-bold flex items-center justify-center transition cursor-pointer"
+        >×</button>
+        <div class="absolute bottom-0 inset-x-0 bg-slate-900/70 px-1.5 py-0.5 text-[10px] text-white truncate">
+          ${escapeHtml(file.name)}
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+evPendingPhotosGrid?.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-remove-pending-idx]");
+  if (!btn) return;
+  const idx = Number(btn.dataset.removePendingIdx);
+  pendingPhotoFiles.splice(idx, 1);
+  renderPendingPhotosGrid();
+});
+
+function renderSavedPhotosGrid() {
+  if (!evSavedPhotosGrid) return;
+
+  if (existingDrivePhotos.length === 0) {
+    evSavedPhotosGrid.classList.add("hidden");
+    evSavedPhotosGrid.innerHTML = "";
+    return;
+  }
+
+  evSavedPhotosGrid.classList.remove("hidden");
+  evSavedPhotosGrid.innerHTML = existingDrivePhotos.map((photo, idx) => {
+    const thumbUrl = getDriveThumbnailUrl(photo.id, 600);
+    const driveUrl = photo.webViewLink || `https://drive.google.com/file/d/${photo.id}/view`;
+    return `
+      <div class="relative group rounded-xl overflow-hidden border border-slate-200 bg-white aspect-square">
+        <img
+          src="${thumbUrl}"
+          alt="${escapeHtml(photo.name || "Drive photo")}"
+          data-open-saved-photo="${idx}"
+          class="w-full h-full object-cover cursor-pointer"
+        />
+        <button
+          type="button"
+          data-remove-saved-photo="${idx}"
+          title="Remove photo from event & Drive"
+          class="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-slate-900/80 hover:bg-rose-600 text-white text-xs font-bold flex items-center justify-center transition cursor-pointer"
+        >×</button>
+        <a
+          href="${escapeHtml(driveUrl)}"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="absolute bottom-0 inset-x-0 bg-slate-900/75 hover:bg-slate-900 px-1.5 py-1 text-[10px] text-white font-medium truncate block text-center"
+        >Open in Drive ↗</a>
+      </div>
+    `;
+  }).join("");
+
+  evSavedPhotosGrid.querySelectorAll("img[data-open-saved-photo]").forEach(imgEl => {
+    const photo = existingDrivePhotos[Number(imgEl.dataset.openSavedPhoto)];
+    if (photo) attachDriveImageFallback(imgEl, photo);
+  });
+}
+
+evSavedPhotosGrid?.addEventListener("click", (e) => {
+  const removeBtn = e.target.closest("[data-remove-saved-photo]");
+  if (removeBtn) {
+    const idx = Number(removeBtn.dataset.removeSavedPhoto);
+    const [removed] = existingDrivePhotos.splice(idx, 1);
+    if (removed?.id && !removedDrivePhotoIds.includes(removed.id)) {
+      removedDrivePhotoIds.push(removed.id);
+    }
+    renderSavedPhotosGrid();
+    return;
+  }
+
+  const openImg = e.target.closest("[data-open-saved-photo]");
+  if (openImg) {
+    const photo = existingDrivePhotos[Number(openImg.dataset.openSavedPhoto)];
+    if (!photo) return;
+    openPhotoLightbox({
+      photoId: photo.id,
+      src: getDriveThumbnailUrl(photo.id, 2000),
+      caption: `${photo.name || "Meetup Photo"} · ${formatReadableDate(document.getElementById("ev-date")?.value || "")}`,
+      driveUrl: photo.webViewLink || `https://drive.google.com/file/d/${photo.id}/view`
+    });
+  }
+});
+
+function appendFilesToPendingQueue(incomingFiles) {
+  const list = Array.from(incomingFiles || []);
+  if (list.length === 0) return;
+
+  const validFiles = [];
+  for (const file of list) {
+    if (!file.type.startsWith("image/")) {
+      showDialog(`"${file.name}" is not a supported image file.`, "Invalid File Type");
+      continue;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      showDialog(`"${file.name}" exceeds the 10 MB per-photo limit.`, "File Too Large");
+      continue;
+    }
+    validFiles.push(file);
+  }
+
+  if (validFiles.length > 0) {
+    pendingPhotoFiles = [...pendingPhotoFiles, ...validFiles];
+    renderPendingPhotosGrid();
+  }
+}
+
+evPhotoInput?.addEventListener("change", (e) => {
+  appendFilesToPendingQueue(e.target.files);
+  evPhotoInput.value = "";
+});
+
+if (evPhotoDropzone && evPhotoInput) {
+  evPhotoDropzone.addEventListener("click", () => {
+    evPhotoInput.click();
+  });
+
+  ["dragenter", "dragover"].forEach(evtName => {
+    evPhotoDropzone.addEventListener(evtName, (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      evPhotoDropzone.classList.add("border-amber-500", "bg-amber-50/70");
+    });
+  });
+
+  ["dragleave", "drop"].forEach(evtName => {
+    evPhotoDropzone.addEventListener(evtName, (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      evPhotoDropzone.classList.remove("border-amber-500", "bg-amber-50/70");
+    });
+  });
+
+  evPhotoDropzone.addEventListener("drop", (e) => {
+    const droppedFiles = e.dataTransfer?.files;
+    if (droppedFiles && droppedFiles.length > 0) {
+      appendFilesToPendingQueue(droppedFiles);
+    }
+  });
+}
+
+function openPhotoLightbox({ photoId = "", src, caption, driveUrl }) {
+  if (!photoLightbox || !lightboxImg) return;
+  delete lightboxImg.dataset.fallbackStage;
+  lightboxImg.referrerPolicy = "no-referrer";
+  lightboxImg.src = src;
+  if (photoId) {
+    lightboxImg.onerror = () => {
+      if (lightboxImg.dataset.fallbackStage === "1") return;
+      lightboxImg.dataset.fallbackStage = "1";
+      lightboxImg.src = getDriveFallbackImageUrl(photoId, 2000);
+    };
   } else {
-    photoLightboxDriveLink.classList.add("hidden");
+    lightboxImg.onerror = null;
   }
-
-  if (photoLightboxDeleteBtn) {
-    photoLightboxDeleteBtn.classList.toggle("hidden", !photoId);
-  }
-
+  if (lightboxCaption) lightboxCaption.textContent = caption || "";
+  if (lightboxDriveLink) lightboxDriveLink.href = driveUrl || "#";
   photoLightbox.classList.remove("hidden");
 }
 
 function closePhotoLightbox() {
-  if (!photoLightbox) return;
+  if (!photoLightbox || !lightboxImg) return;
   photoLightbox.classList.add("hidden");
-  photoLightboxImg.src = "";
-  photoLightboxImg.dataset.fallbackStage = "";
-  activeLightboxPhoto = null;
+  lightboxImg.src = "";
 }
 
-if (photoLightboxDeleteBtn) {
-  photoLightboxDeleteBtn.addEventListener("click", async () => {
-    if (!activeLightboxPhoto?.id) return;
-    if (!auth.currentUser) return showDialog("Please sign in first.", "Authentication Required");
-
-    const confirmed = await showConfirm(
-      "Permanently delete this photo from Google Drive and remove it from this meeting?",
-      "Delete Photo",
-      "Delete Photo",
-      "danger"
-    );
-    if (!confirmed) return;
-
-    const targetPhotoId = activeLightboxPhoto.id;
-    photoLightboxDeleteBtn.disabled = true;
-    photoLightboxDeleteBtn.textContent = "Deleting...";
-
-    try {
-      await deleteDrivePhotosByIds([targetPhotoId]);
-
-      const sessionId = document.getElementById("ev-id")?.value;
-      const batchKey = document.getElementById("ev-group-batch-id")?.value;
-      const matchingSessions = getMatchingBatchSessions(batchKey, sessionId);
-
-      for (const s of matchingSessions) {
-        const currentPhotos = Array.isArray(s.drivePhotos) ? s.drivePhotos : [];
-        const updatedPhotos = currentPhotos.filter(p => p.id !== targetPhotoId);
-        await updateDoc(doc(db, "sessions", s.id), { drivePhotos: updatedPhotos });
-      }
-
-      existingDrivePhotos = existingDrivePhotos.filter(p => p.id !== targetPhotoId);
-      renderExistingDrivePhotos();
-      closePhotoLightbox();
-      if (activeProfileMemberId) renderInstagramProfileView(activeProfileMemberId);
-    } catch (err) {
-      console.error(err);
-      showDialog(err.message || "Failed to delete photo.", "Delete Error", "danger");
-    } finally {
-      photoLightboxDeleteBtn.disabled = false;
-      photoLightboxDeleteBtn.textContent = "Delete Photo";
-    }
-  });
-}
-
-document.getElementById("close-photo-lightbox").addEventListener("click", closePhotoLightbox);
-photoLightbox.addEventListener("click", (e) => {
+closeLightboxBtn?.addEventListener("click", closePhotoLightbox);
+photoLightbox?.addEventListener("click", (e) => {
   if (e.target === photoLightbox) closePhotoLightbox();
-});
-
-function renderExistingDrivePhotos() {
-  if (!evExistingPhotosContainer) return;
-  if (!existingDrivePhotos.length) {
-    evExistingPhotosContainer.innerHTML = "";
-    evExistingPhotosContainer.classList.add("hidden");
-    return;
-  }
-
-  evExistingPhotosContainer.classList.remove("hidden");
-  evExistingPhotosContainer.innerHTML = existingDrivePhotos.map((p, idx) => {
-    const thumbSrc = getDriveThumbnailUrl(p.id, 400);
-    const viewHref = p.webViewLink || `https://drive.google.com/file/d/${p.id}/view`;
-    return `
-      <div class="relative group rounded-lg overflow-hidden border border-slate-200 bg-slate-50 aspect-square">
-        <img src="${thumbSrc}" alt="${escapeHtml(p.name || "Meet-up Photo")}" class="w-full h-full object-cover cursor-pointer" data-view-existing-photo="${idx}" />
-        <button type="button" data-remove-existing-photo="${idx}" title="Remove photo" class="w-5 h-5 rounded-full bg-rose-600 text-white text-[11px] font-bold flex items-center justify-center opacity-90 hover:opacity-100 cursor-pointer">×</button>
-      </div>
-    `;
-  }).join("");
-
-  evExistingPhotosContainer.querySelectorAll("[data-view-existing-photo]").forEach(img => {
-    const idx = Number(img.dataset.viewExistingPhoto);
-    const p = existingDrivePhotos[idx];
-    if (p) attachDriveImageFallback(img, p);
-    img.addEventListener("click", () => {
-      if (!p) return;
-      openPhotoLightbox({
-        photoId: p.id,
-        src: getDriveThumbnailUrl(p.id, 2000),
-        caption: p.name || "Meet-up Photo",
-        driveUrl: p.webViewLink || `https://drive.google.com/file/d/${p.id}/view`
-      });
-    });
-  });
-
-  evExistingPhotosContainer.querySelectorAll("[data-remove-existing-photo]").forEach(btn => {
-    btn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      const idx = Number(btn.dataset.removeExistingPhoto);
-      existingDrivePhotos.splice(idx, 1);
-      renderExistingDrivePhotos();
-    });
-  });
-}
-
-function renderPendingPhotoPreviews() {
-  if (!evPhotoPreviewContainer) return;
-  if (!pendingPhotoFiles.length) {
-    evPhotoPreviewContainer.innerHTML = "";
-    evPhotoPreviewContainer.classList.add("hidden");
-    return;
-  }
-
-  evPhotoPreviewContainer.classList.remove("hidden");
-  evPhotoPreviewContainer.innerHTML = pendingPhotoFiles.map((file, idx) => {
-    const url = URL.createObjectURL(file);
-    return `
-      <div class="relative rounded-lg overflow-hidden border border-slate-200 bg-slate-50 aspect-square">
-        <img src="${url}" alt="${escapeHtml(file.name)}" class="w-full h-full object-cover" />
-        <button type="button" data-remove-pending-photo="${idx}" title="Remove selected file" class="w-5 h-5 rounded-full bg-slate-900/80 text-white text-[11px] font-bold flex items-center justify-center cursor-pointer">×</button>
-      </div>
-    `;
-  }).join("");
-
-  evPhotoPreviewContainer.querySelectorAll("[data-remove-pending-photo]").forEach(btn => {
-    btn.addEventListener("click", () => {
-      const idx = Number(btn.dataset.removePendingPhoto);
-      pendingPhotoFiles.splice(idx, 1);
-      renderPendingPhotoPreviews();
-    });
-  });
-}
-
-evPhotoInput.addEventListener("change", (e) => {
-  const files = Array.from(e.target.files || []);
-  if (!files.length) return;
-
-  for (const file of files) {
-    if (!file.type.startsWith("image/")) {
-      showDialog("Please select valid image files only.", "Invalid File");
-      evPhotoInput.value = "";
-      return;
-    }
-    if (file.size > 10 * 1024 * 1024) {
-      showDialog(`"${file.name}" exceeds the 10 MB limit.`, "File Too Large");
-      evPhotoInput.value = "";
-      return;
-    }
-  }
-
-  pendingPhotoFiles = pendingPhotoFiles.concat(files);
-  evPhotoInput.value = "";
-  renderPendingPhotoPreviews();
-});
-
-function populateEventModalDisciplerDropdown(selectedVal = "") {
-  refreshAllDisciplerDropdowns();
-  const evDiscInput = document.getElementById("ev-discipler");
-  if (!evDiscInput) return;
-  const canon = selectedVal ? canonicalizeLeaderName(selectedVal) : "Unassigned";
-  evDiscInput.value = canon;
-  const sel = evDiscInput.parentElement?.querySelector("select.discipler-choice-select");
-  if (sel && typeof sel._syncFromInput === "function") {
-    sel._syncFromInput(canon);
-  }
-}
-
-function openEventModal({ dateStr, session = null, batchSessions = null }) {
-  if (!eventModal) return;
-  ensureMassDiscipleshipDom();
-  initAllDisciplerDropdowns();
-
-  pendingPhotoFiles = [];
-  if (evPhotoInput) evPhotoInput.value = "";
-  renderPendingPhotoPreviews();
-
-  const deleteBtn = document.getElementById("ev-delete-btn");
-  const submitBtn = document.getElementById("ev-submit-btn");
-
-  if (session) {
-    const isBatch = isBatchMeetingType(session.meetingType);
-    const groupMembers = isBatch
-      ? (batchSessions && batchSessions.length ? batchSessions : getMatchingBatchSessions(session, session.id))
-      : [session];
-    const primarySession = groupMembers[0] || session;
-    const batchKey = isBatch ? getGroupBatchKey(primarySession) : "";
-
-    document.getElementById("event-modal-title").textContent = primarySession.meetingType === "mass"
-      ? "Edit Mass Discipleship"
-      : (primarySession.meetingType === "mentoring"
-        ? "Edit Mentoring Lesson"
-        : (isBatch ? "Edit Group Discipleship" : "Edit Discipleship Event"));
-    document.getElementById("ev-id").value = primarySession.id;
-    document.getElementById("ev-group-batch-id").value = batchKey;
-    document.getElementById("ev-date").value = primarySession.date;
-
-    const activityVal = ["Lesson", "Devotion", "Meet-up"].includes(primarySession.activity)
-      ? primarySession.activity
-      : (primarySession.lessonTitle || primarySession.topic || primarySession.lesson || "Lesson");
-    setModalActivity(activityVal);
-
-    const attendeeIds = groupMembers.map(s => s.discipleId).filter(Boolean);
-    const member = allDisciples.find(d => d.id === primarySession.discipleId);
-    const leaderName = resolveLeaderForSession(primarySession, member);
-
-    if (primarySession.meetingType === "mass") {
-      setModalMeetingType("mass");
-      modalMassPicker.setMassSession({
-        massDiscipler: primarySession.massDiscipler || leaderName,
-        topic: primarySession.topic || primarySession.activity || "",
-        sessionNumber: primarySession.sessionNumber ?? "",
-        attendeeIds
-      });
-      modalDisciplePicker.setById("");
-      modalGroupPicker.reset();
-      modalMentoringPicker.reset();
-      populateEventModalDisciplerDropdown("");
-    } else if (primarySession.meetingType === "mentoring") {
-      setModalMeetingType("mentoring");
-      modalMentoringPicker.setLeaderAndAttendees(primarySession.mentor || leaderName, attendeeIds);
-      modalDisciplePicker.setById("");
-      modalGroupPicker.reset();
-      modalMassPicker.reset();
-      populateEventModalDisciplerDropdown("");
-    } else if (isBatch) {
-      setModalMeetingType("group");
-      modalGroupPicker.setLeaderAndAttendees(leaderName, attendeeIds);
-      modalDisciplePicker.setById("");
-      modalMentoringPicker.reset();
-      modalMassPicker.reset();
-      populateEventModalDisciplerDropdown("");
-    } else {
-      setModalMeetingType("one-on-one");
-      modalDisciplePicker.setById(primarySession.discipleId);
-      populateEventModalDisciplerDropdown(leaderName);
-      modalGroupPicker.reset();
-      modalMentoringPicker.reset();
-      modalMassPicker.reset();
-    }
-
-    existingDrivePhotos = [...getPhotosForSession(primarySession)];
-    renderExistingDrivePhotos();
-
-    deleteBtn.classList.remove("hidden");
-    submitBtn.textContent = "Save Changes";
-  } else {
-    document.getElementById("event-modal-title").textContent = "Log Discipleship Event";
-    document.getElementById("ev-id").value = "";
-    document.getElementById("ev-group-batch-id").value = "";
-    document.getElementById("ev-date").value = dateStr || toLocalIsoDate(new Date());
-    setModalActivity("Lesson");
-    setModalMeetingType("one-on-one");
-    modalDisciplePicker.setById("");
-    populateEventModalDisciplerDropdown("Unassigned");
-    modalGroupPicker.reset();
-    modalMentoringPicker.reset();
-    modalMassPicker.reset();
-    existingDrivePhotos = [];
-    renderExistingDrivePhotos();
-    deleteBtn.classList.add("hidden");
-    submitBtn.textContent = "Save Event";
-  }
-
-  eventModal.classList.remove("hidden");
-}
-
-function closeEventModal() {
-  eventModal.classList.add("hidden");
-  pendingPhotoFiles = [];
-  existingDrivePhotos = [];
-  renderPendingPhotoPreviews();
-  renderExistingDrivePhotos();
-}
-
-document.getElementById("open-new-event-btn").addEventListener("click", () => {
-  if (!auth.currentUser) return showDialog("Please sign in first.", "Authentication Required");
-  openEventModal({ dateStr: toLocalIsoDate(new Date()) });
-});
-
-document.getElementById("close-event-modal").addEventListener("click", closeEventModal);
-document.getElementById("cancel-event-modal").addEventListener("click", closeEventModal);
-
-eventForm.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  if (!auth.currentUser) return showDialog("Please sign in first.", "Authentication Required");
-
-  const existingId = document.getElementById("ev-id").value;
-  const existingBatchKey = document.getElementById("ev-group-batch-id").value;
-  const isEditingBatch = Boolean(existingBatchKey);
-  const existingBatchSessions = isEditingBatch ? getMatchingBatchSessions(existingBatchKey, existingId) : [];
-  const existingPrimarySession = existingBatchSessions[0] || (existingId ? allSessions.find(s => s.id === existingId) : null);
-
-  const meetingType = document.getElementById("ev-meeting-type").value;
-  const date = document.getElementById("ev-date").value;
-  const activity = meetingType === "mentoring" ? "Lesson" : document.getElementById("ev-activity").value;
-  const monthKey = (date || "").slice(0, 7);
-  const submitBtn = document.getElementById("ev-submit-btn");
-
-  const originalPhotos = existingPrimarySession ? getPhotosForSession(existingPrimarySession) : [];
-  const keptPhotoIds = new Set(existingDrivePhotos.map(p => p.id));
-  const removedPhotos = originalPhotos.filter(p => !keptPhotoIds.has(p.id));
-
-  let leaderForUpload = "Unassigned";
-  let discipleNameForUpload = "Disciple";
-  let activityForUpload = activity;
-
-  if (meetingType === "one-on-one") {
-    const discipleId = document.getElementById("ev-disciple").value;
-    if (!discipleId) return showDialog("Please select a disciple from the nickname suggestions.", "Missing Disciple");
-    const m = allDisciples.find(d => d.id === discipleId);
-    discipleNameForUpload = getNicknameOnlyName(m, "Disciple");
-    const rawD = document.getElementById("ev-discipler").value.trim();
-    leaderForUpload = rawD && rawD.toLowerCase() !== "unassigned"
-      ? canonicalizeLeaderName(rawD)
-      : (m?.discipler ? canonicalizeLeaderName(m.discipler) : "Unassigned");
-  } else if (meetingType === "mass") {
-    const massDiscipler = modalMassPicker.getMassDiscipler();
-    if (!massDiscipler) return showDialog("Please select or enter a Mass Discipler.", "Missing Mass Discipler");
-    const topic = modalMassPicker.getTopic();
-    if (!topic) return showDialog("Please enter the Topic for Mass Discipleship.", "Missing Topic");
-    const sessionNumber = modalMassPicker.getSessionNumber();
-    if (!sessionNumber) return showDialog("Please enter the Session #.", "Missing Session #");
-    const attendeeIds = modalMassPicker.getSelectedIds();
-    if (attendeeIds.length === 0) {
-      return showDialog("Please check at least one disciple who attended.", "No Disciples Checked");
-    }
-    leaderForUpload = massDiscipler;
-    activityForUpload = getSessionActivityLabel({ meetingType: "mass", topic, sessionNumber });
-  } else if (meetingType === "mentoring") {
-    const mentor = modalMentoringPicker.getLeaderName();
-    if (!mentor) return showDialog("Please enter or select a mentor name.", "Missing Mentor");
-    const mentees = modalMentoringPicker.getSelectedIds();
-    if (mentees.length === 0) {
-      return showDialog("Please check at least one mentee who attended the mentoring lesson.", "No Mentees Checked");
-    }
-    leaderForUpload = mentor;
-    activityForUpload = "Lesson";
-  } else {
-    const disciplerName = modalGroupPicker.getDisciplerName();
-    if (!disciplerName) return showDialog("Please select a discipler from the choices.", "Missing Discipler");
-    const selectedIds = modalGroupPicker.getSelectedDiscipleIds();
-    if (selectedIds.length === 0) {
-      return showDialog("Please check at least one disciple who attended the group discipleship.", "No Attendees Checked");
-    }
-    leaderForUpload = disciplerName;
-  }
-
-  submitBtn.disabled = true;
-  submitBtn.textContent = pendingPhotoFiles.length > 0 ? "Uploading photo(s)..." : "Saving...";
-
-  try {
-    let finalDrivePhotos = [...existingDrivePhotos];
-
-    if (pendingPhotoFiles.length > 0) {
-      const totalToUpload = pendingPhotoFiles.length;
-      for (let i = 0; i < totalToUpload; i++) {
-        submitBtn.textContent = `Uploading photo ${i + 1} of ${totalToUpload}...`;
-        const uploaded = await uploadSingleFileToCentralDrive(pendingPhotoFiles[i], {
-          meetingType,
-          dateStr: date,
-          activity: activityForUpload,
-          disciplerName: leaderForUpload,
-          discipleName: discipleNameForUpload,
-          index: i,
-          totalCount: totalToUpload
-        });
-        finalDrivePhotos.push(uploaded);
-      }
-    }
-
-    if (removedPhotos.length > 0) {
-      await deleteDrivePhotosByIds(removedPhotos.map(p => p.id));
-    }
-
-    if (meetingType === "one-on-one") {
-      const discipleId = document.getElementById("ev-disciple").value;
-      const payload = {
-        discipleId,
-        attendeeIds: [discipleId],
-        attendeeCount: 1,
-        meetingType: "one-on-one",
-        disciplerName: leaderForUpload,
-        date,
-        monthKey,
-        activity,
-        drivePhotos: finalDrivePhotos
-      };
-
-      if (existingBatchSessions.length > 0) {
-        const batch = writeBatch(db);
-        const [firstDoc, ...extraDocs] = existingBatchSessions;
-        batch.update(doc(db, "sessions", firstDoc.id), payload);
-        extraDocs.forEach(s => batch.delete(doc(db, "sessions", s.id)));
-        await batch.commit();
-      } else if (existingId) {
-        await updateDoc(doc(db, "sessions", existingId), payload);
-      } else {
-        await addDoc(collection(db, "sessions"), {
-          ...payload,
-          createdAt: serverTimestamp()
-        });
-      }
-    } else if (meetingType === "mass") {
-      const massDiscipler = modalMassPicker.getMassDiscipler();
-      const topic = modalMassPicker.getTopic();
-      const sessionNumber = modalMassPicker.getSessionNumber();
-      const attendeeIds = modalMassPicker.getSelectedIds();
-      await saveDisciplerNameToDatabase(massDiscipler);
-
-      const batch = writeBatch(db);
-      const groupBatchId = existingBatchKey || `mass_${Date.now()}`;
-      const massLabel = getSessionActivityLabel({ meetingType: "mass", topic, sessionNumber });
-
-      existingBatchSessions.forEach(s => batch.delete(doc(db, "sessions", s.id)));
-      if (!isEditingBatch && existingId) {
-        batch.delete(doc(db, "sessions", existingId));
-      }
-
-      attendeeIds.forEach(discipleId => {
-        const ref = doc(collection(db, "sessions"));
-        batch.set(ref, {
-          discipleId,
-          attendeeIds,
-          attendeeCount: attendeeIds.length,
-          massDiscipler,
-          disciplerName: massDiscipler,
-          topic,
-          sessionNumber,
-          meetingType: "mass",
-          groupBatchId,
-          date,
-          monthKey,
-          activity: massLabel,
-          drivePhotos: finalDrivePhotos,
-          createdAt: serverTimestamp()
-        });
-      });
-
-      await batch.commit();
-    } else if (meetingType === "mentoring") {
-      const mentor = modalMentoringPicker.getLeaderName();
-      const mentees = modalMentoringPicker.getSelectedIds();
-
-      const batch = writeBatch(db);
-      const groupBatchId = existingBatchKey || `mtr_${Date.now()}`;
-
-      existingBatchSessions.forEach(s => batch.delete(doc(db, "sessions", s.id)));
-      if (!isEditingBatch && existingId) {
-        batch.delete(doc(db, "sessions", existingId));
-      }
-
-      mentees.forEach(menteeId => {
-        const ref = doc(collection(db, "sessions"));
-        batch.set(ref, {
-          discipleId: menteeId,
-          mentor,
-          mentees,
-          attendeeIds: mentees,
-          attendeeCount: mentees.length,
-          disciplerName: mentor,
-          meetingType: "mentoring",
-          groupBatchId,
-          date,
-          monthKey,
-          activity: "Lesson",
-          drivePhotos: finalDrivePhotos,
-          createdAt: serverTimestamp()
-        });
-      });
-
-      await batch.commit();
-    } else {
-      const disciplerName = modalGroupPicker.getDisciplerName();
-      const selectedIds = modalGroupPicker.getSelectedDiscipleIds();
-      await saveDisciplerNameToDatabase(disciplerName);
-
-      const batch = writeBatch(db);
-      const groupBatchId = existingBatchKey || `grp_${Date.now()}`;
-
-      existingBatchSessions.forEach(s => batch.delete(doc(db, "sessions", s.id)));
-      if (!isEditingBatch && existingId) {
-        batch.delete(doc(db, "sessions", existingId));
-      }
-
-      selectedIds.forEach(discipleId => {
-        const ref = doc(collection(db, "sessions"));
-        batch.set(ref, {
-          discipleId,
-          attendeeIds: selectedIds,
-          attendeeCount: selectedIds.length,
-          disciplerName,
-          meetingType: "group",
-          groupBatchId,
-          date,
-          monthKey,
-          activity,
-          drivePhotos: finalDrivePhotos,
-          createdAt: serverTimestamp()
-        });
-      });
-
-      await batch.commit();
-    }
-
-    closeEventModal();
-  } catch (err) {
-    console.error(err);
-    showDialog(err.message || "Failed to save event.", "Save Error", "danger");
-  } finally {
-    submitBtn.disabled = false;
-    submitBtn.textContent = "Save Event";
-  }
-});
-
-document.getElementById("ev-delete-btn").addEventListener("click", async () => {
-  if (!auth.currentUser) return showDialog("Please sign in first.", "Authentication Required");
-  const id = document.getElementById("ev-id").value;
-  const batchKey = document.getElementById("ev-group-batch-id").value;
-  if (!id && !batchKey) return;
-
-  const targets = getMatchingBatchSessions(batchKey, id);
-  const isBatchDelete = targets.length > 1 || Boolean(batchKey);
-  const confirmed = await showConfirm(
-    isBatchDelete
-      ? `Delete this entire batch session (${targets.length || 1} attendance record(s)) and any attached Google Drive photos?`
-      : "Delete this meeting record and any attached Google Drive photos?",
-    "Delete Meeting",
-    "Delete",
-    "danger"
-  );
-  if (!confirmed) return;
-
-  try {
-    const photoIdsToDelete = [];
-    targets.forEach(s => {
-      getPhotosForSession(s).forEach(p => {
-        if (p?.id) photoIdsToDelete.push(p.id);
-      });
-    });
-
-    if (photoIdsToDelete.length > 0) {
-      await deleteDrivePhotosByIds(photoIdsToDelete);
-    }
-
-    if (targets.length > 1) {
-      const batch = writeBatch(db);
-      targets.forEach(s => batch.delete(doc(db, "sessions", s.id)));
-      await batch.commit();
-    } else {
-      await deleteDoc(doc(db, "sessions", targets[0]?.id || id));
-    }
-
-    closeEventModal();
-  } catch (err) {
-    console.error(err);
-    showDialog(err.message || "Failed to delete meeting.", "Delete Error", "danger");
-  }
 });
 
 document.querySelectorAll(".cal-filter-btn").forEach(btn => {
   btn.addEventListener("click", () => {
     calendarTypeFilter = btn.dataset.calFilter;
     document.querySelectorAll(".cal-filter-btn").forEach(b => {
-      const active = b.dataset.calFilter === calendarTypeFilter;
-      b.className = active
-        ? "cal-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white transition cursor-pointer"
-        : "cal-filter-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-white border border-slate-200 text-slate-600 hover:text-slate-900 transition cursor-pointer";
+      b.className = b.dataset.calFilter === calendarTypeFilter
+        ? "cal-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-2xs transition cursor-pointer"
+        : "cal-filter-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition cursor-pointer";
     });
     renderCalendar();
   });
 });
 
+function openEventModal({ dateStr = "", session = null }) {
+  if (!eventModal) return;
+  ensureMassDiscipleshipDom();
+  initAllDisciplerDropdowns();
+
+  pendingPhotoFiles = [];
+  removedDrivePhotoIds = [];
+  if (evPhotoInput) evPhotoInput.value = "";
+  if (evUploadStatus) evUploadStatus.textContent = "";
+  renderPendingPhotosGrid();
+
+  if (session) {
+    const isBatch = isBatchMeetingType(session.meetingType);
+    const batchSessions = isBatch ? getMatchingBatchSessions(session, session.id) : [session];
+    const batchKey = isBatch ? getGroupBatchKey(session) : "";
+
+    document.getElementById("ev-modal-title").textContent = session.meetingType === "mass"
+      ? "Edit Mass Discipleship"
+      : (session.meetingType === "mentoring"
+        ? "Edit Mentoring Lesson"
+        : (session.meetingType === "group" ? "Edit Group Discipleship Meeting" : "Edit Discipleship Meeting"));
+
+    document.getElementById("ev-id").value = isBatch ? "" : session.id;
+    document.getElementById("ev-group-batch-id").value = isBatch ? batchKey : "";
+    document.getElementById("ev-date").value = session.date || dateStr || toLocalIsoDate(new Date());
+
+    const mType = session.meetingType || "one-on-one";
+    setModalMeetingType(mType);
+
+    if (mType === "mass") {
+      const attendeeIds = batchSessions.map(s => s.discipleId).filter(Boolean);
+      const leaderName = session.massDiscipler || session.disciplerName || "";
+      modalMassPicker.setMassSession({
+        massDiscipler: leaderName,
+        topic: session.topic || "",
+        sessionNumber: session.sessionNumber || "",
+        attendeeIds
+      });
+      setModalActivity("Lesson");
+    } else if (mType === "mentoring") {
+      const menteeIds = batchSessions.map(s => s.discipleId).filter(Boolean);
+      const mentorName = session.mentor || session.disciplerName || "";
+      modalMentoringPicker.setLeaderAndAttendees(mentorName, menteeIds);
+      setModalActivity("Lesson");
+    } else if (mType === "group") {
+      const attendeeIds = batchSessions.map(s => s.discipleId).filter(Boolean);
+      const member = allDisciples.find(d => d.id === session.discipleId);
+      const leaderName = session.disciplerName || member?.discipler || "";
+      modalGroupPicker.setLeaderAndAttendees(leaderName, attendeeIds);
+      setModalActivity(session.activity || "Lesson");
+    } else {
+      modalDisciplePicker.setById(session.discipleId || "");
+      setModalActivity(session.activity || "Lesson");
+    }
+
+    existingDrivePhotos = [...getPhotosForSession(session)];
+    renderSavedPhotosGrid();
+    deleteEventBtn?.classList.remove("hidden");
+  } else {
+    document.getElementById("ev-modal-title").textContent = "Log Discipleship Meeting";
+    document.getElementById("ev-id").value = "";
+    document.getElementById("ev-group-batch-id").value = "";
+    document.getElementById("ev-date").value = dateStr || toLocalIsoDate(new Date());
+
+    setModalMeetingType("one-on-one");
+    modalDisciplePicker.setById("");
+    modalGroupPicker.reset();
+    modalMentoringPicker.reset();
+    modalMassPicker.reset();
+    setModalActivity("Lesson");
+
+    existingDrivePhotos = [];
+    renderSavedPhotosGrid();
+    deleteEventBtn?.classList.add("hidden");
+  }
+
+  eventModal.classList.remove("hidden");
+}
+
+function closeEventModal() {
+  clearPendingPreviewUrls();
+  pendingPhotoFiles = [];
+  existingDrivePhotos = [];
+  removedDrivePhotoIds = [];
+  renderPendingPhotosGrid();
+  renderSavedPhotosGrid();
+  if (evUploadStatus) evUploadStatus.textContent = "";
+  eventModal?.classList.add("hidden");
+}
+
+document.getElementById("cal-new-event-btn")?.addEventListener("click", () => {
+  openEventModal({ dateStr: toLocalIsoDate(new Date()) });
+});
+document.getElementById("close-event-modal")?.addEventListener("click", closeEventModal);
+eventModal?.addEventListener("click", (e) => { if (e.target === eventModal) closeEventModal(); });
+
+eventForm?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!auth.currentUser) return showDialog("Please sign in first.", "Authentication Required");
+
+  const existingId = document.getElementById("ev-id")?.value || "";
+  const existingBatchKey = document.getElementById("ev-group-batch-id")?.value || "";
+  const meetingType = document.getElementById("ev-meeting-type")?.value || "one-on-one";
+  const date = document.getElementById("ev-date")?.value || "";
+  const activity = meetingType === "mentoring" ? "Lesson" : (document.getElementById("ev-activity")?.value || "Lesson");
+  const monthKey = (date || "").slice(0, 7);
+
+  const submitBtn = document.getElementById("ev-submit-btn");
+  if (submitBtn) submitBtn.disabled = true;
+
+  try {
+    let targetDiscipleIds = [];
+    let resolvedDisciplerName = "Unassigned";
+    let mentorName = "";
+    let massDisciplerName = "";
+    let massTopic = "";
+    let massSessionNumber = "";
+
+    if (meetingType === "one-on-one") {
+      const discipleId = document.getElementById("ev-disciple")?.value || "";
+      if (!discipleId) {
+        if (submitBtn) submitBtn.disabled = false;
+        return showDialog("Please select a disciple from the nickname suggestions.", "Missing Disciple");
+      }
+      const member = allDisciples.find(d => d.id === discipleId);
+      resolvedDisciplerName = member?.discipler ? canonicalizeLeaderName(member.discipler) : "Unassigned";
+      targetDiscipleIds = [discipleId];
+    } else if (meetingType === "mass") {
+      massDisciplerName = modalMassPicker.getMassDiscipler();
+      if (!massDisciplerName) {
+        if (submitBtn) submitBtn.disabled = false;
+        return showDialog("Please select or enter a Mass Discipler.", "Missing Mass Discipler");
+      }
+      massTopic = modalMassPicker.getTopic();
+      if (!massTopic) {
+        if (submitBtn) submitBtn.disabled = false;
+        return showDialog("Please enter the Topic for Mass Discipleship.", "Missing Topic");
+      }
+      massSessionNumber = modalMassPicker.getSessionNumber();
+      if (!massSessionNumber) {
+        if (submitBtn) submitBtn.disabled = false;
+        return showDialog("Please enter the Session #.", "Missing Session #");
+      }
+      targetDiscipleIds = modalMassPicker.getSelectedIds();
+      if (targetDiscipleIds.length === 0) {
+        if (submitBtn) submitBtn.disabled = false;
+        return showDialog("Please check at least one disciple who attended.", "No Disciples Checked");
+      }
+      await saveDisciplerNameToDatabase(massDisciplerName);
+      resolvedDisciplerName = massDisciplerName;
+    } else if (meetingType === "mentoring") {
+      mentorName = modalMentoringPicker.getLeaderName();
+      if (!mentorName) {
+        if (submitBtn) submitBtn.disabled = false;
+        return showDialog("Please enter or select a mentor name.", "Missing Mentor");
+      }
+      targetDiscipleIds = modalMentoringPicker.getSelectedIds();
+      if (targetDiscipleIds.length === 0) {
+        if (submitBtn) submitBtn.disabled = false;
+        return showDialog("Please check at least one mentee who attended.", "No Mentees Checked");
+      }
+      resolvedDisciplerName = mentorName;
+    } else {
+      const disciplerName = modalGroupPicker.getDisciplerName();
+      if (!disciplerName) {
+        if (submitBtn) submitBtn.disabled = false;
+        return showDialog("Please select a discipler from the choices.", "Missing Discipler");
+      }
+      targetDiscipleIds = modalGroupPicker.getSelectedDiscipleIds();
+      if (targetDiscipleIds.length === 0) {
+        if (submitBtn) submitBtn.disabled = false;
+        return showDialog("Please check at least one disciple who attended.", "No Attendees Checked");
+      }
+      await saveDisciplerNameToDatabase(disciplerName);
+      resolvedDisciplerName = disciplerName;
+    }
+
+    if (removedDrivePhotoIds.length > 0) {
+      if (evUploadStatus) {
+        evUploadStatus.textContent = `Removing ${removedDrivePhotoIds.length} photo(s) from Google Drive...`;
+      }
+      await deleteDrivePhotosByIds(removedDrivePhotoIds);
+    }
+
+    const uploadedPhotos = [];
+    if (pendingPhotoFiles.length > 0) {
+      const primaryMember = allDisciples.find(d => d.id === targetDiscipleIds[0]);
+      const primaryDiscipleName = primaryMember
+        ? `${getParsedNames(primaryMember).first} ${getParsedNames(primaryMember).last}`.trim()
+        : "Disciple";
+      const activityForDrive = meetingType === "mass"
+        ? getSessionActivityLabel({ meetingType: "mass", topic: massTopic, sessionNumber: massSessionNumber })
+        : activity;
+
+      for (let i = 0; i < pendingPhotoFiles.length; i++) {
+        if (evUploadStatus) {
+          evUploadStatus.textContent = `Uploading photo ${i + 1} of ${pendingPhotoFiles.length} to Google Drive...`;
+        }
+        const uploaded = await uploadSingleFileToCentralDrive(pendingPhotoFiles[i], {
+          meetingType,
+          dateStr: date,
+          activity: activityForDrive,
+          disciplerName: resolvedDisciplerName,
+          discipleName: primaryDiscipleName,
+          index: i,
+          totalCount: pendingPhotoFiles.length
+        });
+        uploadedPhotos.push(uploaded);
+      }
+    }
+
+    const finalDrivePhotos = [...existingDrivePhotos, ...uploadedPhotos];
+
+    if (meetingType === "one-on-one") {
+      const payload = {
+        discipleId: targetDiscipleIds[0],
+        attendeeIds: [targetDiscipleIds[0]],
+        attendeeCount: 1,
+        meetingType: "one-on-one",
+        date,
+        monthKey,
+        activity,
+        drivePhotos: finalDrivePhotos,
+        updatedAt: serverTimestamp()
+      };
+
+      if (existingId) {
+        await updateDoc(doc(db, "sessions", existingId), payload);
+      } else {
+        if (existingBatchKey) {
+          const oldBatch = getMatchingBatchSessions(existingBatchKey);
+          const delBatch = writeBatch(db);
+          oldBatch.forEach(s => delBatch.delete(doc(db, "sessions", s.id)));
+          await delBatch.commit();
+        }
+        await addDoc(collection(db, "sessions"), {
+          ...payload,
+          createdAt: serverTimestamp()
+        });
+      }
+    } else {
+      const batch = writeBatch(db);
+      const batchIdPrefix = meetingType === "mentoring" ? "mtr" : (meetingType === "mass" ? "mass" : "grp");
+      const batchId = existingBatchKey || `${batchIdPrefix}_${Date.now()}`;
+
+      if (existingBatchKey) {
+        const oldBatch = getMatchingBatchSessions(existingBatchKey);
+        oldBatch.forEach(s => batch.delete(doc(db, "sessions", s.id)));
+      }
+      if (existingId) {
+        batch.delete(doc(db, "sessions", existingId));
+      }
+
+      const computedActivity = meetingType === "mass"
+        ? getSessionActivityLabel({ meetingType: "mass", topic: massTopic, sessionNumber: massSessionNumber })
+        : (meetingType === "mentoring" ? "Lesson" : activity);
+
+      targetDiscipleIds.forEach(discipleId => {
+        const ref = doc(collection(db, "sessions"));
+        const docData = {
+          discipleId,
+          attendeeIds: targetDiscipleIds,
+          attendeeCount: targetDiscipleIds.length,
+          disciplerName: resolvedDisciplerName,
+          meetingType,
+          groupBatchId: batchId,
+          date,
+          monthKey,
+          activity: computedActivity,
+          drivePhotos: finalDrivePhotos,
+          createdAt: serverTimestamp()
+        };
+
+        if (meetingType === "mentoring") {
+          docData.mentor = mentorName;
+          docData.mentees = targetDiscipleIds;
+        }
+        if (meetingType === "mass") {
+          docData.massDiscipler = massDisciplerName;
+          docData.topic = massTopic;
+          docData.sessionNumber = massSessionNumber;
+        }
+
+        batch.set(ref, docData);
+      });
+
+      await batch.commit();
+    }
+
+    if (submitBtn) submitBtn.disabled = false;
+    closeEventModal();
+  } catch (err) {
+    console.error("Error saving event:", err);
+    if (submitBtn) submitBtn.disabled = false;
+    if (evUploadStatus) evUploadStatus.textContent = "";
+    showDialog(err.message || "Failed to save event.", "Save Error", "danger");
+  }
+});
+
+deleteEventBtn?.addEventListener("click", async () => {
+  if (!auth.currentUser) return showDialog("Please sign in first.", "Authentication Required");
+
+  const existingId = document.getElementById("ev-id")?.value || "";
+  const existingBatchKey = document.getElementById("ev-group-batch-id")?.value || "";
+  if (!existingId && !existingBatchKey) return;
+
+  const ok = await showConfirm(
+    existingBatchKey
+      ? "Delete this entire batch meeting record and remove its attached Google Drive photos?"
+      : "Delete this meeting record and remove its attached Google Drive photos?",
+    "Delete Meeting",
+    "Delete",
+    "danger"
+  );
+  if (!ok) return;
+
+  try {
+    const targets = existingBatchKey
+      ? getMatchingBatchSessions(existingBatchKey)
+      : allSessions.filter(s => s.id === existingId);
+
+    const photoIdsToDelete = new Set(removedDrivePhotoIds);
+    targets.forEach(s => {
+      getPhotosForSession(s).forEach(p => {
+        if (p?.id) photoIdsToDelete.add(p.id);
+      });
+    });
+
+    if (photoIdsToDelete.size > 0) {
+      await deleteDrivePhotosByIds(Array.from(photoIdsToDelete));
+    }
+
+    const batch = writeBatch(db);
+    targets.forEach(s => batch.delete(doc(db, "sessions", s.id)));
+    await batch.commit();
+
+    closeEventModal();
+  } catch (err) {
+    console.error("Delete event error:", err);
+    showDialog(err.message || "Failed to delete meeting.", "Delete Error", "danger");
+  }
+});
+
 function renderCalendar() {
   enhanceAppSurfacesPalette();
-  const calendarEl = document.getElementById("fullcalendar-el");
-  if (!calendarEl || typeof FullCalendar === "undefined") return;
+  const calEl = document.getElementById("fullcalendar-el");
+  if (!calEl || typeof FullCalendar === "undefined") return;
 
   const filteredSessions = allSessions.filter(s => {
     if (!s.date) return false;
@@ -5636,81 +5767,56 @@ function renderCalendar() {
     if (isBatchMeetingType(s.meetingType)) {
       const batchKey = getGroupBatchKey(s);
       if (!groupedBatchMap.has(batchKey)) {
+        const member = allDisciples.find(d => d.id === s.discipleId);
+        const leaderName = resolveLeaderForSession(s, member);
         groupedBatchMap.set(batchKey, {
+          type: s.meetingType,
           batchKey,
-          meetingType: s.meetingType,
           date: s.date,
-          primarySession: s,
-          sessions: []
+          leaderName,
+          activity: getSessionActivityLabel(s),
+          sessions: [s]
         });
+      } else {
+        groupedBatchMap.get(batchKey).sessions.push(s);
       }
-      groupedBatchMap.get(batchKey).sessions.push(s);
     } else {
       const member = allDisciples.find(d => d.id === s.discipleId);
       const { primary } = formatDisplayName(member);
-      const photos = getPhotosForSession(s);
-      const photoBadge = photos.length > 0 ? ` [${photos.length}📷]` : "";
-      const activityLabel = getSessionActivityLabel(s);
-
+      const actLabel = getSessionActivityLabel(s);
+      const hasPhoto = getPhotosForSession(s).length > 0;
       events.push({
         id: s.id,
-        title: `${primary} · ${activityLabel}${photoBadge}`,
+        title: `${hasPhoto ? "📷 " : ""}${primary} · ${actLabel}`,
         start: s.date,
         allDay: true,
         backgroundColor: "#e0f2fe",
-        borderColor: "#0284c7",
+        borderColor: "#38bdf8",
         textColor: "#0c4a6e",
-        extendedProps: { session: s, batchSessions: [s] }
+        extendedProps: { session: s }
       });
     }
   });
 
   groupedBatchMap.forEach(group => {
-    const { primarySession, sessions, date, meetingType } = group;
-    const member = allDisciples.find(d => d.id === primarySession.discipleId);
-    const leaderName = resolveLeaderForSession(primarySession, member);
-    const photos = getPhotosForSession(primarySession);
-    const photoBadge = photos.length > 0 ? ` [${photos.length}📷]` : "";
-    const activityLabel = getSessionActivityLabel(primarySession);
-
-    if (meetingType === "mass") {
-      events.push({
-        id: primarySession.id,
-        title: `Mass (${leaderName}, ${sessions.length}) · ${activityLabel}${photoBadge}`,
-        start: date,
-        allDay: true,
-        backgroundColor: "#d1fae5",
-        borderColor: "#059669",
-        textColor: "#064e3b",
-        extendedProps: { session: primarySession, batchSessions: sessions }
-      });
-    } else if (meetingType === "mentoring") {
-      events.push({
-        id: primarySession.id,
-        title: `Mentoring (${leaderName}, ${sessions.length}) · ${activityLabel}${photoBadge}`,
-        start: date,
-        allDay: true,
-        backgroundColor: "#e0e7ff",
-        borderColor: "#4f46e5",
-        textColor: "#312e81",
-        extendedProps: { session: primarySession, batchSessions: sessions }
-      });
-    } else {
-      events.push({
-        id: primarySession.id,
-        title: `Group (${leaderName}, ${sessions.length}) · ${activityLabel}${photoBadge}`,
-        start: date,
-        allDay: true,
-        backgroundColor: "#fef3c7",
-        borderColor: "#d97706",
-        textColor: "#78350f",
-        extendedProps: { session: primarySession, batchSessions: sessions }
-      });
-    }
+    const isMentoring = group.type === "mentoring";
+    const isMass = group.type === "mass";
+    const prefix = isMass ? "Mass" : (isMentoring ? "Mentoring" : "Group");
+    const hasPhoto = group.sessions.some(s => getPhotosForSession(s).length > 0);
+    events.push({
+      id: group.batchKey,
+      title: `${hasPhoto ? "📷 " : ""}${prefix}: ${group.leaderName} (${group.sessions.length}) · ${group.activity}`,
+      start: group.date,
+      allDay: true,
+      backgroundColor: isMass ? "#d1fae5" : (isMentoring ? "#e0e7ff" : "#fef3c7"),
+      borderColor: isMass ? "#10b981" : (isMentoring ? "#6366f1" : "#f59e0b"),
+      textColor: isMass ? "#064e3b" : (isMentoring ? "#1e1b4b" : "#78350f"),
+      extendedProps: { session: group.sessions[0] }
+    });
   });
 
   if (!calendarInstance) {
-    calendarInstance = new FullCalendar.Calendar(calendarEl, {
+    calendarInstance = new FullCalendar.Calendar(calEl, {
       initialView: "dayGridMonth",
       height: "auto",
       headerToolbar: {
@@ -5720,25 +5826,16 @@ function renderCalendar() {
       },
       events,
       dateClick(info) {
-        if (!auth.currentUser) return showDialog("Please sign in first.", "Authentication Required");
-        const clickedDateStr = (info.dateStr || "").slice(0, 10) || toLocalIsoDate(info.date);
-        openEventModal({ dateStr: clickedDateStr });
+        openEventModal({ dateStr: info.dateStr });
       },
       eventClick(info) {
-        if (!auth.currentUser) return showDialog("Please sign in first.", "Authentication Required");
         const session = info.event.extendedProps?.session;
-        const batchSessions = info.event.extendedProps?.batchSessions;
-        if (session) {
-          openEventModal({ session, batchSessions });
-        }
+        if (session) openEventModal({ session });
       }
     });
     calendarInstance.render();
   } else {
     calendarInstance.removeAllEvents();
     calendarInstance.addEventSource(events);
-    calendarInstance.updateSize();
   }
 }
-
-updatePeriodPickerVisibility();
